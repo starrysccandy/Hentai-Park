@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="#build-92">Novedades</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">Descargar la versión original</a> · <a href="#screenshots">Demostración</a> · <a href="#features">Funciones</a> · <a href="#faq">Preguntas</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">Comentarios</a></p>
+<p align="center"><a href="#build-92">Novedades</a> · <a href="#build-ios">Compilar para iOS</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">Descargar la versión original</a> · <a href="#screenshots">Demostración</a> · <a href="#features">Funciones</a> · <a href="#faq">Preguntas</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">Comentarios</a></p>
 
 > **18+** Solo para adultos y donde lo permita la ley local. El contenido procede de sitios externos; HentaiPark no lo aloja.
 
@@ -20,13 +20,36 @@
 
 ## Novedades de la edición de yosyus-Yo · Compilación 92 para iOS
 
-Esta edición se basa en [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6). **Los enlaces de descarga llevan a las versiones del proyecto original.** Para usar estos cambios, [compila la aplicación para iOS](../../DEVELOPMENT.md#ios-构建) con el código de este repositorio.
+Esta edición se basa en [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6). **Los enlaces de descarga llevan a las versiones del proyecto original.** Para usar estos cambios, [compila la aplicación para iOS](#build-ios) con el código de este repositorio.
 
 - **Sitios favoritos**. En **Explorar → Todos los sitios → Ver todo**, pulsa ☆ junto a un sitio. Los accesos directos aparecen en el orden en que los añades. Pulsa el nombre para abrir el sitio o ★ para quitarlo de favoritos.
 - **Hitomi.la** muestra obras en coreano por defecto en las listas de populares y novedades. Pulsa ↖ junto a una sugerencia para añadir otra etiqueta o elige **Seleccionar etiquetas** en la ficha de una obra. Los resultados incluyen todas las etiquetas seleccionadas.
 - **YAS y YDC** vienen incluidos. Cuando YAS detecta un vídeo, la vista web de la aplicación muestra solo el reproductor. YDC permite buscar, ordenar resultados y reproducir vídeos en HLS y MP4.
 - **Actualizaciones de plugins**. La aplicación solo pregunta si quieres eliminar los plugins oficiales retirados cuando buscas actualizaciones manualmente. El aviso ya no aparece al abrir la aplicación ni al volver a ella.
 - **Compatibilidad con iOS**. Se corrigieron un error de compilación en Xcode 27.1 y los fallos de validación cuando WebKit devuelve la versión de la API de un plugin o el tamaño de un recurso como número de coma flotante.
+
+<a id="build-ios"></a>
+
+## Compilar esta edición para iOS en un Mac
+
+Instala Git, [Flutter y las herramientas de iOS](https://docs.flutter.dev/platform-integration/ios/setup), Python 3 y Node.js en el Mac. Verificamos la compilación 92 con Flutter 3.47.7, Xcode 27.1, CocoaPods 1.17.0 y Node.js 26. Ejecuta `flutter doctor -v` para comprobar la configuración de Xcode y CocoaPods.
+
+Ejecuta estos comandos en Terminal. Si ya has clonado el repositorio, empieza por `flutter pub get` en la raíz del proyecto.
+
+```sh
+git clone https://github.com/yosyus-Yo/Hentai-Park.git
+cd Hentai-Park
+flutter pub get
+flutter build ios --release --no-codesign --build-number=92 --no-pub
+IOS_SIGNED=false node tools/platform_build.mjs package ios arm64
+(cd test/distribution && shasum -a 256 -c *.ipa.sha256)
+```
+
+En `test/distribution/` encontrarás el **IPA sin firmar** y su suma de verificación SHA-256. Si coincide, el último comando mostrará `OK`. El `87` del nombre de archivo procede de `pubspec.yaml`. La aplicación compilada con estos comandos lleva el número de compilación `92`.
+
+**Firma el IPA antes de instalarlo en el dispositivo.** Para ejecutar la aplicación desde el código fuente, abre Xcode con `open ios/Runner.xcworkspace`, revisa Team y Bundle Identifier en los [ajustes de firma de Runner](https://docs.flutter.dev/deployment/ios), selecciona el dispositivo conectado y ejecuta la aplicación.
+
+[Detalles de compilación y empaquetado](../../DEVELOPMENT.md#ios-构建)
 
 ## Descarga y plataformas
 

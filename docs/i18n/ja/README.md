@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="#build-92">この版の変更点</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">オリジナル版をダウンロード</a> · <a href="#screenshots">紹介動画</a> · <a href="#features">機能</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">フィードバック</a></p>
+<p align="center"><a href="#build-92">この版の変更点</a> · <a href="#build-ios">iOS 版のビルド</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">オリジナル版をダウンロード</a> · <a href="#screenshots">紹介動画</a> · <a href="#features">機能</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">フィードバック</a></p>
 
 > **18+** 現地の法律で認められる成人のみ利用できます。コンテンツは第三者サイトから取得し、HentaiPark は配信元のコンテンツをホストしません。
 
@@ -20,13 +20,36 @@
 
 ## yosyus-Yo 版の変更点 · iOS ビルド 92
 
-[HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6) をベースにした改訂版です。**ダウンロードリンクは元のプロジェクトのリリースを開きます。** 以下の機能を使うには、このリポジトリのソースから [iOS 版をビルド](../../DEVELOPMENT.md#ios-构建)してください。
+[HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6) をベースにした改訂版です。**ダウンロードリンクは元のプロジェクトのリリースを開きます。** 以下の機能を使うには、このリポジトリのソースから [iOS 版をビルド](#build-ios)してください。
 
 - **お気に入りのサイト**。「見つける → すべてのサイト → すべて見る」でサイト名の横の ☆ をタップすると、追加した順にショートカットが並びます。名前をタップするとサイトが開き、★ でお気に入りから外せます。
 - **Hitomi.la** の人気順と新着順には、初期設定で韓国語の作品が表示されます。検索候補の横の ↖ でタグを追加するか、作品詳細で「タグを複数選択」を選ぶと、すべてのタグを含む作品を検索できます。
 - **YAS と YDC** を追加しました。YAS はアプリ内のウェブページで動画を検出すると、プレーヤーだけを表示します。YDC は検索、並べ替え、HLS と MP4 の再生に対応しています。
 - **プラグインの更新**。配布を終了した公式プラグインの削除確認は、手動で更新を確認したときだけ表示されます。アプリの起動時や復帰時には表示されません。
 - **iOS の互換性**。Xcode 27.1 でのビルドエラーと、WebKit がプラグインの API バージョンやリソースサイズを浮動小数点数で返したときに検証に失敗する問題を修正しました。
+
+<a id="build-ios"></a>
+
+## Mac でこのリポジトリの iOS 版をビルドする
+
+Mac に Git、[Flutter と iOS 開発ツール](https://docs.flutter.dev/platform-integration/ios/setup)、Python 3、Node.js をインストールします。ビルド 92 は Flutter 3.47.7、Xcode 27.1、CocoaPods 1.17.0、Node.js 26 で確認しました。`flutter doctor -v` で Xcode と CocoaPods の設定を確認できます。
+
+ターミナルで以下のコマンドを順に実行します。すでにクローン済みの場合は、プロジェクトのルートで `flutter pub get` から始めてください。
+
+```sh
+git clone https://github.com/yosyus-Yo/Hentai-Park.git
+cd Hentai-Park
+flutter pub get
+flutter build ios --release --no-codesign --build-number=92 --no-pub
+IOS_SIGNED=false node tools/platform_build.mjs package ios arm64
+(cd test/distribution && shasum -a 256 -c *.ipa.sha256)
+```
+
+`test/distribution/` に**未署名の IPA** と SHA-256 チェックサムが生成されます。最後のコマンドで `OK` と表示されれば検証成功です。ファイル名の `87` は `pubspec.yaml` の値です。上記の手順で作成したアプリのビルド番号は `92` です。
+
+**実機にインストールする前に IPA に署名してください。** ソースから直接実行する場合は `open ios/Runner.xcworkspace` で Xcode を開き、[Runner の署名設定](https://docs.flutter.dev/deployment/ios)で Team と Bundle Identifier を確認してから、接続した端末を選んで実行します。
+
+[ビルドとパッケージ作成の詳細](../../DEVELOPMENT.md#ios-构建)
 
 ## ダウンロードと対応環境
 

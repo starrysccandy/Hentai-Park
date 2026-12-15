@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="#build-92">本版變更</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">下載原版</a> · <a href="#screenshots">產品展示</a> · <a href="#features">功能</a> · <a href="#faq">常見問題</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">回報</a></p>
+<p align="center"><a href="#build-92">本版變更</a> · <a href="#build-ios">建置 iOS 版</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">下載原版</a> · <a href="#screenshots">產品展示</a> · <a href="#features">功能</a> · <a href="#faq">常見問題</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">回報</a></p>
 
 > **18+** 僅限成年人在當地法律允許的範圍內使用。內容來自第三方網站；HentaiPark 不託管原站內容。
 
@@ -20,13 +20,36 @@
 
 ## yosyus-Yo 版 · iOS 組建 92
 
-本版以 [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6) 為基礎。**下載連結指向原專案的發行版。** 如需使用以下功能，請依照 [iOS 建置說明](../../DEVELOPMENT.md#ios-构建) 編譯此儲存庫的原始碼。
+本版以 [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6) 為基礎。**下載連結指向原專案的發行版。** 如需使用以下功能，請依照 [iOS 建置說明](#build-ios) 編譯此儲存庫的原始碼。
 
 - **收藏站點**。在「發現 → 全部站點 → 查看全部」點選站點旁的 ☆。「收藏的站點」會依加入順序顯示，點選名稱即可開啟，點選 ★ 可取消收藏。
 - **Hitomi.la** 的熱門榜與最新作品預設顯示韓文作品。點選搜尋建議旁的 ↖ 繼續加入標籤，或在作品詳情中多選標籤。搜尋結果會同時符合所有選取的條件。
 - **YAS 與 YDC**。YAS 在 App 內開啟網頁播放器，偵測到影片後只顯示播放器。YDC 支援搜尋、排序及 HLS 與 MP4 播放。
 - **外掛更新**。啟動 App 或切回前景時，不再詢問是否刪除已停止發布的官方外掛。手動檢查更新時仍可確認刪除。
 - **iOS 相容性**。修正了 Xcode 27.1 的編譯問題，以及 WebKit 將外掛 API 版本或資源大小以浮點數傳回時的驗證問題。
+
+<a id="build-ios"></a>
+
+## 在 Mac 上建置此版本的 iOS App
+
+在 Mac 上安裝 Git、[Flutter 和 iOS 開發工具](https://docs.flutter.dev/platform-integration/ios/setup)、Python 3 與 Node.js。組建 92 已使用 Flutter 3.47.7、Xcode 27.1、CocoaPods 1.17.0 和 Node.js 26 驗證。可執行 `flutter doctor -v` 檢查 Xcode 和 CocoaPods 設定。
+
+在終端機依序執行下列指令。如果已經下載本儲存庫，請在專案根目錄從 `flutter pub get` 開始執行。
+
+```sh
+git clone https://github.com/yosyus-Yo/Hentai-Park.git
+cd Hentai-Park
+flutter pub get
+flutter build ios --release --no-codesign --build-number=92 --no-pub
+IOS_SIGNED=false node tools/platform_build.mjs package ios arm64
+(cd test/distribution && shasum -a 256 -c *.ipa.sha256)
+```
+
+**建置結果** 位於 `test/distribution/`，包含未簽署的 IPA 和 SHA-256 校驗檔。最後一條指令顯示 `OK` 即代表檢查通過。檔名中的 `87` 取自 `pubspec.yaml`，以上指令產生的 App 內部組建編號為 `92`。
+
+**實機安裝** 需要先簽署 IPA。若要直接從原始碼執行，請以 `open ios/Runner.xcworkspace` 開啟 Xcode，在 [Runner 簽署設定](https://docs.flutter.dev/deployment/ios)確認 Team 和 Bundle Identifier，選取連接的裝置後執行。
+
+[建置與封裝詳情](../../DEVELOPMENT.md#ios-构建)
 
 ## 下載與平台
 

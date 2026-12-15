@@ -41,7 +41,7 @@ flutter build apk --release --split-per-abi
 
 ### iOS 构建
 
-iOS 工程与 Android 共用 Flutter 业务代码及站点插件。最低运行版本为 iOS 15；iOS 构建使用 Xcode 27.2 或更高版本的 SDK、CocoaPods 与 Python 3。Windows 只能做 Dart 和构建脚本检查，不能验证 Swift 编译或真机表现。
+iOS 工程与 Android 共用 Flutter 业务代码及站点插件。最低运行版本为 iOS 15；本仓库的[构建 92](../README.md#build-ios) 已使用 Xcode 27.1、CocoaPods 1.17.0、Python 3 和 Node.js 26 验证。Windows 只能做 Dart 和构建脚本检查，不能验证 Swift 编译或真机表现。
 
 ```sh
 flutter pub get
@@ -49,7 +49,7 @@ flutter build ios --release --no-codesign
 node tools/platform_build.mjs package ios arm64
 ```
 
-未签名包输出到 `test/distribution/`，文件名为 `HentaiPark-<版本>-<构建号>-ios-arm64-unsigned.ipa`，内部为 `Payload/Runner.app`；同时输出 SHA-256。签名导出使用 `flutter build ipa --release --export-options-plist=<导出配置>`，设置 `IOS_SIGNED=true` 后运行同一打包命令，收集唯一的已签名 IPA。应用图标由 `tools/generate_icons.py` 与 Android 资源同时生成。
+未签名包输出到 `test/distribution/`，文件名为 `HentaiPark-<版本>-<构建号>-ios-arm64-unsigned.ipa`，内部为 `Payload/Runner.app`；同时输出 SHA-256。打包脚本按 `pubspec.yaml` 命名文件。若使用 `--build-number=92`，文件名仍包含默认构建号 `87`，可运行 `plutil -extract CFBundleVersion raw build/ios/iphoneos/Runner.app/Info.plist` 查看实际构建号。签名导出使用 `flutter build ipa --release --export-options-plist=<导出配置>`，设置 `IOS_SIGNED=true` 后运行同一打包命令，收集唯一的已签名 IPA。应用图标由 `tools/generate_icons.py` 与 Android 资源同时生成。
 
 调整 iOS 启动图时，在 Xcode 的 Runner → Assets.xcassets → LaunchImage 中替换相应倍率的图片，并保留资源清单中的文件名。
 

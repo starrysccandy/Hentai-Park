@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="#build-92">What’s new</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">Upstream download</a> · <a href="#screenshots">Product demo</a> · <a href="#features">Features</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">Feedback</a></p>
+<p align="center"><a href="#build-92">What’s new</a> · <a href="#build-ios">Build for iOS</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">Upstream download</a> · <a href="#screenshots">Product demo</a> · <a href="#features">Features</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">Feedback</a></p>
 
 > **18+** Adults only, where permitted by local law. Content comes from third-party sites; HentaiPark does not host it.
 
@@ -20,13 +20,36 @@
 
 ## What’s new in the yosyus-Yo edition · iOS build 92
 
-This edition builds on [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6). **Download links point to upstream releases.** To use the changes below, [build the iOS app](../../DEVELOPMENT.md#ios-构建) from this repository.
+This edition builds on [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6). **Download links point to upstream releases.** To use the changes below, [build the iOS app](#build-ios) from this repository.
 
 - To save **favorite sites**, go to **Discover → All sites → View all** and tap ☆ beside a site. Shortcuts appear in the order you add them. Tap a name to open the site or ★ to remove it from favorites.
 - **Hitomi.la** shows Korean works by default in Popular and Latest. Tap ↖ beside a search suggestion to add another tag, or choose **Select tags** on a work’s details page. Results match every selected tag.
 - **YAS and YDC** are now built in. Once YAS detects a video, the in-app web view shows only the player. YDC supports search, sorting, and HLS and MP4 playback.
 - The app now asks whether to remove **discontinued official plugins** only during a manual update check. This prompt no longer appears at launch or when you return to the app.
 - **iOS builds** now work with Xcode 27.1. The app also accepts whole numbers such as `2.0` when WebKit reports plugin API versions and file sizes.
+
+<a id="build-ios"></a>
+
+## Build this edition for iOS on a Mac
+
+Install Git, [Flutter and the iOS tools](https://docs.flutter.dev/platform-integration/ios/setup), Python 3 and Node.js on your Mac. We verified build 92 with Flutter 3.47.7, Xcode 27.1, CocoaPods 1.17.0 and Node.js 26. Run `flutter doctor -v` to check your Xcode and CocoaPods setup.
+
+Run these commands in Terminal. If you already cloned this repository, start at `flutter pub get` in the project root.
+
+```sh
+git clone https://github.com/yosyus-Yo/Hentai-Park.git
+cd Hentai-Park
+flutter pub get
+flutter build ios --release --no-codesign --build-number=92 --no-pub
+IOS_SIGNED=false node tools/platform_build.mjs package ios arm64
+(cd test/distribution && shasum -a 256 -c *.ipa.sha256)
+```
+
+The **unsigned IPA** and its SHA-256 checksum are in `test/distribution/`. The last command prints `OK` if the checksum matches. The `87` in the filename comes from `pubspec.yaml`. The app built above has build number `92`.
+
+**Sign the IPA** before installing it on an iPhone or iPad. To run from source, open Xcode with `open ios/Runner.xcworkspace`, check the Team and Bundle Identifier in [Runner’s signing settings](https://docs.flutter.dev/deployment/ios), select your connected device and run the app.
+
+[Build and packaging details](../../DEVELOPMENT.md#ios-构建)
 
 ## Download and platforms
 

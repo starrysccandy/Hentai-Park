@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="#build-92">本版改动</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">原版下载</a> · <a href="#screenshots">产品演示</a> · <a href="#features">功能</a> · <a href="#faq">常见问题</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">反馈</a></p>
+<p align="center"><a href="#build-92">本版改动</a> · <a href="#build-ios">构建 iOS 版</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">原版下载</a> · <a href="#screenshots">产品演示</a> · <a href="#features">功能</a> · <a href="#faq">常见问题</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">反馈</a></p>
 
 > **18+** 仅限成年人在当地法律允许的范围内使用。内容来自第三方站点；HentaiPark 不托管原站内容。
 
@@ -20,15 +20,38 @@
 
 ## yosyus-Yo 版 · iOS 构建 92
 
-**[한국어로 보기 · 즐겨찾는 사이트, Hitomi.la 다중 태그 검색, YAS와 YDC](docs/i18n/ko/README.md#build-92)**
+**[한국어로 보기 · 즐겨찾는 사이트, Hitomi.la 다중 태그 검색, YAS와 YDC](docs/i18n/ko/README.md#build-92) · [한국어 iOS 빌드 방법](docs/i18n/ko/README.md#build-ios)**
 
-本版基于 [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6)。**下载链接指向原项目的发行版。** 如需使用以下功能，请按 [iOS 构建说明](docs/DEVELOPMENT.md#ios-构建) 编译本仓库的源码。
+本版基于 [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6)。**下载链接指向原项目的发行版。** 如需使用以下功能，请按 [iOS 构建说明](#build-ios) 编译本仓库的源码。
 
 - **收藏站点**。在「发现 → 全部站点 → 查看全部」点站点旁的 ☆。「收藏的站点」按添加顺序显示，点名称即可进入，点 ★ 可取消收藏。
 - **Hitomi.la**。热门榜和最新作品默认显示韩文作品。点搜索建议旁的 ↖ 继续添加标签，或在作品详情中多选标签。结果同时满足所有已选条件。
 - **YAS 和 YDC**。YAS 在应用内打开网页播放器，检测到视频后只显示播放器。YDC 支持搜索、排序以及 HLS 和 MP4 播放。
 - **插件更新**。启动应用或切回前台时不再询问是否删除已停止分发的官方插件。手动检查更新时仍可确认删除。
 - **iOS 兼容性**。修复了 Xcode 27.1 的编译问题，以及 WebKit 将插件接口版本和资源大小作为浮点数传回时的校验问题。
+
+<a id="build-ios"></a>
+
+## 在 Mac 上构建本版 iOS 应用
+
+在 Mac 上安装 Git、[Flutter 和 iOS 开发工具](https://docs.flutter.dev/platform-integration/ios/setup)、Python 3 与 Node.js。构建 92 使用 Flutter 3.47.7、Xcode 27.1、CocoaPods 1.17.0 和 Node.js 26 验证通过。可运行 `flutter doctor -v` 检查 Xcode 和 CocoaPods 配置。
+
+在终端依次运行以下命令。已有本仓库的本地副本时，从项目根目录运行 `flutter pub get` 及后续命令即可。
+
+```sh
+git clone https://github.com/yosyus-Yo/Hentai-Park.git
+cd Hentai-Park
+flutter pub get
+flutter build ios --release --no-codesign --build-number=92 --no-pub
+IOS_SIGNED=false node tools/platform_build.mjs package ios arm64
+(cd test/distribution && shasum -a 256 -c *.ipa.sha256)
+```
+
+**构建产物** 位于 `test/distribution/`，包括未签名的 IPA 和 SHA-256 校验文件。最后一条命令显示 `OK` 即校验通过。文件名中的 `87` 来自 `pubspec.yaml`，上述命令生成的应用内部构建号为 `92`。
+
+**真机安装** 需要先给 IPA 签名。也可以从源码直接运行。执行 `open ios/Runner.xcworkspace` 打开 Xcode，在 [Runner 签名设置](https://docs.flutter.dev/deployment/ios)中确认 Team 和 Bundle Identifier，选择已连接的设备后运行。
+
+[构建与打包详情](docs/DEVELOPMENT.md#ios-构建)
 
 ## 下载与平台
 
