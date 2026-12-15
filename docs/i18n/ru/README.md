@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="#build-92">Что нового</a> · <a href="#build-ios">Сборка для iOS</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">Скачать оригинал</a> · <a href="#screenshots">Демонстрация</a> · <a href="#features">Возможности</a> · <a href="#faq">Вопросы</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">Обратная связь</a></p>
+<p align="center"><a href="#build-92">Что нового</a> · <a href="#install-source">Установка из исходного кода</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">Скачать оригинал</a> · <a href="#screenshots">Демонстрация</a> · <a href="#features">Возможности</a> · <a href="#faq">Вопросы</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">Обратная связь</a></p>
 
 > **18+** Только для совершеннолетних, если это разрешено местным законодательством. Контент поступает со сторонних сайтов; HentaiPark его не размещает.
 
@@ -20,7 +20,7 @@
 
 ## Изменения в версии yosyus-Yo · Сборка 92 для iOS
 
-Эта версия основана на [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6). **Ссылки для скачивания ведут к выпускам исходного проекта.** Чтобы воспользоваться изменениями, [соберите приложение для iOS](#build-ios) из кода этого репозитория.
+Эта версия основана на [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6). **Ссылки для скачивания ведут к выпускам исходного проекта.** [Установка из исходного кода](#install-source)
 
 - **Избранные сайты**. Откройте «Обзор → Все сайты → Показать все» и нажмите ☆ рядом с сайтом. Сайты появятся в порядке добавления. Нажмите на название, чтобы открыть сайт, или на ★, чтобы убрать его из избранного.
 - **Hitomi.la** по умолчанию показывает работы на корейском языке в разделах популярных работ и новинок. Нажмите ↖ рядом с подсказкой поиска, чтобы добавить ещё один тег, или «Выбрать теги» в карточке работы. В результатах будут работы со всеми выбранными тегами.
@@ -28,17 +28,41 @@
 - **Обновление плагинов**. Предложение удалить официальные плагины, которые больше не распространяются, появляется только при ручной проверке обновлений. При запуске приложения и возврате в него запрос больше не появляется.
 - **Совместимость с iOS**. Исправлены ошибка сборки в Xcode 27.1 и ошибки проверки данных, когда WebKit передаёт версию API плагина или размер ресурса в виде числа с плавающей точкой.
 
-<a id="build-ios"></a>
+<a id="install-source"></a>
 
-## Как собрать эту версию для iOS на Mac
+## Установка из исходного кода
 
-Установите на Mac Git, [Flutter и инструменты для iOS](https://docs.flutter.dev/platform-integration/ios/setup), Python 3 и Node.js. Для сборки 92 мы проверили Flutter 3.47.7, Xcode 27.1, CocoaPods 1.17.0 и Node.js 26. Проверьте настройки Xcode и CocoaPods командой `flutter doctor -v`.
+[macOS · Web](#build-macos) · [iOS · IPA](#build-ios) · [Android · APK](#build-android) · [Windows · EXE / ZIP](#build-windows)
 
-Выполните команды в терминале по порядку. Если вы уже клонировали репозиторий, откройте корневой каталог проекта и начните с `flutter pub get`.
+Один раз клонируйте репозиторий с помощью Git. Если копия уже есть, выполните команды для своей платформы в папке с `pubspec.yaml`. Для Windows и веб-версии используются отдельные клиенты. Их возможности могут отличаться от версии на Flutter.
 
 ```sh
 git clone https://github.com/yosyus-Yo/Hentai-Park.git
 cd Hentai-Park
+```
+
+<a id="build-macos"></a>
+
+### macOS · Web
+
+На Mac запустите локальный веб-клиент в браузере. В репозитории нет проекта для сборки нативного приложения `.app` для macOS. Используйте **Node.js 24.x начиная с 24.22.3** и **pnpm 10.33.2**. Сборка веб-клиента не поддерживает Node.js 26.
+
+```sh
+pnpm --dir clients/web install --frozen-lockfile
+pnpm --dir clients/web build
+pnpm --dir clients/web --filter @hentai-park/browser-worker exec playwright install chromium
+pnpm --dir clients/web start
+```
+
+Оставьте терминал открытым и перейдите на `http://127.0.0.1:8787` на этом же Mac. Остановите сервер сочетанием `Ctrl+C`. В следующий раз достаточно команды `pnpm --dir clients/web start`. Данные хранятся в `clients/web/data/`.
+
+<a id="build-ios"></a>
+
+### Как собрать эту версию для iOS на Mac
+
+Установите на Mac Git, [Flutter и инструменты для iOS](https://docs.flutter.dev/platform-integration/ios/setup), Python 3 и Node.js. Для сборки 92 мы проверили Flutter 3.47.7, Xcode 27.1, CocoaPods 1.17.0 и Node.js 26. Проверьте настройки Xcode и CocoaPods командой `flutter doctor -v`.
+
+```sh
 flutter pub get
 flutter build ios --release --no-codesign --build-number=92 --no-pub
 IOS_SIGNED=false node tools/platform_build.mjs package ios arm64
@@ -51,7 +75,35 @@ IOS_SIGNED=false node tools/platform_build.mjs package ios arm64
 
 [Подробнее о сборке и упаковке](../../DEVELOPMENT.md#ios-构建)
 
-## Загрузка и платформы
+<a id="build-android"></a>
+
+### Android 7.0+ · APK
+
+По [инструкции для Android](https://docs.flutter.dev/platform-integration/android/setup) установите Flutter 3.47.7, JDK 17, Android SDK 36 и Platform-Tools. Добавьте `adb` в PATH. Включите отладку по USB на телефоне, подключите его и разрешите доступ с компьютера.
+
+```sh
+flutter pub get
+flutter build apk --debug
+adb install -r build/app/outputs/flutter-apk/app-debug.apk
+```
+
+Последняя команда устанавливает отладочный APK на подключённое устройство. Если у установленного приложения другой ключ подписи, сделайте резервную копию данных перед удалением. Для [релизного APK](https://docs.flutter.dev/deployment/android) укажите собственный ключ в `android/key.properties`.
+
+<a id="build-windows"></a>
+
+### Windows 10 / 11 · x64 / ARM64
+
+.NET 10 SDK · Windows SDK 10.0.19041.0+ · Node.js 22+ · WebView2 Evergreen Runtime · Inno Setup 6 (EXE)
+
+Выполните команду в PowerShell на Windows. Для компьютера с ARM64 замените `x64` на `arm64`.
+
+```powershell
+node clients/windows/scripts/package-release.mjs package x64
+```
+
+Запустите установщик `.exe` с `-setup` в имени из папки `test/distribution/`. Для переносной версии полностью распакуйте ZIP с `-portable` в имени и откройте `HentaiPark.exe`. Если нужен только ZIP, можно пропустить установку Inno Setup и добавить `--skip-installer` в конец команды.
+
+## Загрузки и платформы исходного проекта
 
 **[Скачать оригинал](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 

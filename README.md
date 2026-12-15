@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="#build-92">本版改动</a> · <a href="#build-ios">构建 iOS 版</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">原版下载</a> · <a href="#screenshots">产品演示</a> · <a href="#features">功能</a> · <a href="#faq">常见问题</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">反馈</a></p>
+<p align="center"><a href="#build-92">本版改动</a> · <a href="#install-source">从源码安装</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">原版下载</a> · <a href="#screenshots">产品演示</a> · <a href="#features">功能</a> · <a href="#faq">常见问题</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">反馈</a></p>
 
 > **18+** 仅限成年人在当地法律允许的范围内使用。内容来自第三方站点；HentaiPark 不托管原站内容。
 
@@ -20,9 +20,9 @@
 
 ## yosyus-Yo 版 · iOS 构建 92
 
-**[한국어로 보기 · 즐겨찾는 사이트, Hitomi.la 다중 태그 검색, YAS와 YDC](docs/i18n/ko/README.md#build-92) · [한국어 iOS 빌드 방법](docs/i18n/ko/README.md#build-ios)**
+**[한국어로 보기 · 즐겨찾는 사이트, Hitomi.la 다중 태그 검색, YAS와 YDC](docs/i18n/ko/README.md#build-92) · [Mac · iOS · Android · Windows 설치 방법](docs/i18n/ko/README.md#install-source)**
 
-本版基于 [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6)。**下载链接指向原项目的发行版。** 如需使用以下功能，请按 [iOS 构建说明](#build-ios) 编译本仓库的源码。
+本版基于 [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6)。**下载链接指向原项目的发行版。** [从源码安装](#install-source)
 
 - **收藏站点**。在「发现 → 全部站点 → 查看全部」点站点旁的 ☆。「收藏的站点」按添加顺序显示，点名称即可进入，点 ★ 可取消收藏。
 - **Hitomi.la**。热门榜和最新作品默认显示韩文作品。点搜索建议旁的 ↖ 继续添加标签，或在作品详情中多选标签。结果同时满足所有已选条件。
@@ -30,17 +30,41 @@
 - **插件更新**。启动应用或切回前台时不再询问是否删除已停止分发的官方插件。手动检查更新时仍可确认删除。
 - **iOS 兼容性**。修复了 Xcode 27.1 的编译问题，以及 WebKit 将插件接口版本和资源大小作为浮点数传回时的校验问题。
 
-<a id="build-ios"></a>
+<a id="install-source"></a>
 
-## 在 Mac 上构建本版 iOS 应用
+## 从源码安装
 
-在 Mac 上安装 Git、[Flutter 和 iOS 开发工具](https://docs.flutter.dev/platform-integration/ios/setup)、Python 3 与 Node.js。构建 92 使用 Flutter 3.47.7、Xcode 27.1、CocoaPods 1.17.0 和 Node.js 26 验证通过。可运行 `flutter doctor -v` 检查 Xcode 和 CocoaPods 配置。
+[macOS · Web](#build-macos) · [iOS · IPA](#build-ios) · [Android · APK](#build-android) · [Windows · EXE / ZIP](#build-windows)
 
-在终端依次运行以下命令。已有本仓库的本地副本时，从项目根目录运行 `flutter pub get` 及后续命令即可。
+用 Git 克隆本仓库一次。已有本地副本时，在含有 `pubspec.yaml` 的目录执行对应平台的命令即可。Windows 和 Web 使用独立的客户端，功能与 Flutter 版有所不同。
 
 ```sh
 git clone https://github.com/yosyus-Yo/Hentai-Park.git
 cd Hentai-Park
+```
+
+<a id="build-macos"></a>
+
+### macOS · Web
+
+在 Mac 上可以用浏览器运行本地 Web 版。本仓库没有原生 macOS `.app` 工程。请准备 **Node.js 24.x（至少 24.22.3）** 和 **pnpm 10.33.2**。Web 构建不支持 Node.js 26。
+
+```sh
+pnpm --dir clients/web install --frozen-lockfile
+pnpm --dir clients/web build
+pnpm --dir clients/web --filter @hentai-park/browser-worker exec playwright install chromium
+pnpm --dir clients/web start
+```
+
+保持终端开启，在同一台 Mac 上打开 `http://127.0.0.1:8787`。按 `Ctrl+C` 停止，下次只需运行 `pnpm --dir clients/web start`。本地数据保存在 `clients/web/data/`。
+
+<a id="build-ios"></a>
+
+### 在 Mac 上构建本版 iOS 应用
+
+在 Mac 上安装 Git、[Flutter 和 iOS 开发工具](https://docs.flutter.dev/platform-integration/ios/setup)、Python 3 与 Node.js。构建 92 使用 Flutter 3.47.7、Xcode 27.1、CocoaPods 1.17.0 和 Node.js 26 验证通过。可运行 `flutter doctor -v` 检查 Xcode 和 CocoaPods 配置。
+
+```sh
 flutter pub get
 flutter build ios --release --no-codesign --build-number=92 --no-pub
 IOS_SIGNED=false node tools/platform_build.mjs package ios arm64
@@ -53,7 +77,35 @@ IOS_SIGNED=false node tools/platform_build.mjs package ios arm64
 
 [构建与打包详情](docs/DEVELOPMENT.md#ios-构建)
 
-## 下载与平台
+<a id="build-android"></a>
+
+### Android 7.0+ · APK
+
+按 [Android 环境配置说明](https://docs.flutter.dev/platform-integration/android/setup)准备 Flutter 3.47.7、JDK 17、Android SDK 36 和 Platform-Tools，将 `adb` 加入 PATH。在手机上启用 USB 调试，连接并授权这台电脑。
+
+```sh
+flutter pub get
+flutter build apk --debug
+adb install -r build/app/outputs/flutter-apk/app-debug.apk
+```
+
+最后一条命令将调试 APK 安装到已连接的设备。如果现有应用使用不同的签名密钥，请先备份数据再卸载。构建[正式版 APK](https://docs.flutter.dev/deployment/android) 需要在 `android/key.properties` 中配置自己的签名密钥。
+
+<a id="build-windows"></a>
+
+### Windows 10 / 11 · x64 / ARM64
+
+.NET 10 SDK · Windows SDK 10.0.19041.0+ · Node.js 22+ · WebView2 Evergreen Runtime · Inno Setup 6 (EXE)
+
+在 Windows 的 PowerShell 中执行以下命令。ARM64 电脑请将 `x64` 换成 `arm64`。
+
+```powershell
+node clients/windows/scripts/package-release.mjs package x64
+```
+
+运行 `test/distribution/` 中名称包含 `-setup` 的 `.exe` 安装程序。便携版需完整解压 `-portable` ZIP，然后打开 `HentaiPark.exe`。若只需 ZIP，可省去 Inno Setup 并在命令末尾加上 `--skip-installer`。
+
+## 原版下载与平台
 
 **[原版下载](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 

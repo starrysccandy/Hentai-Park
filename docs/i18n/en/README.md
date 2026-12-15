@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="#build-92">What’s new</a> · <a href="#build-ios">Build for iOS</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">Upstream download</a> · <a href="#screenshots">Product demo</a> · <a href="#features">Features</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">Feedback</a></p>
+<p align="center"><a href="#build-92">What’s new</a> · <a href="#install-source">Install from source</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">Upstream download</a> · <a href="#screenshots">Product demo</a> · <a href="#features">Features</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">Feedback</a></p>
 
 > **18+** Adults only, where permitted by local law. Content comes from third-party sites; HentaiPark does not host it.
 
@@ -20,7 +20,7 @@
 
 ## What’s new in the yosyus-Yo edition · iOS build 92
 
-This edition builds on [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6). **Download links point to upstream releases.** To use the changes below, [build the iOS app](#build-ios) from this repository.
+This edition builds on [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6). **Download links point to upstream releases.** [Install from source](#install-source)
 
 - To save **favorite sites**, go to **Discover → All sites → View all** and tap ☆ beside a site. Shortcuts appear in the order you add them. Tap a name to open the site or ★ to remove it from favorites.
 - **Hitomi.la** shows Korean works by default in Popular and Latest. Tap ↖ beside a search suggestion to add another tag, or choose **Select tags** on a work’s details page. Results match every selected tag.
@@ -28,17 +28,41 @@ This edition builds on [HentaiPark v0.15.6](https://github.com/twobirdsfly/Henta
 - The app now asks whether to remove **discontinued official plugins** only during a manual update check. This prompt no longer appears at launch or when you return to the app.
 - **iOS builds** now work with Xcode 27.1. The app also accepts whole numbers such as `2.0` when WebKit reports plugin API versions and file sizes.
 
-<a id="build-ios"></a>
+<a id="install-source"></a>
 
-## Build this edition for iOS on a Mac
+## Install from source
 
-Install Git, [Flutter and the iOS tools](https://docs.flutter.dev/platform-integration/ios/setup), Python 3 and Node.js on your Mac. We verified build 92 with Flutter 3.47.7, Xcode 27.1, CocoaPods 1.17.0 and Node.js 26. Run `flutter doctor -v` to check your Xcode and CocoaPods setup.
+[macOS · Web](#build-macos) · [iOS · IPA](#build-ios) · [Android · APK](#build-android) · [Windows · EXE / ZIP](#build-windows)
 
-Run these commands in Terminal. If you already cloned this repository, start at `flutter pub get` in the project root.
+Clone this repository once with Git. If you already have a copy, run the steps for your platform from the folder containing `pubspec.yaml`. Windows and Web use separate clients, so their features can differ from the Flutter app.
 
 ```sh
 git clone https://github.com/yosyus-Yo/Hentai-Park.git
 cd Hentai-Park
+```
+
+<a id="build-macos"></a>
+
+### macOS · Web
+
+On macOS, run the web client locally in a browser. This repository has no native macOS `.app` target. Use **Node.js 24.x starting at 24.22.3** and **pnpm 10.33.2**. The web build rejects Node.js 26.
+
+```sh
+pnpm --dir clients/web install --frozen-lockfile
+pnpm --dir clients/web build
+pnpm --dir clients/web --filter @hentai-park/browser-worker exec playwright install chromium
+pnpm --dir clients/web start
+```
+
+Keep Terminal open and visit `http://127.0.0.1:8787` on the same Mac. Stop with `Ctrl+C`. Next time, run only `pnpm --dir clients/web start`. Local data lives in `clients/web/data/`.
+
+<a id="build-ios"></a>
+
+### Build this edition for iOS on a Mac
+
+Install Git, [Flutter and the iOS tools](https://docs.flutter.dev/platform-integration/ios/setup), Python 3 and Node.js on your Mac. We verified build 92 with Flutter 3.47.7, Xcode 27.1, CocoaPods 1.17.0 and Node.js 26. Run `flutter doctor -v` to check your Xcode and CocoaPods setup.
+
+```sh
 flutter pub get
 flutter build ios --release --no-codesign --build-number=92 --no-pub
 IOS_SIGNED=false node tools/platform_build.mjs package ios arm64
@@ -51,7 +75,35 @@ The **unsigned IPA** and its SHA-256 checksum are in `test/distribution/`. The l
 
 [Build and packaging details](../../DEVELOPMENT.md#ios-构建)
 
-## Download and platforms
+<a id="build-android"></a>
+
+### Android 7.0+ · APK
+
+Follow the [Android setup guide](https://docs.flutter.dev/platform-integration/android/setup) with Flutter 3.47.7, JDK 17, Android SDK 36 and Platform-Tools. Add `adb` to your PATH. Enable USB debugging, connect your phone and authorize the computer.
+
+```sh
+flutter pub get
+flutter build apk --debug
+adb install -r build/app/outputs/flutter-apk/app-debug.apk
+```
+
+The last command installs a debug APK on the connected device. If the installed app uses another signing key, back up your data before uninstalling it. A [release APK](https://docs.flutter.dev/deployment/android) requires your own signing configuration in `android/key.properties`.
+
+<a id="build-windows"></a>
+
+### Windows 10 / 11 · x64 / ARM64
+
+.NET 10 SDK · Windows SDK 10.0.19041.0+ · Node.js 22+ · WebView2 Evergreen Runtime · Inno Setup 6 (EXE)
+
+Run this in PowerShell on Windows. For an ARM64 PC, replace `x64` with `arm64`.
+
+```powershell
+node clients/windows/scripts/package-release.mjs package x64
+```
+
+Run the `.exe` with `-setup` in its name under `test/distribution/`. For the portable version, extract the entire `-portable` ZIP and open `HentaiPark.exe`. To build only the ZIP, omit Inno Setup and append `--skip-installer` to the command.
+
+## Upstream downloads and platforms
 
 **[Upstream download](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 

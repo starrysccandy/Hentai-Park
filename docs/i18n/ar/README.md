@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="#build-92">ما الجديد</a> · <a href="#build-ios">البناء لنظام iOS</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">تنزيل النسخة الأصلية</a> · <a href="#screenshots">عرض المنتج</a> · <a href="#features">المزايا</a> · <a href="#faq">الأسئلة</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">الإبلاغ</a></p>
+<p align="center"><a href="#build-92">ما الجديد</a> · <a href="#install-source">التثبيت من الشفرة المصدرية</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">تنزيل النسخة الأصلية</a> · <a href="#screenshots">عرض المنتج</a> · <a href="#features">المزايا</a> · <a href="#faq">الأسئلة</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">الإبلاغ</a></p>
 
 > **18+** للبالغين فقط حيث يسمح القانون المحلي. يأتي المحتوى من مواقع خارجية؛ لا يستضيف HentaiPark محتوى المواقع الأصلية.
 
@@ -22,7 +22,7 @@
 
 ## تغييرات إصدار yosyus-Yo · البناء 92 لنظام iOS
 
-يعتمد هذا الإصدار على [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6). **تؤدي روابط التنزيل إلى إصدارات المشروع الأصلي.** لاستخدام الميزات التالية، اتبع [تعليمات بناء تطبيق iOS](#build-ios) باستخدام الشفرة الموجودة في هذا المستودع.
+يعتمد هذا الإصدار على [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6). **تؤدي روابط التنزيل إلى إصدارات المشروع الأصلي.** [التثبيت من الشفرة المصدرية](#install-source)
 
 - **المواقع المفضلة**. افتح «استكشاف ← كل المواقع ← عرض الكل» واضغط على ☆ بجانب اسم الموقع. تظهر الاختصارات بترتيب إضافتها. اضغط على الاسم لفتح الموقع أو على ★ لإزالته من المفضلة.
 - يعرض **Hitomi.la** الأعمال باللغة الكورية افتراضيًا في قائمتي الأعمال الرائجة والحديثة. اضغط على ↖ بجانب اقتراح البحث لإضافة وسم آخر، أو اختر عدة وسوم من تفاصيل العمل. تتضمن النتائج جميع الوسوم التي حددتها.
@@ -30,17 +30,41 @@
 - **تحديث الإضافات**. يطلب التطبيق تأكيد حذف الإضافات الرسمية التي توقف توزيعها عند البحث عن التحديثات يدويًا فقط. لم يعد هذا الطلب يظهر عند فتح التطبيق أو العودة إليه.
 - **التوافق مع iOS**. أصلحنا خطأ في البناء باستخدام Xcode 27.1 ومشكلة في التحقق من البيانات عندما يُرجع WebKit رقم إصدار واجهة الإضافة أو حجم المورد كعدد بفاصلة عائمة.
 
-<a id="build-ios"></a>
+<a id="install-source"></a>
 
-## بناء هذا الإصدار لنظام iOS على جهاز Mac
+## التثبيت من الشفرة المصدرية
 
-ثبّت Git و[Flutter وأدوات تطوير iOS](https://docs.flutter.dev/platform-integration/ios/setup) وPython 3 وNode.js على جهاز Mac. اختبرنا البناء 92 باستخدام Flutter 3.47.7 وXcode 27.1 وCocoaPods 1.17.0 وNode.js 26. شغّل `flutter doctor -v` للتحقق من إعدادات Xcode وCocoaPods.
+[macOS · Web](#build-macos) · [iOS · IPA](#build-ios) · [Android · APK](#build-android) · [Windows · EXE / ZIP](#build-windows)
 
-نفّذ الأوامر التالية بالترتيب في الطرفية. إذا كنت قد استنسخت المستودع من قبل، فابدأ من `flutter pub get` في المجلد الرئيسي للمشروع.
+استنسخ هذا المستودع مرة واحدة باستخدام Git. إذا كانت لديك نسخة، فنفّذ أوامر منصتك من المجلد الذي يحتوي على `pubspec.yaml`. يستخدم Windows والويب تطبيقين مستقلين وقد تختلف ميزاتهما عن تطبيق Flutter.
 
 ```sh
 git clone https://github.com/yosyus-Yo/Hentai-Park.git
 cd Hentai-Park
+```
+
+<a id="build-macos"></a>
+
+### macOS · Web
+
+على Mac، شغّل تطبيق الويب محليًا في المتصفح. لا يتضمن المستودع مشروعًا أصليًا بصيغة `.app` لنظام macOS. استخدم **Node.js 24.x بدءًا من 24.22.3** و**pnpm 10.33.2**. لا يدعم بناء الويب الإصدار 26 من Node.js.
+
+```sh
+pnpm --dir clients/web install --frozen-lockfile
+pnpm --dir clients/web build
+pnpm --dir clients/web --filter @hentai-park/browser-worker exec playwright install chromium
+pnpm --dir clients/web start
+```
+
+أبقِ الطرفية مفتوحة وانتقل إلى `http://127.0.0.1:8787` على جهاز Mac نفسه. اضغط على `Ctrl+C` للإيقاف. في المرة التالية يكفي تشغيل `pnpm --dir clients/web start`. تُحفظ البيانات في `clients/web/data/`.
+
+<a id="build-ios"></a>
+
+### بناء هذا الإصدار لنظام iOS على جهاز Mac
+
+ثبّت Git و[Flutter وأدوات تطوير iOS](https://docs.flutter.dev/platform-integration/ios/setup) وPython 3 وNode.js على جهاز Mac. اختبرنا البناء 92 باستخدام Flutter 3.47.7 وXcode 27.1 وCocoaPods 1.17.0 وNode.js 26. شغّل `flutter doctor -v` للتحقق من إعدادات Xcode وCocoaPods.
+
+```sh
 flutter pub get
 flutter build ios --release --no-codesign --build-number=92 --no-pub
 IOS_SIGNED=false node tools/platform_build.mjs package ios arm64
@@ -53,7 +77,35 @@ IOS_SIGNED=false node tools/platform_build.mjs package ios arm64
 
 [تفاصيل البناء وإنشاء الحزمة](../../DEVELOPMENT.md#ios-构建)
 
-## التنزيل والمنصات
+<a id="build-android"></a>
+
+### Android 7.0+ · APK
+
+اتبع [دليل إعداد Android](https://docs.flutter.dev/platform-integration/android/setup) لتثبيت Flutter 3.47.7 وJDK 17 وAndroid SDK 36 وPlatform-Tools. أضف `adb` إلى PATH. فعّل تصحيح أخطاء USB على الهاتف ووصّله واسمح للكمبيوتر بالوصول إليه.
+
+```sh
+flutter pub get
+flutter build apk --debug
+adb install -r build/app/outputs/flutter-apk/app-debug.apk
+```
+
+يثبّت الأمر الأخير ملف APK التجريبي على الجهاز المتصل. إذا اختلف مفتاح توقيع التطبيق المثبّت، فانسخ بياناتك احتياطيًا قبل إزالته. لإنشاء [ملف APK للإصدار النهائي](https://docs.flutter.dev/deployment/android)، اضبط مفتاح توقيعك في `android/key.properties`.
+
+<a id="build-windows"></a>
+
+### Windows 10 / 11 · x64 / ARM64
+
+.NET 10 SDK · Windows SDK 10.0.19041.0+ · Node.js 22+ · WebView2 Evergreen Runtime · Inno Setup 6 (EXE)
+
+شغّل الأمر في PowerShell على Windows. إذا كان جهازك يعمل بمعمارية ARM64 فاستخدم `arm64` مكان `x64`.
+
+```powershell
+node clients/windows/scripts/package-release.mjs package x64
+```
+
+من مجلد `test/distribution/` شغّل ملف `.exe` الذي يحتوي اسمه على `-setup`. للنسخة المحمولة، فكّ ضغط ملف ZIP الذي يحتوي اسمه على `-portable` بالكامل وافتح `HentaiPark.exe`. إذا كنت تريد ملف ZIP فقط، فتجاوز تثبيت Inno Setup وأضف `--skip-installer` إلى نهاية الأمر.
+
+## تنزيلات المشروع الأصلي والمنصات المدعومة
 
 **[تنزيل النسخة الأصلية](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 

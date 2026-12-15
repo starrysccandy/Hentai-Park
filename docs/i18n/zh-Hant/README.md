@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="#build-92">本版變更</a> · <a href="#build-ios">建置 iOS 版</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">下載原版</a> · <a href="#screenshots">產品展示</a> · <a href="#features">功能</a> · <a href="#faq">常見問題</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">回報</a></p>
+<p align="center"><a href="#build-92">本版變更</a> · <a href="#install-source">從原始碼安裝</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">下載原版</a> · <a href="#screenshots">產品展示</a> · <a href="#features">功能</a> · <a href="#faq">常見問題</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">回報</a></p>
 
 > **18+** 僅限成年人在當地法律允許的範圍內使用。內容來自第三方網站；HentaiPark 不託管原站內容。
 
@@ -20,7 +20,7 @@
 
 ## yosyus-Yo 版 · iOS 組建 92
 
-本版以 [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6) 為基礎。**下載連結指向原專案的發行版。** 如需使用以下功能，請依照 [iOS 建置說明](#build-ios) 編譯此儲存庫的原始碼。
+本版以 [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6) 為基礎。**下載連結指向原專案的發行版。** [從原始碼安裝](#install-source)
 
 - **收藏站點**。在「發現 → 全部站點 → 查看全部」點選站點旁的 ☆。「收藏的站點」會依加入順序顯示，點選名稱即可開啟，點選 ★ 可取消收藏。
 - **Hitomi.la** 的熱門榜與最新作品預設顯示韓文作品。點選搜尋建議旁的 ↖ 繼續加入標籤，或在作品詳情中多選標籤。搜尋結果會同時符合所有選取的條件。
@@ -28,17 +28,41 @@
 - **外掛更新**。啟動 App 或切回前景時，不再詢問是否刪除已停止發布的官方外掛。手動檢查更新時仍可確認刪除。
 - **iOS 相容性**。修正了 Xcode 27.1 的編譯問題，以及 WebKit 將外掛 API 版本或資源大小以浮點數傳回時的驗證問題。
 
-<a id="build-ios"></a>
+<a id="install-source"></a>
 
-## 在 Mac 上建置此版本的 iOS App
+## 從原始碼安裝
 
-在 Mac 上安裝 Git、[Flutter 和 iOS 開發工具](https://docs.flutter.dev/platform-integration/ios/setup)、Python 3 與 Node.js。組建 92 已使用 Flutter 3.47.7、Xcode 27.1、CocoaPods 1.17.0 和 Node.js 26 驗證。可執行 `flutter doctor -v` 檢查 Xcode 和 CocoaPods 設定。
+[macOS · Web](#build-macos) · [iOS · IPA](#build-ios) · [Android · APK](#build-android) · [Windows · EXE / ZIP](#build-windows)
 
-在終端機依序執行下列指令。如果已經下載本儲存庫，請在專案根目錄從 `flutter pub get` 開始執行。
+使用 Git 複製本儲存庫一次。已有本機副本時，在包含 `pubspec.yaml` 的目錄下執行對應平台的指令即可。Windows 與 Web 使用獨立的用戶端，功能與 Flutter 版略有不同。
 
 ```sh
 git clone https://github.com/yosyus-Yo/Hentai-Park.git
 cd Hentai-Park
+```
+
+<a id="build-macos"></a>
+
+### macOS · Web
+
+在 Mac 上可透過瀏覽器使用本機 Web 版。本儲存庫沒有原生 macOS `.app` 專案。請準備 **Node.js 24.x（至少 24.22.3）** 和 **pnpm 10.33.2**。Web 版不支援使用 Node.js 26 建置。
+
+```sh
+pnpm --dir clients/web install --frozen-lockfile
+pnpm --dir clients/web build
+pnpm --dir clients/web --filter @hentai-park/browser-worker exec playwright install chromium
+pnpm --dir clients/web start
+```
+
+保持終端機開啟，在同一部 Mac 上開啟 `http://127.0.0.1:8787`。按 `Ctrl+C` 停止，下次只需執行 `pnpm --dir clients/web start`。本機資料儲存在 `clients/web/data/`。
+
+<a id="build-ios"></a>
+
+### 在 Mac 上建置此版本的 iOS App
+
+在 Mac 上安裝 Git、[Flutter 和 iOS 開發工具](https://docs.flutter.dev/platform-integration/ios/setup)、Python 3 與 Node.js。組建 92 已使用 Flutter 3.47.7、Xcode 27.1、CocoaPods 1.17.0 和 Node.js 26 驗證。可執行 `flutter doctor -v` 檢查 Xcode 和 CocoaPods 設定。
+
+```sh
 flutter pub get
 flutter build ios --release --no-codesign --build-number=92 --no-pub
 IOS_SIGNED=false node tools/platform_build.mjs package ios arm64
@@ -51,7 +75,35 @@ IOS_SIGNED=false node tools/platform_build.mjs package ios arm64
 
 [建置與封裝詳情](../../DEVELOPMENT.md#ios-构建)
 
-## 下載與平台
+<a id="build-android"></a>
+
+### Android 7.0+ · APK
+
+依照 [Android 環境設定說明](https://docs.flutter.dev/platform-integration/android/setup)準備 Flutter 3.47.7、JDK 17、Android SDK 36 和 Platform-Tools，將 `adb` 加入 PATH。開啟手機的 USB 偵錯，連接並授權這部電腦。
+
+```sh
+flutter pub get
+flutter build apk --debug
+adb install -r build/app/outputs/flutter-apk/app-debug.apk
+```
+
+最後一條指令會在已連接的裝置安裝偵錯版 APK。如果現有 App 使用不同的簽署金鑰，請先備份資料再解除安裝。建置[正式版 APK](https://docs.flutter.dev/deployment/android) 需在 `android/key.properties` 設定自己的簽署金鑰。
+
+<a id="build-windows"></a>
+
+### Windows 10 / 11 · x64 / ARM64
+
+.NET 10 SDK · Windows SDK 10.0.19041.0+ · Node.js 22+ · WebView2 Evergreen Runtime · Inno Setup 6 (EXE)
+
+在 Windows 的 PowerShell 中執行以下指令。ARM64 電腦請將 `x64` 改為 `arm64`。
+
+```powershell
+node clients/windows/scripts/package-release.mjs package x64
+```
+
+執行 `test/distribution/` 中名稱包含 `-setup` 的 `.exe` 安裝程式。免安裝版請完整解壓縮 `-portable` ZIP，再開啟 `HentaiPark.exe`。如果只需要 ZIP，可省略 Inno Setup 並在指令最後加上 `--skip-installer`。
+
+## 原版下載與平台
 
 **[下載原版](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 

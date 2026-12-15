@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="#build-92">수정판 변경 사항</a> · <a href="#build-ios">iOS 수정판 빌드</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">원본 다운로드</a> · <a href="#screenshots">제품 소개</a> · <a href="#features">기능</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">문제 제보</a></p>
+<p align="center"><a href="#build-92">수정판 변경 사항</a> · <a href="#install-source">소스에서 설치하기</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">원본 다운로드</a> · <a href="#screenshots">제품 소개</a> · <a href="#features">기능</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">문제 제보</a></p>
 
 > **18+** 현지 법률이 허용하는 성인만 이용할 수 있습니다. 콘텐츠는 외부 사이트에서 제공하며 HentaiPark는 원본 콘텐츠를 호스팅하지 않습니다.
 
@@ -20,7 +20,7 @@
 
 ## yosyus-Yo 수정판 · iOS 빌드 92
 
-[HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6)을 바탕으로 만든 수정판입니다. **다운로드 링크는 원본 프로젝트의 배포 페이지로 연결됩니다.** 아래 기능을 사용하려면 [iOS 빌드 안내](#build-ios)에 따라 이 저장소의 소스를 빌드하세요.
+[HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6)을 바탕으로 만든 수정판입니다. **다운로드 링크는 원본 프로젝트의 배포 페이지로 연결됩니다.** [소스에서 설치하기](#install-source)
 
 - **즐겨찾는 사이트**를 추가했습니다. 「탐색 → 모든 사이트 → 모두 보기」에서 사이트 옆의 ☆를 누르면 추가한 순서대로 바로가기가 생깁니다. 이름을 누르면 사이트가 열리고 ★를 누르면 즐겨찾기에서 빠집니다.
 - **Hitomi.la**의 인기순과 최신순 목록은 기본 설정에서 한국어 작품을 보여 줍니다. 검색 제안 옆의 ↖ 버튼을 눌러 태그를 이어서 입력하거나 작품 상세에서 **태그 여러 개 선택**을 누르세요. 선택한 태그를 모두 포함하는 작품을 찾을 수 있습니다.
@@ -28,17 +28,41 @@
 - **플러그인 삭제 안내**는 사이트 관리에서 업데이트를 직접 확인할 때만 표시합니다. 앱을 시작하거나 다시 열 때는 배포가 중단된 공식 플러그인을 삭제할지 묻지 않습니다.
 - **iOS 호환성**을 개선했습니다. Xcode 27.1에서 발생하던 빌드 오류를 수정했습니다. WebKit이 `2`를 `2.0`처럼 전달해도 플러그인 API 버전과 파일 크기를 올바르게 인식합니다.
 
-<a id="build-ios"></a>
+<a id="install-source"></a>
 
-## Mac에서 iOS 수정판 빌드하기
+## 소스에서 설치하기
 
-Mac에 Git, [Flutter와 iOS 개발 도구](https://docs.flutter.dev/platform-integration/ios/setup), Python 3, Node.js를 설치하세요. 빌드 92는 Flutter 3.47.7, Xcode 27.1, CocoaPods 1.17.0, Node.js 26에서 확인했습니다. `flutter doctor -v`로 Xcode와 CocoaPods 설정을 점검할 수 있습니다.
+[macOS · Web](#build-macos) · [iOS · IPA](#build-ios) · [Android · APK](#build-android) · [Windows · EXE / ZIP](#build-windows)
 
-터미널에서 아래 명령을 순서대로 실행하세요. 이미 이 저장소를 받았다면 프로젝트 루트에서 `flutter pub get`부터 시작하세요.
+Git으로 이 저장소를 한 번만 내려받으세요. 이미 받았다면 `pubspec.yaml`이 있는 폴더에서 원하는 플랫폼의 명령만 실행하세요. Windows와 웹은 Flutter 앱과 별도 클라이언트라 지원 기능이 다릅니다.
 
 ```sh
 git clone https://github.com/yosyus-Yo/Hentai-Park.git
 cd Hentai-Park
+```
+
+<a id="build-macos"></a>
+
+### macOS · Web
+
+Mac에서는 브라우저로 로컬 웹 버전을 사용합니다. 이 저장소에는 macOS용 `.app` 프로젝트가 없습니다. **Node.js 24.x**(24.22.3 이상)와 pnpm **10.33.2**를 준비하세요. Node.js 26으로는 웹 빌드가 중단됩니다.
+
+```sh
+pnpm --dir clients/web install --frozen-lockfile
+pnpm --dir clients/web build
+pnpm --dir clients/web --filter @hentai-park/browser-worker exec playwright install chromium
+pnpm --dir clients/web start
+```
+
+터미널을 열어 둔 채 같은 Mac에서 `http://127.0.0.1:8787`을 여세요. `Ctrl+C`로 종료하고 다음부터는 `pnpm --dir clients/web start`만 실행하세요. 개인 데이터는 `clients/web/data/`에 저장됩니다.
+
+<a id="build-ios"></a>
+
+### Mac에서 iOS 수정판 빌드하기
+
+Mac에 Git, [Flutter와 iOS 개발 도구](https://docs.flutter.dev/platform-integration/ios/setup), Python 3, Node.js를 설치하세요. 빌드 92는 Flutter 3.47.7, Xcode 27.1, CocoaPods 1.17.0, Node.js 26에서 확인했습니다. `flutter doctor -v`로 Xcode와 CocoaPods 설정을 점검할 수 있습니다.
+
+```sh
 flutter pub get
 flutter build ios --release --no-codesign --build-number=92 --no-pub
 IOS_SIGNED=false node tools/platform_build.mjs package ios arm64
@@ -51,7 +75,35 @@ IOS_SIGNED=false node tools/platform_build.mjs package ios arm64
 
 [빌드 및 패키징 상세 안내](../../DEVELOPMENT.md#ios-构建)
 
-## 다운로드 및 플랫폼
+<a id="build-android"></a>
+
+### Android 7.0+ · APK
+
+[Android 개발 환경 설정 안내](https://docs.flutter.dev/platform-integration/android/setup)에 따라 Flutter 3.47.7, JDK 17, Android SDK 36과 Platform-Tools를 준비하고 `adb`를 PATH에 추가하세요. 휴대폰에서 USB 디버깅을 켜고 연결한 컴퓨터를 승인하세요.
+
+```sh
+flutter pub get
+flutter build apk --debug
+adb install -r build/app/outputs/flutter-apk/app-debug.apk
+```
+
+마지막 명령은 개인 테스트용 APK를 연결된 기기에 설치합니다. 기존 앱과 서명 키가 다르면 덮어쓸 수 없습니다. 앱을 삭제하기 전에 데이터를 백업하세요. [릴리스 APK](https://docs.flutter.dev/deployment/android)를 만들려면 `android/key.properties`에 본인의 서명 키를 설정해야 합니다.
+
+<a id="build-windows"></a>
+
+### Windows 10 / 11 · x64 / ARM64
+
+.NET 10 SDK · Windows SDK 10.0.19041.0+ · Node.js 22+ · WebView2 Evergreen Runtime · Inno Setup 6 (EXE)
+
+Windows에서 PowerShell을 열고 실행하세요. ARM64 PC라면 `x64`를 `arm64`로 바꾸세요.
+
+```powershell
+node clients/windows/scripts/package-release.mjs package x64
+```
+
+`test/distribution/`에서 `-setup`이 들어간 `.exe`를 실행하세요. 설치 없이 사용하려면 `-portable` ZIP 전체를 풀고 `HentaiPark.exe`를 여세요. ZIP만 필요하면 Inno Setup을 생략하고 명령 끝에 `--skip-installer`를 붙이세요.
+
+## 원본 배포본과 지원 플랫폼
 
 **[원본 다운로드](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 

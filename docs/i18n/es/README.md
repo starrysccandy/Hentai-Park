@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="#build-92">Novedades</a> · <a href="#build-ios">Compilar para iOS</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">Descargar la versión original</a> · <a href="#screenshots">Demostración</a> · <a href="#features">Funciones</a> · <a href="#faq">Preguntas</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">Comentarios</a></p>
+<p align="center"><a href="#build-92">Novedades</a> · <a href="#install-source">Instalar desde el código fuente</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">Descargar la versión original</a> · <a href="#screenshots">Demostración</a> · <a href="#features">Funciones</a> · <a href="#faq">Preguntas</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">Comentarios</a></p>
 
 > **18+** Solo para adultos y donde lo permita la ley local. El contenido procede de sitios externos; HentaiPark no lo aloja.
 
@@ -20,7 +20,7 @@
 
 ## Novedades de la edición de yosyus-Yo · Compilación 92 para iOS
 
-Esta edición se basa en [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6). **Los enlaces de descarga llevan a las versiones del proyecto original.** Para usar estos cambios, [compila la aplicación para iOS](#build-ios) con el código de este repositorio.
+Esta edición se basa en [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6). **Los enlaces de descarga llevan a las versiones del proyecto original.** [Instalar desde el código fuente](#install-source)
 
 - **Sitios favoritos**. En **Explorar → Todos los sitios → Ver todo**, pulsa ☆ junto a un sitio. Los accesos directos aparecen en el orden en que los añades. Pulsa el nombre para abrir el sitio o ★ para quitarlo de favoritos.
 - **Hitomi.la** muestra obras en coreano por defecto en las listas de populares y novedades. Pulsa ↖ junto a una sugerencia para añadir otra etiqueta o elige **Seleccionar etiquetas** en la ficha de una obra. Los resultados incluyen todas las etiquetas seleccionadas.
@@ -28,17 +28,41 @@ Esta edición se basa en [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hen
 - **Actualizaciones de plugins**. La aplicación solo pregunta si quieres eliminar los plugins oficiales retirados cuando buscas actualizaciones manualmente. El aviso ya no aparece al abrir la aplicación ni al volver a ella.
 - **Compatibilidad con iOS**. Se corrigieron un error de compilación en Xcode 27.1 y los fallos de validación cuando WebKit devuelve la versión de la API de un plugin o el tamaño de un recurso como número de coma flotante.
 
-<a id="build-ios"></a>
+<a id="install-source"></a>
 
-## Compilar esta edición para iOS en un Mac
+## Instalar desde el código fuente
 
-Instala Git, [Flutter y las herramientas de iOS](https://docs.flutter.dev/platform-integration/ios/setup), Python 3 y Node.js en el Mac. Verificamos la compilación 92 con Flutter 3.47.7, Xcode 27.1, CocoaPods 1.17.0 y Node.js 26. Ejecuta `flutter doctor -v` para comprobar la configuración de Xcode y CocoaPods.
+[macOS · Web](#build-macos) · [iOS · IPA](#build-ios) · [Android · APK](#build-android) · [Windows · EXE / ZIP](#build-windows)
 
-Ejecuta estos comandos en Terminal. Si ya has clonado el repositorio, empieza por `flutter pub get` en la raíz del proyecto.
+Clona este repositorio una sola vez con Git. Si ya lo tienes, sigue los pasos de tu plataforma desde la carpeta que contiene `pubspec.yaml`. Windows y Web tienen clientes independientes y sus funciones pueden diferir de las de Flutter.
 
 ```sh
 git clone https://github.com/yosyus-Yo/Hentai-Park.git
 cd Hentai-Park
+```
+
+<a id="build-macos"></a>
+
+### macOS · Web
+
+En macOS se usa el cliente web local en el navegador. Este repositorio no contiene un proyecto `.app` nativo para Mac. Usa **Node.js 24.x a partir de 24.22.3** y **pnpm 10.33.2**. La compilación web rechaza Node.js 26.
+
+```sh
+pnpm --dir clients/web install --frozen-lockfile
+pnpm --dir clients/web build
+pnpm --dir clients/web --filter @hentai-park/browser-worker exec playwright install chromium
+pnpm --dir clients/web start
+```
+
+Mantén Terminal abierto y visita `http://127.0.0.1:8787` en el mismo Mac. Detén el servidor con `Ctrl+C`. La próxima vez solo tendrás que ejecutar `pnpm --dir clients/web start`. Los datos se guardan en `clients/web/data/`.
+
+<a id="build-ios"></a>
+
+### Compilar esta edición para iOS en un Mac
+
+Instala Git, [Flutter y las herramientas de iOS](https://docs.flutter.dev/platform-integration/ios/setup), Python 3 y Node.js en el Mac. Verificamos la compilación 92 con Flutter 3.47.7, Xcode 27.1, CocoaPods 1.17.0 y Node.js 26. Ejecuta `flutter doctor -v` para comprobar la configuración de Xcode y CocoaPods.
+
+```sh
 flutter pub get
 flutter build ios --release --no-codesign --build-number=92 --no-pub
 IOS_SIGNED=false node tools/platform_build.mjs package ios arm64
@@ -51,7 +75,35 @@ En `test/distribution/` encontrarás el **IPA sin firmar** y su suma de verifica
 
 [Detalles de compilación y empaquetado](../../DEVELOPMENT.md#ios-构建)
 
-## Descarga y plataformas
+<a id="build-android"></a>
+
+### Android 7.0+ · APK
+
+Sigue la [guía de configuración de Android](https://docs.flutter.dev/platform-integration/android/setup) con Flutter 3.47.7, JDK 17, Android SDK 36 y Platform-Tools. Añade `adb` al PATH. Activa la depuración USB, conecta el teléfono y autoriza el ordenador.
+
+```sh
+flutter pub get
+flutter build apk --debug
+adb install -r build/app/outputs/flutter-apk/app-debug.apk
+```
+
+El último comando instala el APK de depuración en el dispositivo conectado. Si la aplicación instalada tiene otra clave de firma, haz una copia de seguridad antes de desinstalarla. Para crear un [APK de publicación](https://docs.flutter.dev/deployment/android), configura tu propia clave en `android/key.properties`.
+
+<a id="build-windows"></a>
+
+### Windows 10 / 11 · x64 / ARM64
+
+.NET 10 SDK · Windows SDK 10.0.19041.0+ · Node.js 22+ · WebView2 Evergreen Runtime · Inno Setup 6 (EXE)
+
+Ejecuta el comando en PowerShell en Windows. En equipos ARM64, cambia `x64` por `arm64`.
+
+```powershell
+node clients/windows/scripts/package-release.mjs package x64
+```
+
+Ejecuta el `.exe` que contiene `-setup` en su nombre en `test/distribution/`. Para la versión portátil, extrae todo el ZIP `-portable` y abre `HentaiPark.exe`. Si solo necesitas el ZIP, omite Inno Setup y añade `--skip-installer` al final del comando.
+
+## Descargas y plataformas del proyecto original
 
 **[Descargar la versión original](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 
