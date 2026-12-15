@@ -26,7 +26,7 @@ Hitomi.la muestra obras en coreano de forma predeterminada en las listas de popu
 | Ilustraciones | Danbooru · yande.re · Gelbooru |
 | Doujinshi / cómics | E-Hentai · 禁漫天堂 · nhentai · Hitomi.la · 绅士漫画 · 哔咔漫画 |
 | Anime para adultos | Hanime1 · Hanime.tv · Rule34Video · Iwara · HentaiHaven |
-| JAV | MissAV · JableTV · 123AV · SupJav · YAS (solo reproducción web en la aplicación) |
+| JAV | MissAV · JableTV · 123AV · SupJav · YDC · YAS (solo reproducción web en la aplicación) |
 | Vídeos para adultos | Pornhub · XVideos · xHamster · 91porn · SpankBang · Eporner · Thumbzilla · iXXX · TubeSafari · 肉视频 |
 | Vídeos cortos | Tik.porn · Fyptt · SOOP 短视频 · Pornhub Shorties · SWAG 短视频 · PopkonTV 短视频 · RedGifs · Fansly |
 | Dramas con IA | 黄豆短剧 · 91短剧 · 黄果短剧 · 肉视频短剧 |

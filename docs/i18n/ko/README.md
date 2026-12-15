@@ -7,18 +7,30 @@
 <p align="center">동인지, 성인 애니메이션, JAV, 화보, 영상, 소설과 게임을 둘러보고 보던 곳에서 이어 보세요.</p>
 
 <p align="center">
-  <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest"><img src="https://img.shields.io/github/v/release/twobirdsfly/Hentai-Park?label=Download&amp;color=C96442" alt="Download"></a>
+  <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest"><img src="https://img.shields.io/github/v/release/twobirdsfly/Hentai-Park?label=Upstream&amp;color=C96442" alt="원본 다운로드"></a>
   <img src="https://img.shields.io/badge/18%2B-Adult_content-C96442" alt="18+">
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">다운로드</a> · <a href="#screenshots">제품 소개</a> · <a href="#features">기능</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/issues">문제 제보</a></p>
+<p align="center"><a href="#build-92">수정판 변경 사항</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">원본 다운로드</a> · <a href="#screenshots">제품 소개</a> · <a href="#features">기능</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">문제 제보</a></p>
 
 > **18+** 현지 법률이 허용하는 성인만 이용할 수 있습니다. 콘텐츠는 외부 사이트에서 제공하며 HentaiPark는 원본 콘텐츠를 호스팅하지 않습니다.
 
+<a id="build-92"></a>
+
+## yosyus-Yo 수정판 · iOS 빌드 92
+
+[HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6)을 바탕으로 만든 수정판입니다. **다운로드 링크는 원본 프로젝트의 배포 페이지로 연결됩니다.** 아래 기능을 사용하려면 [iOS 빌드 안내](../../DEVELOPMENT.md#ios-构建)에 따라 이 저장소의 소스를 빌드하세요.
+
+- **즐겨찾는 사이트**를 추가했습니다. 「탐색 → 모든 사이트 → 모두 보기」에서 사이트 옆의 ☆를 누르면 추가한 순서대로 바로가기가 생깁니다. 이름을 누르면 사이트가 열리고 ★를 누르면 즐겨찾기에서 빠집니다.
+- **Hitomi.la**의 인기순과 최신순 목록은 기본 설정에서 한국어 작품을 보여 줍니다. 검색 제안 옆의 ↖ 버튼을 눌러 태그를 이어서 입력하거나 작품 상세에서 **태그 여러 개 선택**을 누르세요. 선택한 태그를 모두 포함하는 작품을 찾을 수 있습니다.
+- **YAS와 YDC** 플러그인을 추가했습니다. YAS는 앱 내 웹 플레이어에서 영상을 감지하면 재생 영역만 표시합니다. YDC는 검색과 정렬, HLS 및 MP4 재생을 지원합니다.
+- **플러그인 삭제 안내**는 사이트 관리에서 업데이트를 직접 확인할 때만 표시합니다. 앱을 시작하거나 다시 열 때는 배포가 중단된 공식 플러그인을 삭제할지 묻지 않습니다.
+- **iOS 호환성**을 개선했습니다. Xcode 27.1에서 발생하던 빌드 오류를 수정했습니다. WebKit이 `2`를 `2.0`처럼 전달해도 플러그인 API 버전과 파일 크기를 올바르게 인식합니다.
+
 ## 다운로드 및 플랫폼
 
-**[다운로드](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
+**[원본 다운로드](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 
 **일상적으로 사용하려면 Android 스마트폰 앱을 권장합니다.** 현재 실제 기기에서 기능, 화면 구성, 조작 방식을 검증한 것은 Android 스마트폰 버전뿐입니다. Windows와 iOS 버전에는 Android의 일부 기능이 아직 없습니다.
 

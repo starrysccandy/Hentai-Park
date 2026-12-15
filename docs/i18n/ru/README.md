@@ -7,18 +7,30 @@
 <p align="center">Додзинси, хентай-аниме, JAV, фотогалереи, видео, романы и игры — выбирайте интересное и продолжайте с места остановки.</p>
 
 <p align="center">
-  <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest"><img src="https://img.shields.io/github/v/release/twobirdsfly/Hentai-Park?label=Download&amp;color=C96442" alt="Download"></a>
+  <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest"><img src="https://img.shields.io/github/v/release/twobirdsfly/Hentai-Park?label=Upstream&amp;color=C96442" alt="Скачать оригинал"></a>
   <img src="https://img.shields.io/badge/18%2B-Adult_content-C96442" alt="18+">
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">Скачать</a> · <a href="#screenshots">Демонстрация</a> · <a href="#features">Возможности</a> · <a href="#faq">Вопросы</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/issues">Обратная связь</a></p>
+<p align="center"><a href="#build-92">Что нового</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">Скачать оригинал</a> · <a href="#screenshots">Демонстрация</a> · <a href="#features">Возможности</a> · <a href="#faq">Вопросы</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">Обратная связь</a></p>
 
 > **18+** Только для совершеннолетних, если это разрешено местным законодательством. Контент поступает со сторонних сайтов; HentaiPark его не размещает.
 
+<a id="build-92"></a>
+
+## Изменения в версии yosyus-Yo · Сборка 92 для iOS
+
+Эта версия основана на [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6). **Ссылки для скачивания ведут к выпускам исходного проекта.** Чтобы воспользоваться изменениями, [соберите приложение для iOS](../../DEVELOPMENT.md#ios-构建) из кода этого репозитория.
+
+- **Избранные сайты**. Откройте «Обзор → Все сайты → Показать все» и нажмите ☆ рядом с сайтом. Сайты появятся в порядке добавления. Нажмите на название, чтобы открыть сайт, или на ★, чтобы убрать его из избранного.
+- **Hitomi.la** по умолчанию показывает работы на корейском языке в разделах популярных работ и новинок. Нажмите ↖ рядом с подсказкой поиска, чтобы добавить ещё один тег, или «Выбрать теги» в карточке работы. В результатах будут работы со всеми выбранными тегами.
+- **YAS и YDC** теперь входят в сборку. Когда YAS находит видео, во встроенном браузере остаётся только плеер. YDC поддерживает поиск, сортировку и воспроизведение HLS и MP4.
+- **Обновление плагинов**. Предложение удалить официальные плагины, которые больше не распространяются, появляется только при ручной проверке обновлений. При запуске приложения и возврате в него запрос больше не появляется.
+- **Совместимость с iOS**. Исправлены ошибка сборки в Xcode 27.1 и ошибки проверки данных, когда WebKit передаёт версию API плагина или размер ресурса в виде числа с плавающей точкой.
+
 ## Загрузка и платформы
 
-**[Скачать](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
+**[Скачать оригинал](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 
 **Для повседневного использования рекомендуем приложение для смартфонов Android.** Только на смартфонах Android функции, отображение интерфейса и удобство управления проверены на реальных устройствах. В версиях для Windows и iOS пока нет части функций Android.
 

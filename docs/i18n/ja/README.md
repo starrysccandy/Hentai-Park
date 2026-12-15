@@ -7,18 +7,30 @@
 <p align="center">同人誌、成人アニメ、JAV、写真集、動画、小説、ゲームを横断して、お気に入りの続きを楽しめます。</p>
 
 <p align="center">
-  <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest"><img src="https://img.shields.io/github/v/release/twobirdsfly/Hentai-Park?label=Download&amp;color=C96442" alt="Download"></a>
+  <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest"><img src="https://img.shields.io/github/v/release/twobirdsfly/Hentai-Park?label=Upstream&amp;color=C96442" alt="オリジナル版をダウンロード"></a>
   <img src="https://img.shields.io/badge/18%2B-Adult_content-C96442" alt="18+">
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">ダウンロード</a> · <a href="#screenshots">紹介動画</a> · <a href="#features">機能</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/issues">フィードバック</a></p>
+<p align="center"><a href="#build-92">この版の変更点</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">オリジナル版をダウンロード</a> · <a href="#screenshots">紹介動画</a> · <a href="#features">機能</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">フィードバック</a></p>
 
 > **18+** 現地の法律で認められる成人のみ利用できます。コンテンツは第三者サイトから取得し、HentaiPark は配信元のコンテンツをホストしません。
 
+<a id="build-92"></a>
+
+## yosyus-Yo 版の変更点 · iOS ビルド 92
+
+[HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6) をベースにした改訂版です。**ダウンロードリンクは元のプロジェクトのリリースを開きます。** 以下の機能を使うには、このリポジトリのソースから [iOS 版をビルド](../../DEVELOPMENT.md#ios-构建)してください。
+
+- **お気に入りのサイト**。「見つける → すべてのサイト → すべて見る」でサイト名の横の ☆ をタップすると、追加した順にショートカットが並びます。名前をタップするとサイトが開き、★ でお気に入りから外せます。
+- **Hitomi.la** の人気順と新着順には、初期設定で韓国語の作品が表示されます。検索候補の横の ↖ でタグを追加するか、作品詳細で「タグを複数選択」を選ぶと、すべてのタグを含む作品を検索できます。
+- **YAS と YDC** を追加しました。YAS はアプリ内のウェブページで動画を検出すると、プレーヤーだけを表示します。YDC は検索、並べ替え、HLS と MP4 の再生に対応しています。
+- **プラグインの更新**。配布を終了した公式プラグインの削除確認は、手動で更新を確認したときだけ表示されます。アプリの起動時や復帰時には表示されません。
+- **iOS の互換性**。Xcode 27.1 でのビルドエラーと、WebKit がプラグインの API バージョンやリソースサイズを浮動小数点数で返したときに検証に失敗する問題を修正しました。
+
 ## ダウンロードと対応環境
 
-**[ダウンロード](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
+**[オリジナル版をダウンロード](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 
 **普段使いには Android スマートフォン版をおすすめします。** 機能、画面表示、操作性を実機で検証したのは Android スマートフォン版のみです。Windows 版と iOS 版では、Android 版の一部機能がまだ使えません。
 

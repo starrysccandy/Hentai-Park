@@ -28,7 +28,7 @@
 | الرسوم | Danbooru · yande.re · Gelbooru |
 | دوجينشي / قصص مصورة | E-Hentai · 禁漫天堂 · nhentai · Hitomi.la · 绅士漫画 · 哔咔漫画 |
 | أنمي البالغين | Hanime1 · Hanime.tv · Rule34Video · Iwara · HentaiHaven |
-| JAV | MissAV · JableTV · 123AV · SupJav · YAS (تشغيل الويب داخل التطبيق فقط) |
+| JAV | MissAV · JableTV · 123AV · SupJav · YDC · YAS (تشغيل الويب داخل التطبيق فقط) |
 | فيديو البالغين | Pornhub · XVideos · xHamster · 91porn · SpankBang · Eporner · Thumbzilla · iXXX · TubeSafari · 肉视频 |
 | فيديو قصير | Tik.porn · Fyptt · SOOP 短视频 · Pornhub Shorties · SWAG 短视频 · PopkonTV 短视频 · RedGifs · Fansly |
 | دراما الذكاء الاصطناعي | 黄豆短剧 · 91短剧 · 黄果短剧 · 肉视频短剧 |

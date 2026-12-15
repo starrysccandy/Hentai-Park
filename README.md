@@ -7,18 +7,32 @@
 <p align="center">汇聚本子、里番、JAV、写真、视频、小说与游戏，跨站检索与内容管理贯穿阅读、观看和收藏。</p>
 
 <p align="center">
-  <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest"><img src="https://img.shields.io/github/v/release/twobirdsfly/Hentai-Park?label=Download&amp;color=C96442" alt="Download"></a>
+  <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest"><img src="https://img.shields.io/github/v/release/twobirdsfly/Hentai-Park?label=Upstream&amp;color=C96442" alt="原版下载"></a>
   <img src="https://img.shields.io/badge/18%2B-Adult_content-C96442" alt="18+">
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">下载</a> · <a href="#screenshots">产品演示</a> · <a href="#features">功能</a> · <a href="#faq">常见问题</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/issues">反馈</a></p>
+<p align="center"><a href="#build-92">本版改动</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">原版下载</a> · <a href="#screenshots">产品演示</a> · <a href="#features">功能</a> · <a href="#faq">常见问题</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">反馈</a></p>
 
 > **18+** 仅限成年人在当地法律允许的范围内使用。内容来自第三方站点；HentaiPark 不托管原站内容。
 
+<a id="build-92"></a>
+
+## yosyus-Yo 版 · iOS 构建 92
+
+**[한국어로 보기 · 즐겨찾는 사이트, Hitomi.la 다중 태그 검색, YAS와 YDC](docs/i18n/ko/README.md#build-92)**
+
+本版基于 [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6)。**下载链接指向原项目的发行版。** 如需使用以下功能，请按 [iOS 构建说明](docs/DEVELOPMENT.md#ios-构建) 编译本仓库的源码。
+
+- **收藏站点**。在「发现 → 全部站点 → 查看全部」点站点旁的 ☆。「收藏的站点」按添加顺序显示，点名称即可进入，点 ★ 可取消收藏。
+- **Hitomi.la**。热门榜和最新作品默认显示韩文作品。点搜索建议旁的 ↖ 继续添加标签，或在作品详情中多选标签。结果同时满足所有已选条件。
+- **YAS 和 YDC**。YAS 在应用内打开网页播放器，检测到视频后只显示播放器。YDC 支持搜索、排序以及 HLS 和 MP4 播放。
+- **插件更新**。启动应用或切回前台时不再询问是否删除已停止分发的官方插件。手动检查更新时仍可确认删除。
+- **iOS 兼容性**。修复了 Xcode 27.1 的编译问题，以及 WebKit 将插件接口版本和资源大小作为浮点数传回时的校验问题。
+
 ## 下载与平台
 
-**[下载](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
+**[原版下载](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 
 **日常使用推荐 Android 手机版。** 目前仅 Android 手机版的功能、界面显示和交互体验经过实机测试。Windows 和 iOS 版尚未具备 Android 版的全部功能。
 

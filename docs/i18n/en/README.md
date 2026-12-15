@@ -7,18 +7,30 @@
 <p align="center">Browse doujinshi, hentai anime, JAV, photo galleries, videos, novels and games, then pick up where you left off.</p>
 
 <p align="center">
-  <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest"><img src="https://img.shields.io/github/v/release/twobirdsfly/Hentai-Park?label=Download&amp;color=C96442" alt="Download"></a>
+  <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest"><img src="https://img.shields.io/github/v/release/twobirdsfly/Hentai-Park?label=Upstream&amp;color=C96442" alt="Upstream download"></a>
   <img src="https://img.shields.io/badge/18%2B-Adult_content-C96442" alt="18+">
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">Download</a> · <a href="#screenshots">Product demo</a> · <a href="#features">Features</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/issues">Feedback</a></p>
+<p align="center"><a href="#build-92">What’s new</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">Upstream download</a> · <a href="#screenshots">Product demo</a> · <a href="#features">Features</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">Feedback</a></p>
 
 > **18+** Adults only, where permitted by local law. Content comes from third-party sites; HentaiPark does not host it.
 
+<a id="build-92"></a>
+
+## What’s new in the yosyus-Yo edition · iOS build 92
+
+This edition builds on [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6). **Download links point to upstream releases.** To use the changes below, [build the iOS app](../../DEVELOPMENT.md#ios-构建) from this repository.
+
+- To save **favorite sites**, go to **Discover → All sites → View all** and tap ☆ beside a site. Shortcuts appear in the order you add them. Tap a name to open the site or ★ to remove it from favorites.
+- **Hitomi.la** shows Korean works by default in Popular and Latest. Tap ↖ beside a search suggestion to add another tag, or choose **Select tags** on a work’s details page. Results match every selected tag.
+- **YAS and YDC** are now built in. Once YAS detects a video, the in-app web view shows only the player. YDC supports search, sorting, and HLS and MP4 playback.
+- The app now asks whether to remove **discontinued official plugins** only during a manual update check. This prompt no longer appears at launch or when you return to the app.
+- **iOS builds** now work with Xcode 27.1. The app also accepts whole numbers such as `2.0` when WebKit reports plugin API versions and file sizes.
+
 ## Download and platforms
 
-**[Download](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
+**[Upstream download](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 
 **We recommend the Android phone app for everyday use.** Android phones are the only devices on which we’ve tested functionality, interface layout and interactions. Windows and iOS still lack some Android features.
 

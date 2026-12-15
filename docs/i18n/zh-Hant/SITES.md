@@ -26,7 +26,7 @@ Hitomi.la 的熱門榜和最新作品預設顯示韓文作品。點選站內搜�
 | 二次元美圖 | Danbooru · yande.re · Gelbooru |
 | 本子 / 漫畫 | E-Hentai · 禁漫天堂 · nhentai · Hitomi.la · 绅士漫画 · 哔咔漫画 |
 | 裏番 | Hanime1 · Hanime.tv · Rule34Video · Iwara · HentaiHaven |
-| JAV | MissAV · JableTV · 123AV · SupJav · YAS（僅支援 App 內網頁播放） |
+| JAV | MissAV · JableTV · 123AV · SupJav · YDC · YAS（僅支援 App 內網頁播放） |
 | 成人影片 | Pornhub · XVideos · xHamster · 91視頻 · SpankBang · Eporner · Thumbzilla · iXXX · TubeSafari · 肉视频 |
 | 短影片 | Tik.porn · Fyptt · SOOP 短视频 · Pornhub Shorties · SWAG 短视频 · PopkonTV 短视频 · RedGifs · Fansly |
 | AI 短劇 | 黄豆短剧 · 91短剧 · 黄果短剧 · 肉视频短剧 |

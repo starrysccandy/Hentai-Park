@@ -7,18 +7,30 @@
 <p align="center">匯聚本子、裏番、JAV、寫真、影片、小說與遊戲，跨站搜尋、閱讀播放與內容管理，一站完成。</p>
 
 <p align="center">
-  <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest"><img src="https://img.shields.io/github/v/release/twobirdsfly/Hentai-Park?label=Download&amp;color=C96442" alt="Download"></a>
+  <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest"><img src="https://img.shields.io/github/v/release/twobirdsfly/Hentai-Park?label=Upstream&amp;color=C96442" alt="下載原版"></a>
   <img src="https://img.shields.io/badge/18%2B-Adult_content-C96442" alt="18+">
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">下載</a> · <a href="#screenshots">產品展示</a> · <a href="#features">功能</a> · <a href="#faq">常見問題</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/issues">回報</a></p>
+<p align="center"><a href="#build-92">本版變更</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">下載原版</a> · <a href="#screenshots">產品展示</a> · <a href="#features">功能</a> · <a href="#faq">常見問題</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">回報</a></p>
 
 > **18+** 僅限成年人在當地法律允許的範圍內使用。內容來自第三方網站；HentaiPark 不託管原站內容。
 
+<a id="build-92"></a>
+
+## yosyus-Yo 版 · iOS 組建 92
+
+本版以 [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6) 為基礎。**下載連結指向原專案的發行版。** 如需使用以下功能，請依照 [iOS 建置說明](../../DEVELOPMENT.md#ios-构建) 編譯此儲存庫的原始碼。
+
+- **收藏站點**。在「發現 → 全部站點 → 查看全部」點選站點旁的 ☆。「收藏的站點」會依加入順序顯示，點選名稱即可開啟，點選 ★ 可取消收藏。
+- **Hitomi.la** 的熱門榜與最新作品預設顯示韓文作品。點選搜尋建議旁的 ↖ 繼續加入標籤，或在作品詳情中多選標籤。搜尋結果會同時符合所有選取的條件。
+- **YAS 與 YDC**。YAS 在 App 內開啟網頁播放器，偵測到影片後只顯示播放器。YDC 支援搜尋、排序及 HLS 與 MP4 播放。
+- **外掛更新**。啟動 App 或切回前景時，不再詢問是否刪除已停止發布的官方外掛。手動檢查更新時仍可確認刪除。
+- **iOS 相容性**。修正了 Xcode 27.1 的編譯問題，以及 WebKit 將外掛 API 版本或資源大小以浮點數傳回時的驗證問題。
+
 ## 下載與平台
 
-**[下載](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
+**[下載原版](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 
 **日常使用建議選擇 Android 手機版。** 目前只有 Android 手機版的功能、介面顯示與操作體驗經過實機測試。Windows 與 iOS 版仍缺少部分 Android 版功能。
 

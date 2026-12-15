@@ -9,18 +9,30 @@
 <p align="center">تصفح الدوجينشي وأنمي البالغين وJAV ومعارض الصور والفيديو والروايات والألعاب، ثم تابع من حيث توقفت.</p>
 
 <p align="center">
-  <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest"><img src="https://img.shields.io/github/v/release/twobirdsfly/Hentai-Park?label=Download&amp;color=C96442" alt="Download"></a>
+  <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest"><img src="https://img.shields.io/github/v/release/twobirdsfly/Hentai-Park?label=Upstream&amp;color=C96442" alt="تنزيل النسخة الأصلية"></a>
   <img src="https://img.shields.io/badge/18%2B-Adult_content-C96442" alt="18+">
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">تنزيل</a> · <a href="#screenshots">عرض المنتج</a> · <a href="#features">المزايا</a> · <a href="#faq">الأسئلة</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/issues">الإبلاغ</a></p>
+<p align="center"><a href="#build-92">ما الجديد</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">تنزيل النسخة الأصلية</a> · <a href="#screenshots">عرض المنتج</a> · <a href="#features">المزايا</a> · <a href="#faq">الأسئلة</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">الإبلاغ</a></p>
 
 > **18+** للبالغين فقط حيث يسمح القانون المحلي. يأتي المحتوى من مواقع خارجية؛ لا يستضيف HentaiPark محتوى المواقع الأصلية.
 
+<a id="build-92"></a>
+
+## تغييرات إصدار yosyus-Yo · البناء 92 لنظام iOS
+
+يعتمد هذا الإصدار على [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6). **تؤدي روابط التنزيل إلى إصدارات المشروع الأصلي.** لاستخدام الميزات التالية، اتبع [تعليمات بناء تطبيق iOS](../../DEVELOPMENT.md#ios-构建) باستخدام الشفرة الموجودة في هذا المستودع.
+
+- **المواقع المفضلة**. افتح «استكشاف ← كل المواقع ← عرض الكل» واضغط على ☆ بجانب اسم الموقع. تظهر الاختصارات بترتيب إضافتها. اضغط على الاسم لفتح الموقع أو على ★ لإزالته من المفضلة.
+- يعرض **Hitomi.la** الأعمال باللغة الكورية افتراضيًا في قائمتي الأعمال الرائجة والحديثة. اضغط على ↖ بجانب اقتراح البحث لإضافة وسم آخر، أو اختر عدة وسوم من تفاصيل العمل. تتضمن النتائج جميع الوسوم التي حددتها.
+- أضفنا **YAS وYDC**. عندما يكتشف YAS مقطع فيديو، يعرض متصفح التطبيق المشغّل وحده. يدعم YDC البحث والفرز وتشغيل الفيديو بصيغتي HLS وMP4.
+- **تحديث الإضافات**. يطلب التطبيق تأكيد حذف الإضافات الرسمية التي توقف توزيعها عند البحث عن التحديثات يدويًا فقط. لم يعد هذا الطلب يظهر عند فتح التطبيق أو العودة إليه.
+- **التوافق مع iOS**. أصلحنا خطأ في البناء باستخدام Xcode 27.1 ومشكلة في التحقق من البيانات عندما يُرجع WebKit رقم إصدار واجهة الإضافة أو حجم المورد كعدد بفاصلة عائمة.
+
 ## التنزيل والمنصات
 
-**[تنزيل](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
+**[تنزيل النسخة الأصلية](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 
 **نوصي بتطبيق هواتف Android للاستخدام اليومي.** هواتف Android هي الأجهزة الوحيدة التي اختُبرت عليها الوظائف وطريقة عرض الواجهة وتجربة التفاعل على أجهزة فعلية. لا تزال بعض ميزات Android غير متاحة في إصداري Windows وiOS.
 
