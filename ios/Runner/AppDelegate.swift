@@ -486,12 +486,8 @@ private final class BarRegionView: UIView {
     default: return nil
     }
     let edge: UIRectEdge = left ? .left : .right
-    let insets: UIEdgeInsets
-    if #available(iOS 27.2, *) {
-      insets = edgeInsets(for: .bar(onEdge: edge))
-    } else {
-      insets = edgeInsets(for: .bar(onEdge: edge, extent: 48))
-    }
+    // 로컬 Xcode 27.1 SDK에는 .bar(onEdge:)가 없어 extent 형태만 사용한다
+    let insets = edgeInsets(for: .bar(onEdge: edge, extent: 48))
     let rect = bounds.inset(by: insets).intersection(bounds)
     guard rect.width >= 44, rect.height >= 44 else { return nil }
     return ["left": Double(rect.minX), "top": Double(rect.minY),

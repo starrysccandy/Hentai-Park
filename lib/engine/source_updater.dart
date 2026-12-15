@@ -422,7 +422,8 @@ class SourceUpdater extends ChangeNotifier {
       throw SourceError('CONFIG', '插件分发频道不匹配');
     }
     final api = preview.manifest.json['apiVersion'];
-    if (api is! int || api != SourceRepository.supportedApiVersion) {
+    // iOS WKWebView는 JS 정수를 double(2.0)로 넘기므로 num으로 비교한다
+    if (api is! num || api != SourceRepository.supportedApiVersion) {
       throw SourceError('UNSUPPORTED', '下载的站点 API 与当前应用不兼容');
     }
     if (preview.manifest.json['minAppVersion'] != entry.minAppVersion) {

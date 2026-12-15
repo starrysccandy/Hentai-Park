@@ -213,8 +213,12 @@ mixin _SubscriptionApi on _SourceRegistry {
     void Function(int, int)? onProgress,
   }) async {
     final resource = media.json['resource'];
-    final size = resource is Map ? resource['size'] : null;
-    if (resource is! Map || size is! int || size < 1 || size > 536870912) {
+    final rawSize = resource is Map ? resource['size'] : null;
+    // iOS WKWebView는 JS 정수를 double로 넘기므로 정수값인 num을 int로 정규화한다
+    final size = rawSize is num && rawSize == rawSize.truncate()
+        ? rawSize.toInt()
+        : null;
+    if (resource is! Map || size == null || size < 1 || size > 536870912) {
       throw SourceError('UNSUPPORTED', '该媒体暂不支持，请在原站打开');
     }
     final directory = SubscriptionCache.instance.directory;
