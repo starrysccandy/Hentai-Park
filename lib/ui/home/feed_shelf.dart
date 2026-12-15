@@ -17,6 +17,7 @@ import '../widgets/cover_tile.dart';
 import '../widgets/error_view.dart';
 import '../widgets/on_visible.dart';
 import '../widgets/source_network_hint.dart';
+import 'favorite_sites.dart';
 import 'feed_sessions.dart';
 
 /// 主页和域页订阅同一推荐会话，滚动到右侧继续分页。
@@ -302,6 +303,10 @@ class _FeedShelfState extends State<FeedShelf>
                   spacing: Gap.xs,
                   runSpacing: Gap.xs,
                   children: [
+                    SiteFavoriteButton(
+                      sourceKey: widget.sourceKey,
+                      name: widget.title,
+                    ),
                     if (widget.onToggleVisibility != null)
                       IconButton(
                         tooltip: tr('隐藏该站点的作品并停止自动加载'),

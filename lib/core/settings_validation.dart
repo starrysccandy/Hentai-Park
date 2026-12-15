@@ -1,3 +1,4 @@
+import '../engine/source_identity.dart';
 import 'block_rule.dart';
 import 'public_contract.dart';
 import 'versions.dart';
@@ -195,6 +196,9 @@ void validateSettings(Map<String, dynamic> values) {
     }
     if (key == 'proxy' || key == 'downloadDirectory') valid = value is String;
     if (stringLists.contains(key)) valid = stringList(value);
+    if (key == 'favoriteSites') {
+      valid = value is List && value.every(isSourceKey);
+    }
     if (key == 'domainOrder') valid = value is List;
     if (key == 'translateTargets') {
       valid =

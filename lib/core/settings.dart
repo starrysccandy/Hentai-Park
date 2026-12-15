@@ -49,6 +49,7 @@ enum SettingsDomain {
     'homeSources',
     'homeExpandedDomains',
     'homeHiddenSources',
+    'favoriteSites',
   }),
   reader({
     'readerMode',
@@ -846,6 +847,7 @@ class AppSettings extends ChangeNotifier {
     _set('searchHistories', histories);
     for (final key in [
       'homeHiddenSources',
+      'favoriteSites',
       'libraryFilterSources',
       'aggregateExcluded',
       'tagDownloadIgnoredSources',
@@ -1058,6 +1060,16 @@ class AppSettings extends ChangeNotifier {
       return;
     }
     _set('homeExpandedDomains', domains.toList());
+  }
+
+  /// 快捷入口按收藏顺序保存，与作品收藏、站点排序和自动加载相互独立。
+  Set<String> get favoriteSites =>
+      ((_v['favoriteSites'] as List?) ?? []).whereType<String>().toSet();
+
+  void setSiteFavorite(String source, bool favorite) {
+    final sites = favoriteSites;
+    final changed = favorite ? sites.add(source) : sites.remove(source);
+    if (changed) _set('favoriteSites', sites.toList());
   }
 
   Set<String> get _homeHiddenSources =>

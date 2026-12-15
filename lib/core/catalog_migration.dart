@@ -41,6 +41,7 @@ Map<String, dynamic> migrateCatalogPreferences(Map<String, dynamic> values) {
   }
   for (final key in [
     'homeHiddenSources',
+    'favoriteSites',
     'homeExpandedSources',
     'libraryFilterSources',
     'aggregateExcluded',

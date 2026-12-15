@@ -20,6 +20,7 @@ import '../tavern/tavern_domain_notice.dart';
 import '../theme.dart';
 import '../widgets/content_translation.dart';
 import 'dimension_filter.dart';
+import 'favorite_sites.dart';
 import 'feed_sessions.dart';
 import 'feed_shelf.dart';
 import 'home_scroll.dart';
@@ -486,6 +487,13 @@ class _HomePageState extends State<HomePage> {
           if (selected.category == null)
             SliverToBoxAdapter(
               child: DiscoveryDomainCards(onSelected: _select),
+            ),
+          if (selected.category == null)
+            SliverToBoxAdapter(
+              child: FavoriteSites(
+                sourceManager: sm,
+                onManage: () => Nav.push(context, const SitesPage()),
+              ),
             ),
           ListenableBuilder(
             listenable: Listenable.merge([sm, _domainOrder]),

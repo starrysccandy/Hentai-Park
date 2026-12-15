@@ -11,6 +11,7 @@ import '../settings/source_settings_page.dart';
 import '../source/source_page.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'favorite_sites.dart';
 
 /// Every enabled site, grouped by category, as a hairline list. Sites are a secondary entry:
 /// the home page leads with content.
@@ -37,14 +38,7 @@ class SitesPage extends StatelessWidget {
           AppSettings.instance.watch(const {'domainOrder'}),
         ]),
         builder: (context, _) {
-          final sources = sm.displayEnabled
-              .where(
-                (source) =>
-                    !source.manifest!.metadataOnly &&
-                    !source.manifest!.rankingOnly &&
-                    !source.manifest!.reverseSearchOnly,
-              )
-              .toList();
+          final sources = sm.displayEnabled.where(isBrowsableSite).toList();
           if (sources.isEmpty) {
             return EmptyState(
               icon: Icons.extension_off_outlined,
@@ -61,6 +55,7 @@ class SitesPage extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.only(bottom: Gap.xl),
             children: [
+              FavoriteSites(sourceManager: sm),
               for (final category in AppSettings.instance.domainOrder)
                 if (sources.any((s) => s.manifest!.category == category))
                   Column(
@@ -158,9 +153,11 @@ class SiteRow extends StatelessWidget {
       onTap: () => Nav.openSource(context, source.key),
       onLongPress: () => Nav.openSourceSettings(context, source.key),
       padding: const EdgeInsets.fromLTRB(Gap.page, Gap.s, Gap.page, Gap.s),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
+      trailing: Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
+          SiteFavoriteButton(sourceKey: source.key, name: m.name),
           if (onToggleWorks != null)
             IconButton(
               tooltip: tr(
