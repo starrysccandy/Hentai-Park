@@ -8,11 +8,13 @@
 
 La lectura, reproducción, comentarios, suscripciones y descargas dependen de cada sitio. Consulta las opciones disponibles en la app. Las actualizaciones de sitios pueden exigir actualizar la app.
 
-La comprobación de actualizaciones pide confirmación para eliminar plugins oficiales retirados, sus ajustes, sesiones y archivos guardados. Se conserva el contenido descargado y no se afectan los plugins personales.
+Solo la comprobación manual de actualizaciones pide confirmación para eliminar plugins oficiales retirados, sus ajustes, sesiones y archivos guardados. Se conserva el contenido descargado y no se afectan los plugins personales.
 
 Activa **Recordar filtros** y aplica la selección para recuperarla al volver a la misma búsqueda de sitio o sección. El intervalo incluye ambos días y solo muestra obras con fecha reconocible. itch.io permite filtrar por autor y género. KUN Galgame permite filtrar por plataforma e idioma del recurso. E-Hentai permite filtrar por una puntuación mínima de 0 a 5 estrellas.
 
-En la ficha de una obra de E-Hentai, nhentai, JM o WNACG, pulsa **Seleccionar etiquetas**, elige dos o más y busca obras que las tengan todas. En JM solo se pueden combinar etiquetas normales.
+En la ficha de una obra de E-Hentai, nhentai, Hitomi.la, JM o WNACG, pulsa **Seleccionar etiquetas**, elige dos o más y busca obras que las tengan todas. En JM solo se pueden combinar etiquetas normales.
+
+Hitomi.la muestra obras en coreano de forma predeterminada en las listas de populares y novedades. Pulsa ↖ junto a una sugerencia de búsqueda para añadir una etiqueta y seguir escribiendo. Los resultados cumplen todos los criterios seleccionados.
 
 ## Sitios compatibles
 
@@ -22,9 +24,9 @@ En la ficha de una obra de E-Hentai, nhentai, JM o WNACG, pulsa **Seleccionar et
 | Cotilleos | MRDS · Heiliao · 51CG |
 | Galerías fotográficas | PixiBB · XiuRen · PornPics · CosplayTele · NudeCosplay |
 | Ilustraciones | Danbooru · yande.re · Gelbooru |
-| Doujinshi / cómics | E-Hentai · 禁漫天堂 · nhentai · 绅士漫画 · 哔咔漫画 |
+| Doujinshi / cómics | E-Hentai · 禁漫天堂 · nhentai · Hitomi.la · 绅士漫画 · 哔咔漫画 |
 | Anime para adultos | Hanime1 · Hanime.tv · Rule34Video · Iwara · HentaiHaven |
-| JAV | MissAV · JableTV · 123AV · SupJav |
+| JAV | MissAV · JableTV · 123AV · SupJav · YAS (solo reproducción web en la aplicación) |
 | Vídeos para adultos | Pornhub · XVideos · xHamster · 91porn · SpankBang · Eporner · Thumbzilla · iXXX · TubeSafari · 肉视频 |
 | Vídeos cortos | Tik.porn · Fyptt · SOOP 短视频 · Pornhub Shorties · SWAG 短视频 · PopkonTV 短视频 · RedGifs · Fansly |
 | Dramas con IA | 黄豆短剧 · 91短剧 · 黄果短剧 · 肉视频短剧 |

@@ -8,11 +8,13 @@
 
 읽기, 재생, 댓글, 구독과 다운로드 지원은 사이트마다 다릅니다. 앱 내 표시를 확인하세요. 사이트 업데이트에 앱 업그레이드가 필요할 수 있습니다.
 
-배포가 중단된 공식 플러그인은 업데이트 확인 시 삭제 여부를 묻습니다. 설정, 로그인 상태 및 저장 파일은 삭제되지만 다운로드한 콘텐츠와 개인 플러그인은 유지됩니다.
+사이트 관리에서 업데이트를 직접 확인할 때만 배포가 중단된 공식 플러그인을 삭제할지 묻습니다. 삭제를 선택하면 해당 플러그인의 설정, 로그인 상태 및 저장 파일이 삭제됩니다. 다운로드한 콘텐츠와 개인 플러그인은 유지됩니다.
 
 「필터 기억」을 켜고 적용하면 같은 사이트 검색 또는 피드를 다시 열 때 조건을 복원합니다. 날짜 범위에는 시작일과 종료일이 포함되며 날짜를 확인할 수 있는 작품만 표시합니다. itch.io 검색은 제작자와 장르로, KUN Galgame 검색은 배포 자료의 플랫폼과 언어로 필터링할 수 있습니다. E-Hentai에서는 최소 평점(별 0~5개)으로 검색 결과를 거를 수 있습니다.
 
-E-Hentai, nhentai, JM, WNACG의 작품 상세에서 **태그 여러 개 선택**을 누르고 태그를 두 개 이상 선택한 뒤 검색하면 모든 태그가 포함된 작품을 찾을 수 있습니다. JM에서는 일반 태그만 조합할 수 있습니다.
+E-Hentai, nhentai, Hitomi.la, JM, WNACG의 작품 상세에서 **태그 여러 개 선택**을 누르고 태그를 두 개 이상 선택한 뒤 검색하면 모든 태그가 포함된 작품을 찾을 수 있습니다. JM에서는 일반 태그만 조합할 수 있습니다.
+
+Hitomi.la의 인기순과 최신순 목록은 기본적으로 한국어 작품을 표시합니다. Hitomi.la 검색창에서 제안 오른쪽의 **↖ 자동 완성 후 계속 입력**을 누르면 기존 조건을 유지하면서 태그를 추가할 수 있습니다. 검색 결과에는 선택한 조건을 모두 만족하는 작품이 표시됩니다.
 
 ## 지원 사이트
 
@@ -22,9 +24,9 @@ E-Hentai, nhentai, JM, WNACG의 작품 상세에서 **태그 여러 개 선택**
 | 가십 | 매일대회 · 헤이랴오 · 51CG |
 | 화보 | PixiBB · 슈런 · PornPics · CosplayTele · NudeCosplay |
 | 일러스트 | Danbooru · yande.re · Gelbooru |
-| 동인지 / 만화 | E-Hentai · 禁漫天堂 · nhentai · 绅士漫画 · 哔咔漫画 |
+| 동인지 / 만화 | E-Hentai · 禁漫天堂 · nhentai · Hitomi.la · 绅士漫画 · 哔咔漫画 |
 | 성인 애니메이션 | Hanime1 · Hanime.tv · Rule34Video · Iwara · HentaiHaven |
-| JAV | MissAV · JableTV · 123AV · SupJav |
+| JAV | MissAV · JableTV · 123AV · SupJav · YAS (앱 내 웹 재생 전용) |
 | 성인 영상 | Pornhub · XVideos · xHamster · 91porn · SpankBang · Eporner · Thumbzilla · iXXX · TubeSafari · 肉视频 |
 | 짧은 영상 | Tik.porn · Fyptt · SOOP 短视频 · Pornhub Shorties · SWAG 短视频 · PopkonTV 短视频 · RedGifs · Fansly |
 | AI 단편 드라마 | 黄豆短剧 · 91短剧 · 黄果短剧 · 肉视频短剧 |

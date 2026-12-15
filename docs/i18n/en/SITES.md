@@ -8,11 +8,13 @@
 
 Reading, playback, comments, subscriptions and downloads vary by site. Check what the app offers for each site. Site updates may require an app upgrade.
 
-Update checks ask before removing withdrawn official plugins, their settings, login sessions and stored files. Downloaded content is retained, and personal plugins are unaffected.
+Only manual update checks ask before removing withdrawn official plugins, their settings, login sessions and stored files. Downloaded content is retained, and personal plugins are unaffected.
 
 Enable **Remember filters** and apply your selection to reuse it the next time you open the same site search or feed. Dates include both endpoints and exclude works without a recognizable date. itch.io search can filter by author and genre. KUN Galgame search can filter by resource platform and language. E-Hentai lets you filter by a minimum rating of 0–5 stars.
 
-On E-Hentai, nhentai, JM and WNACG, choose **Select tags** in the work details, select at least two tags, then search for works that have all of them. JM supports this for ordinary tags only.
+On E-Hentai, nhentai, Hitomi.la, JM and WNACG, choose **Select tags** in the work details, select at least two tags, then search for works that have all of them. JM supports this for ordinary tags only.
+
+Hitomi.la shows Korean works by default in Popular and Latest. Tap ↖ beside a suggestion in the site search to add a tag and keep typing. Results match all selected terms.
 
 ## Supported sites
 
@@ -22,9 +24,9 @@ On E-Hentai, nhentai, JM and WNACG, choose **Select tags** in the work details, 
 | Gossip | MRDS · Heiliao · 51CG |
 | Photo galleries | PixiBB · XiuRen · PornPics · CosplayTele · NudeCosplay |
 | Illustrations | Danbooru · yande.re · Gelbooru |
-| Doujinshi / comics | E-Hentai · 禁漫天堂 · nhentai · 绅士漫画 · 哔咔漫画 |
+| Doujinshi / comics | E-Hentai · 禁漫天堂 · nhentai · Hitomi.la · 绅士漫画 · 哔咔漫画 |
 | Hentai anime | Hanime1 · Hanime.tv · Rule34Video · Iwara · HentaiHaven |
-| JAV | MissAV · JableTV · 123AV · SupJav |
+| JAV | MissAV · JableTV · 123AV · SupJav · YAS (in-app web playback only) |
 | Adult videos | Pornhub · XVideos · xHamster · 91porn · SpankBang · Eporner · Thumbzilla · iXXX · TubeSafari · 肉视频 |
 | Short videos | Tik.porn · Fyptt · SOOP 短视频 · Pornhub Shorties · SWAG 短视频 · PopkonTV 短视频 · RedGifs · Fansly |
 | AI dramas | 黄豆短剧 · 91短剧 · 黄果短剧 · 肉视频短剧 |

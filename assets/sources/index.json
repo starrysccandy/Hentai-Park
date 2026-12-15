@@ -243,6 +243,16 @@
       "minAppVersion": "0.10.5"
     },
     {
+      "key": "hitomi",
+      "name": "Hitomi.la",
+      "version": "0.1.0",
+      "type": "comic",
+      "category": "doujin",
+      "file": "hitomi.js",
+      "description": "支持热门榜、最新作品、关键词搜索和语言筛选",
+      "minAppVersion": "0.15.6"
+    },
+    {
       "key": "wnacg",
       "name": "绅士漫画",
       "version": "0.0.9",
@@ -351,6 +361,26 @@
       "file": "supjav.js",
       "description": "JAV 视频，支持热门、搜索与多线路播放",
       "minAppVersion": "0.9.2"
+    },
+    {
+          "key": "ydc",
+          "name": "YDC",
+          "version": "0.1.5",
+          "minAppVersion": "0.10.0",
+          "type": "video",
+          "category": "jav",
+          "file": "ydc.js",
+          "description": "韩国成人视频，支持最新地址自动追踪与 HLS 播放"
+    },
+    {
+      "key": "yas",
+      "name": "YAS",
+      "version": "0.1.8",
+      "minAppVersion": "0.10.0",
+      "type": "video",
+      "category": "jav",
+      "file": "yas.js",
+      "description": "支持多条件筛选和应用内网页播放"
     },
     {
       "key": "pornhub",

@@ -8,11 +8,13 @@
 
 閲覧、再生、コメント、購読、ダウンロードの対応はサイトごとに異なります。アプリ内の表示を確認してください。サイト更新にはアプリの更新が必要な場合があります。
 
-公式プラグインの公開が終了した場合、更新確認時に削除の確認が表示されます。設定、ログイン状態、保存ファイルは削除されますが、ダウンロード済みコンテンツと個人プラグインは保持されます。
+公開が終了した公式プラグインの削除確認は、手動で更新を確認したときだけ表示されます。設定、ログイン状態、保存ファイルは削除されますが、ダウンロード済みコンテンツと個人プラグインは保持されます。
 
 「絞り込み条件を記憶」を有効にして適用すると、同じサイトの検索または同じフィードを次に開いたときに条件を復元します。日付は開始日・終了日を含み、日付を確認できる作品だけを表示します。itch.io の検索は作者とジャンル、KUN Galgame の検索は配布リソースのプラットフォームと言語で絞り込めます。E-Hentai では最低評価（0～5 星）で絞り込めます。
 
-E-Hentai、nhentai、JM、WNACG の作品詳細で「タグを複数選択」を押し、2 個以上選んで検索すると、選んだタグをすべて含む作品が表示されます。JM で組み合わせられるのは通常のタグのみです。
+E-Hentai、nhentai、Hitomi.la、JM、WNACG の作品詳細で「タグを複数選択」を押し、2 個以上選んで検索すると、選んだタグをすべて含む作品が表示されます。JM で組み合わせられるのは通常のタグのみです。
+
+Hitomi.la の人気順と新着順の一覧には、初期設定で韓国語の作品が表示されます。サイト内検索の候補の横にある ↖ を押すと、入力済みの条件を残したままタグを追加できます。すべての条件を満たす作品が表示されます。
 
 ## 対応サイト
 
@@ -22,9 +24,9 @@ E-Hentai、nhentai、JM、WNACG の作品詳細で「タグを複数選択」を
 | ゴシップ | 毎日大賽 · 黒料網 · 51吃瓜網 |
 | 写真集 | PixiBB · 秀人網 · PornPics · CosplayTele · NudeCosplay |
 | イラスト | Danbooru · yande.re · Gelbooru |
-| 同人誌 / 漫画 | E-Hentai · 禁漫天堂 · nhentai · 绅士漫画 · 哔咔漫画 |
+| 同人誌 / 漫画 | E-Hentai · 禁漫天堂 · nhentai · Hitomi.la · 绅士漫画 · 哔咔漫画 |
 | 成人アニメ | Hanime1 · Hanime.tv · Rule34Video · Iwara · HentaiHaven |
-| JAV | MissAV · JableTV · 123AV · SupJav |
+| JAV | MissAV · JableTV · 123AV · SupJav · YAS（アプリ内ウェブ再生のみ） |
 | 成人動画 | Pornhub · XVideos · xHamster · 91porn · SpankBang · Eporner · Thumbzilla · iXXX · TubeSafari · 肉视频 |
 | ショート動画 | Tik.porn · Fyptt · SOOP 短视频 · Pornhub Shorties · SWAG 短视频 · PopkonTV 短视频 · RedGifs · Fansly |
 | AI ショートドラマ | 黄豆短剧 · 91短剧 · 黄果短剧 · 肉视频短剧 |

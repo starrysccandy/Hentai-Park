@@ -8,11 +8,13 @@
 
 不同站点提供的阅读、播放、评论、订阅和下载能力各不相同，以应用内实际显示为准。站点更新可能要求先升级应用。
 
-官方撤回的插件会在检查更新时提示确认删除，清理其设置、登录状态和持久化文件，保留已下载内容；个人插件不受影响。
+官方撤回的插件仅在手动检查更新时提示确认删除，清理其设置、登录状态和持久化文件，保留已下载内容；个人插件不受影响。
 
 站内搜索和目录筛选可以分别记住。打开「记住筛选项」并应用后，再次进入同一站点搜索或栏目会恢复这些条件。日期范围包含首尾两天，仅显示有可识别日期的作品。itch.io 搜索支持按作者和游戏类型筛选；鲲 Galgame 支持按资源平台、语言筛选搜索结果。E-Hentai 支持按最低评分筛选（0–5 星）。
 
-在 E-Hentai、nhentai、禁漫天堂和绅士漫画的作品详情中，点「多选标签」，选中至少两个标签再搜索，即可查找同时带有这些标签的作品。禁漫天堂仅支持组合普通标签。
+在 E-Hentai、nhentai、Hitomi.la、禁漫天堂和绅士漫画的作品详情中，点「多选标签」，选中至少两个标签再搜索，即可查找同时带有这些标签的作品。禁漫天堂仅支持组合普通标签。
+
+Hitomi.la 的热门榜和最新作品默认显示韩语作品。在站内搜索建议旁点 ↖ 可保留已有条件并继续添加标签。搜索结果同时满足所有选中的条件。
 
 ## 支持的站点
 
@@ -22,9 +24,9 @@
 | 吃瓜 | 每日大赛 · 黑料网 · 51吃瓜网 |
 | 三次元美图 | PixiBB · 秀人网 · PornPics · CosplayTele · NudeCosplay |
 | 二次元美图 | Danbooru · yande.re · Gelbooru |
-| 本子 / 漫画 | E-Hentai · 禁漫天堂 · nhentai · 绅士漫画 · 哔咔漫画 |
+| 本子 / 漫画 | E-Hentai · 禁漫天堂 · nhentai · Hitomi.la · 绅士漫画 · 哔咔漫画 |
 | 里番 | Hanime1 · Hanime.tv · Rule34Video · Iwara · HentaiHaven |
-| JAV | MissAV · JableTV · 123AV · SupJav |
+| JAV | MissAV · JableTV · 123AV · SupJav · YAS（仅应用内网页播放） |
 | 成人视频 | Pornhub · XVideos · xHamster · 91视频 · SpankBang · Eporner · Thumbzilla · iXXX · TubeSafari · 肉视频 |
 | 短视频 | Tik.porn · Fyptt · SOOP 短视频 · Pornhub Shorties · SWAG 短视频 · PopkonTV 短视频 · RedGifs · Fansly |
 | AI 短剧 | 黄豆短剧 · 91短剧 · 黄果短剧 · 肉视频短剧 |

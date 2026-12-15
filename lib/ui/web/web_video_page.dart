@@ -59,6 +59,51 @@ class _WebVideoPageState extends State<WebVideoPage>
       }, true);
     })();
   ''';
+  // 保持原站视频节点、事件和会话不变。仅在确认通过后显示单个带控件的视频。
+  static const _showPageVideo = r'''
+    (() => {
+      if (document.hidden || !innerHeight) return false;
+      const prompts = document.querySelectorAll('dialog[open], [aria-modal="true"], input[type="password"]');
+      if (Array.from(prompts).some(el => el.getClientRects().length)) return 'prompt';
+      const videos = document.querySelectorAll('video');
+      if (videos.length !== 1 || !videos[0].controls) return false;
+      const video = videos[0];
+      const rect = video.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return false;
+      const style = document.createElement('style');
+      style.textContent = `
+        html, body {
+          margin: 0 !important; padding: 0 !important;
+          width: 100% !important; height: 100% !important;
+          overflow: hidden !important; overscroll-behavior: none !important;
+          background: black !important;
+        }
+        body { position: fixed !important; inset: 0 !important; }
+        body * { visibility: hidden !important; pointer-events: none !important; }
+        body video[data-park-player] {
+          visibility: visible !important; pointer-events: auto !important;
+          position: fixed !important; inset: 0 !important; z-index: 2147483647 !important;
+          box-sizing: border-box !important; margin: 0 !important; padding: 0 !important;
+          width: 100% !important; height: 100% !important;
+          min-width: 0 !important; min-height: 0 !important;
+          max-width: none !important; max-height: none !important;
+          object-fit: contain !important; background: black !important;
+          transition: none !important; transform: none !important;
+        }
+      `;
+      video.setAttribute('data-park-player', '');
+      document.head.appendChild(style);
+      const box = video.getBoundingClientRect();
+      if (Math.abs(box.top) > 1 || Math.abs(box.left) > 1 ||
+          Math.abs(box.width - innerWidth) > 1 || Math.abs(box.height - innerHeight) > 1 ||
+          document.elementFromPoint(innerWidth / 2, innerHeight / 2) !== video) {
+        style.remove();
+        video.removeAttribute('data-park-player');
+        return false;
+      }
+      return true;
+    })();
+  ''';
   WebPlaybackPolicy? _policy;
   InAppWebViewController? _controller;
   InAppWebViewKeepAlive? _keepAlive;
@@ -68,6 +113,9 @@ class _WebVideoPageState extends State<WebVideoPage>
   Object? _error;
   double _progress = 0;
   bool _ready = false;
+  bool _preparingVideo = false;
+  bool get _videoOnly =>
+      SourceManager.instance.manifest(widget.work.source)?.usesWebVideo == true;
   bool _fullscreen = false;
   ModalRoute<dynamic>? _route;
   bool _visible = true;
@@ -96,6 +144,7 @@ class _WebVideoPageState extends State<WebVideoPage>
     _accessPoll?.cancel();
     final generation = _documentGeneration;
     final deadline = DateTime.now().add(const Duration(seconds: 45));
+    var videoAttempts = 0;
     bool current() =>
         _active(c, session) &&
         generation == _documentGeneration &&
@@ -116,6 +165,7 @@ class _WebVideoPageState extends State<WebVideoPage>
       if (DateTime.now().isAfter(deadline)) {
         _accessPoll?.cancel();
         // 保留可见页面，让用户继续完成无法自动处理的验证。
+        if (_preparingVideo) setState(() => _preparingVideo = false);
         return;
       }
       _accessChecking = true;
@@ -138,10 +188,30 @@ class _WebVideoPageState extends State<WebVideoPage>
           httpError: _httpError,
         );
         if (!current()) return;
-        if (result != BrowserAccessState.waiting) {
-          _accessPoll?.cancel();
-          if (result == BrowserAccessState.failed) _failed();
+        if (result == BrowserAccessState.waiting) {
+          if (_preparingVideo) setState(() => _preparingVideo = false);
+          return;
         }
+        if (result == BrowserAccessState.failed) {
+          _failed();
+          return;
+        }
+        if (_videoOnly) {
+          final fitted = await c.evaluateJavascript(source: _showPageVideo);
+          if (!current()) return;
+          if (fitted == 'prompt') {
+            if (_preparingVideo) setState(() => _preparingVideo = false);
+            return;
+          }
+          // 原站可能在文档加载后才创建播放器。
+          if (fitted != true) {
+            if (++videoAttempts < 8) return;
+            _failed(SourceError('UNSUPPORTED', '媒体播放失败'));
+            return;
+          }
+        }
+        _accessPoll?.cancel();
+        if (_preparingVideo) setState(() => _preparingVideo = false);
       } catch (_) {
         // 不隐藏仍可由用户操作的验证页面，也不重复提交网页请求。
       } finally {
@@ -239,6 +309,7 @@ class _WebVideoPageState extends State<WebVideoPage>
           _environment = environment;
           _profileDirectory = profile;
           _policy = policy;
+          _preparingVideo = _videoOnly;
           _keepAlive = InAppWebViewKeepAlive();
           _androidProfile = Platform.isAndroid
               ? 'park_web_video_${const Uuid().v4()}'
@@ -497,12 +568,12 @@ class _WebVideoPageState extends State<WebVideoPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) => _syncLifecycle();
 
-  void _failed() {
+  void _failed([SourceError? cause]) {
     if (!mounted) return;
     _resetAccess();
     final controller = _controller;
     if (controller != null && _ready) unawaited(_setPaused(controller, true));
-    setState(() => _error = SourceError('NETWORK', '浏览器请求失败'));
+    setState(() => _error = cause ?? SourceError('NETWORK', '浏览器请求失败'));
   }
 
   bool _active(
@@ -510,8 +581,9 @@ class _WebVideoPageState extends State<WebVideoPage>
     InAppWebViewKeepAlive session,
   ) =>
       mounted &&
-      identical(_controller, controller) &&
-      identical(_keepAlive, session);
+      identical(_keepAlive, session) &&
+      // 创建和导航回调可能各自包装同一个平台控制器。
+      identical(_controller?.platform, controller.platform);
 
   void _setFullscreen(bool value) {
     if (!mounted) return;
@@ -666,6 +738,9 @@ class _WebVideoPageState extends State<WebVideoPage>
                   onLoadStart: (c, url) async {
                     if (!_active(c, session)) return;
                     _resetAccess();
+                    if (_videoOnly && !_preparingVideo) {
+                      setState(() => _preparingVideo = true);
+                    }
                     final uri = Uri.tryParse(url?.toString() ?? '');
                     if (!_ready ||
                         uri == null ||
@@ -724,8 +799,11 @@ class _WebVideoPageState extends State<WebVideoPage>
                     ),
                   ),
                 ),
-              if (policy == null && _error == null)
-                const Center(child: CircularProgressIndicator()),
+              if (_error == null && (policy == null || _preparingVideo))
+                const ColoredBox(
+                  color: Colors.black,
+                  child: Center(child: CircularProgressIndicator()),
+                ),
             ],
           ),
         ),
