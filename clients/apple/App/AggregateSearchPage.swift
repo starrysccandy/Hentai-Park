@@ -11,6 +11,8 @@ import SwiftUI
   var category: String? = nil
   var preferred: String? = nil
   var metadataOnly = false
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.dataSavingMode) private var savingMode
   @State private var history: [String] = []
   @State private var historyError = false
   @State private var historyEpoch=UUID()
@@ -67,6 +69,26 @@ import SwiftUI
   @State private var confirmReveal=false
   @State private var status: String?
 
+  @ViewBuilder private func result(_ site: InstalledSite, item: SiteWork) -> some View {
+    if metadataOnly ? site.metadataDetail : site.detail {
+      Button { selected = (site, item) } label: {
+        HStack(spacing: 12) {
+          if !metadataOnly, savingMode.showsHomeFeeds, let address = item.cover, !address.isEmpty {
+            let aspect = ParkAspect.defaultAspect(mediaType: site.mediaType, category: site.category)
+            ParkCoverImage(session: session, source: site.key, address: address, aspect: aspect,
+                           coverBlurred: item.coverBlurred == true, duration: item.duration, fillsFrame: true)
+              .frame(width: aspect > 1 ? 128 : 64)
+          }
+          VStack(alignment: .leading, spacing: 6) {
+            Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(3)
+            let parts = ParkWorkMetadata.items(for: item, mediaType: site.mediaType, tr: tr)
+            if !parts.isEmpty { Text(parts.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
+          }
+        }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+      }.buttonStyle(.plain)
+    } else { Text(item.title) }
+  }
+
   var body: some View {
     Group {
       if let direct,let library=InstalledSources.library {
@@ -79,28 +101,42 @@ import SwiftUI
         if metadataOnly {
           ReferenceDetailPage(session: session, library: library, site: selected.site, id: selected.item.id, locale:locale,incognito:incognito,domain:domain,tr: tr) { self.selected = nil }
         } else { SiteDetails(session: session, library: library, site: selected.site, workId: selected.item.id,
-                    preview: selected.item, locale: locale, incognito: incognito, tr: tr) {
+                    preview: selected.item.listingPreview(for: selected.site.key), locale: locale, incognito: incognito, tr: tr) {
           self.selected = nil
         } }
       } else {
         VStack(alignment: .leading) {
-          HStack {
-            Button(tr("返回")) {
+          HStack(spacing: 6) {
+            ParkBackButton(tr: tr) {
               if group != nil { group = nil } else { back() }
             }
             if let group, let row = rows.first(where: { $0.id == group }) {
-              Text(row.site.name ?? row.id).font(.headline)
+              ParkSiteAvatar(name: row.site.name ?? row.id, brandColor: row.site.brandColor, size: 32, circular: true)
+              Text(row.site.directoryName(tr)).font(.title3.bold()).lineLimit(1).padding(.leading, 8)
+              Spacer()
             } else {
-              TextField(tr("搜索"), text: $query).focused($queryFocused).onSubmit { submit() }
-                .accessibilityIdentifier("aggregate-keyword")
-              Button(tr("搜索")) { submit() }.accessibilityIdentifier("aggregate-submit").disabled(scope == nil)
-              if metadataOnly && (!query.isEmpty || !term.isEmpty) {
-                Button(tr("清空")){query="";term="";group=nil;rows=[];initialConsumed=true;revision+=1}
-                  .accessibilityIdentifier("reference-clear-search")
+              HStack(spacing: 4) {
+                TextField(tr("搜索"), text: $query).focused($queryFocused).onSubmit { submit() }
+                  .textFieldStyle(.plain).submitLabel(.search).padding(.leading, 12)
+                  .accessibilityIdentifier("aggregate-keyword")
+                if metadataOnly && (!query.isEmpty || !term.isEmpty) {
+                  Button {query="";term="";group=nil;rows=[];initialConsumed=true;revision+=1} label: {
+                    Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
+                  }.accessibilityLabel(tr("清空")).accessibilityIdentifier("reference-clear-search")
+                }
+                Button { submit() } label: {
+                  Image(systemName: "magnifyingglass").font(.title3).frame(width: 44, height: 44)
+                }.accessibilityLabel(tr("搜索")).accessibilityIdentifier("aggregate-submit").disabled(scope == nil)
+              }.frame(minHeight: 46)
+                .background(ParkPalette.surfaceLow(scheme), in: RoundedRectangle(cornerRadius: 15))
+                .overlay(RoundedRectangle(cornerRadius: 15).stroke(ParkPalette.outlineVariant(scheme)))
+              if category == nil {
+                Button { excluded = scope?.excluded ?? []; choosing = true } label: {
+                  Image(systemName: "square.grid.2x2").font(.title3).frame(width: 44, height: 44)
+                }.accessibilityLabel(tr("站点")).disabled(scope == nil)
               }
-              if category == nil { Button(tr("站点")) { excluded = scope?.excluded ?? []; choosing = true }.disabled(scope == nil) }
             }
-          }.padding(.horizontal)
+          }.buttonStyle(.plain).padding(.horizontal, 8).padding(.vertical, 6)
           if group == nil && !metadataOnly {
             HStack {
               if #available(iOS 16.0, macOS 13.0, *) {
@@ -145,14 +181,14 @@ import SwiftUI
               Button(tr("多语言搜索")){queryFocused=false;translatePrompt=true}
                 .disabled(query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
             }
-            }.padding(.horizontal)
+            }.font(.subheadline.weight(.semibold)).padding(.horizontal)
           }
           if let status {
             Text(tr(status)).padding(.horizontal)
             if scope == nil { Button(tr("重试")) { reload += 1 } }
             else if referenceError{Button(tr("重试")){statusReset();revision+=1}}
           } else if scope == nil { ProgressView() }
-          List {
+          ParkList {
             if !referenceKey.isEmpty,choicesFor==referenceKey,!choices.isEmpty {
               Section(header:Text(tr("选择作品"))){
                 ForEach(choices){hit in Button((hit.site.name ?? hit.site.key)+"  "+hit.work){queryFocused=false;direct=hit}}
@@ -191,8 +227,7 @@ import SwiftUI
               Section(header: Text(row.site.name ?? row.site.key)) {
                 let visible=row.items.filter{!hidePreviews || !$0.onlyPreviews}
                 ForEach(visible) { item in
-                  if metadataOnly ? row.site.metadataDetail : row.site.detail { Button(item.title) { selected = (row.site, item) } }
-                  else { Text(item.title) }
+                  result(row.site, item: item)
                 }
                 if row.busy { ProgressView() }
                 else if let error = row.error {
@@ -208,8 +243,9 @@ import SwiftUI
               }
             }
             if scope != nil && !term.isEmpty && rows.isEmpty { Text(tr("暂无内容")) }
-          }
-        }
+          }.listStyle(.plain)
+        }.foregroundColor(ParkPalette.onSurface(scheme))
+         .background(ParkPalette.surface(scheme).ignoresSafeArea())
       }
     }.task(id:referenceKey){
       let key=referenceKey;choices=[];choicesFor=[]
@@ -303,38 +339,34 @@ import SwiftUI
     .alert(tr("内容已屏蔽"),isPresented:$confirmReveal){
       Button(tr("取消"),role:.cancel){};Button(tr("继续")){setReveal(true)}
     }
-    .sheet(isPresented: $choosing) {
+    .parkSheet(isPresented: $choosing) {
       VStack(alignment: .leading) {
-        Text(tr("站点")).font(.headline)
-        List(scope?.sites ?? []) { site in
+        ParkPageHeader(title: tr("站点"), tr: tr, back: { choosing = false })
+        ParkList(scope?.sites ?? []) { site in
           Toggle(site.name ?? site.key, isOn: Binding(get: { !excluded.contains(site.key) }, set: { include in
             if include { excluded.remove(site.key) } else { excluded.insert(site.key) }
           }))
         }
         if let status { Text(tr(status)) }
-        HStack {
-          Button(tr("取消")) { choosing = false }
-          Spacer()
-          Button(tr("应用")) {
-            guard !saving else { return }
-            saving = true
-            Task {
-              defer { saving = false }
-              do {
-                guard let library = InstalledSources.library else { throw SiteReadError.malformed }
-                try await session.setSearchExcluded(excluded)
-                scope = try await session.searchScope(library,category: domain,preferred: preferred,metadataOnly: metadataOnly)
-                status = nil
-                choosing = false
-                rows = []
-                revision += 1
-              } catch { status = "保存失败，请重试" }
-            }
+        Button(tr("应用")) {
+          guard !saving else { return }
+          saving = true
+          Task {
+            defer { saving = false }
+            do {
+              guard let library = InstalledSources.library else { throw SiteReadError.malformed }
+              try await session.setSearchExcluded(excluded)
+              scope = try await session.searchScope(library,category: domain,preferred: preferred,metadataOnly: metadataOnly)
+              status = nil
+              choosing = false
+              rows = []
+              revision += 1
+            } catch { status = "保存失败，请重试" }
           }
-        }
-      }.padding().disabled(saving).interactiveDismissDisabled(saving)
+        }.buttonStyle(ParkPrimaryButtonStyle()).padding(ParkGap.page)
+      }.disabled(saving).interactiveDismissDisabled(saving)
     }
-    .sheet(isPresented:$translatePrompt){
+    .parkSheet(isPresented:$translatePrompt){
       SearchTranslationPanel(session:session,library:InstalledSources.library,original:query.trimmingCharacters(in:.whitespacesAndNewlines),tr:tr,
                              close:{translatePrompt=false},accepted:{words in translatePrompt=false;submit(translations:words)})
     }
@@ -386,14 +418,14 @@ import SwiftUI
   @State private var generation=UUID()
   var body:some View {
     VStack(alignment:.leading){
-      HStack{Text(tr(original==nil ? "目标语言":"多语言搜索")).font(.headline);Spacer();Button(tr("取消")){cancel();close()}}
+      ParkPageHeader(title: tr(original == nil ? "目标语言" : "多语言搜索"), tr: tr, back: { cancel(); close() })
       if let original{
         Text(original).textSelection(.enabled)
         Text(tr("将关键词翻译为所选语言，同时搜索原词和译词并合并结果。")).font(.caption)
         Text(tr("翻译时，所选标题、简介、标签、评论、正文、字幕、弹幕及搜索词会发送给 Google 翻译。已命中当前语言词包的内容不发送；账号凭据、Cookie 和阅读记录不作为翻译数据发送。")).font(.caption).foregroundStyle(.secondary)
       }
       if ready {
-        List{
+        ParkList{
           ForEach(languages.indices,id:\.self){i in
             let opt=languages[i]
             Toggle(opt.1,isOn:Binding(get:{selected.contains(opt.0)},set:{on in if on{selected.insert(opt.0)}else{selected.remove(opt.0)}}))
@@ -401,6 +433,7 @@ import SwiftUI
         }.disabled(operation != nil)
         if let error {Text(tr(error)).foregroundStyle(.secondary)}
         Button(tr(original==nil ? "保存":"多语言搜索")){apply()}
+          .buttonStyle(ParkPrimaryButtonStyle())
           .disabled(operation != nil || (original != nil && (selected.isEmpty || original?.isEmpty==true || library==nil)))
         if operation != nil {ProgressView()}
       }else if let error { Text(tr(error));Button(tr("重试")){self.error=nil;loadID+=1} }

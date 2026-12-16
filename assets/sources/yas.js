@@ -1,7 +1,7 @@
 Park.register({
   key: 'yas',
   name: 'YAS',
-  version: '0.1.9',
+  version: '0.1.10',
   minAppVersion: '0.10.0',
   type: 'video',
   category: 'jav',
@@ -156,15 +156,50 @@ Park.register({
   },
 
   async fetchHtml(params = {}, refererQuery = '') {
-    const res = await this.http.get(this.buildUrl(this.BASE, params), {
-      headers: { Referer: this.BASE + '/' + refererQuery }
+    const url = this.buildUrl(this.BASE, params);
+    const referer = this.BASE + '/' + refererQuery;
+    const read = session => this.http.get(url, {
+      headers: session ? {Referer: referer, Cookie: 'vfy=' + session} : {Referer: referer},
+      followRedirects: !session
     });
+    const active = this._listingSession;
+    let res = await read(active && active.base === this.BASE && active.until > Date.now() ? active.value : '');
+    if (res.ok && this.waitingForSession(res.body)) {
+      // Public HTML startup, the same session request made by the site's
+      // own landing page. Never guess a value or persist it in plugin data.
+      this._listingSession = null;
+      const issued = await this.http.get(this.BASE + '/drm-key?issue=1', {
+        headers: {'X-Requested-With': 'XMLHttpRequest', Referer: this.BASE + '/', Cookie: ''},
+        followRedirects: false, timeout: 8000
+      });
+      if (!issued.ok) throw Park.error('HTTP', '站点加载失败，请重试', {status: issued.status});
+      const value = String(issued.body || '').trim();
+      if (/^[a-f0-9]{32}\.[a-f0-9]{16}$/.test(value)) {
+        res = await read(value);
+        if (res.ok && !this.waitingForSession(res.body)) {
+          this._listingSession = {base: this.BASE, value, until: Date.now() + 10 * 60 * 1000};
+        }
+      }
+      // No custom headers on a browser navigation: the site must run its own JS.
+      if (res.ok && this.waitingForSession(res.body)) {
+        res = await this.http.get(url, {mode: 'browser'});
+      }
+    }
     if (!res.ok) throw Park.error('HTTP', '站点加载失败，请重试', {status: res.status});
-    return String(res.body || '');
+    if (this.waitingForSession(res.body)) {
+      throw Park.error('CONFIRM_REQUIRED', '站点验证暂未完成', {url});
+    }
+    if (!String(res.body || '').trim()) throw Park.error('PARSE', '站点加载失败，请重试');
+    return String(res.body);
   },
 
-  parseCards(html) {
-    const doc = Park.html.parse(html || '');
+  waitingForSession(body) {
+    const html = String(body || '');
+    return !html.includes('product-page-list') && !html.includes('content-top') &&
+      html.includes('vfy=') && html.includes('document.cookie') && /location\s*\.\s*(?:replace|reload)\s*\(/.test(html);
+  },
+
+  parseCards(doc) {
     const cards = doc.querySelectorAll('.product-page-list .product-item');
     const items = [];
 
@@ -202,14 +237,14 @@ Park.register({
     return items;
   },
 
-  parsePagination(html, currentPage) {
-    const doc = Park.html.parse(html || '');
+  parsePagination(doc, currentPage) {
     let maxPage = currentPage;
-    doc.querySelectorAll('.pagination a[href*="curpage="]').forEach(a => {
-      const m = /curpage=(\d+)/.exec(a.getAttribute('href') || '');
+    // The current pager has no .pagination wrapper.
+    doc.querySelectorAll('a[href*="curpage="]').forEach(a => {
+      const m = /[?&]curpage=(\d+)(?:[&#]|$)/.exec(a.getAttribute('href') || '');
       if (m) {
         const p = Number(m[1]);
-        if (p > maxPage) maxPage = p;
+        if (Number.isSafeInteger(p) && p > maxPage) maxPage = p;
       }
     });
     return maxPage;
@@ -218,8 +253,9 @@ Park.register({
   async listing(req, params = {}, refererQuery = '?_Action=index') {
     const page = Math.max(1, Number(req.page) || 1);
     const html = await this.fetchHtml({ ...params, curpage: String(page) }, refererQuery);
-    const items = this.parseCards(html);
-    const parsedMax = this.parsePagination(html, page);
+    const doc = Park.html.parse(html);
+    const items = this.parseCards(doc);
+    const parsedMax = this.parsePagination(doc, page);
     const totalPages = parsedMax > page ? parsedMax : (items.length >= 20 ? page + 1 : page);
 
     return {

@@ -141,7 +141,7 @@ extension View {
   let tr: (String) -> String
   @Environment(\.privacyObscured) var obscured
   func body(content: Content) -> some View {
-    content.sheet(
+    content.parkSheet(
       item: Binding(
         get: { prompt.visit },
         set: { value in
@@ -197,7 +197,7 @@ extension View {
     session = nil
   }
 
-  func commit() async throws {
+  func commit(login: Bool = false) async throws {
     guard let view, !view.isLoading, let url = view.url, let session,
           session.allows(address: url.absoluteString), let host = url.host?.lowercased()
     else { throw SiteReadError.malformed }
@@ -209,10 +209,14 @@ extension View {
       jar.getAllCookies { done.resume(returning: $0) }
     }
     let rows = SiteWindowCookies.headers(cookies, host: host, url: url)
-    let userAgent = try await view.evaluateJavaScript("navigator.userAgent", in: nil, in: .defaultClient)
-    guard let userAgent = userAgent as? String, self.view === view, !view.isLoading, view.url == url, canResume
+    let userAgent = try await SiteWindowCookies.userAgent(in: view)
+    guard self.view === view, !view.isLoading, view.url == url, canResume
     else { throw SiteReadError.malformed }
-    try session.finishVerification(address: url.absoluteString, cookies: rows, userAgent: userAgent)
+    if login {
+      try session.finishLogin(address: url.absoluteString, cookies: rows)
+    } else {
+      try session.finishVerification(address: url.absoluteString, cookies: rows, userAgent: userAgent)
+    }
   }
 }
 
@@ -220,6 +224,8 @@ extension View {
   let tr: (String) -> String
   let finish: (Bool, Bool) -> Void
   @StateObject private var window: VerificationWindow
+  private var purpose: String?
+  private var login = false
   @State private var committing = false
   @State private var message: String?
   init(visit: SitePrompt.Visit, tr: @escaping (String) -> String, finish: @escaping (Bool, Bool) -> Void) {
@@ -227,7 +233,10 @@ extension View {
     self.finish = finish
     _window = StateObject(wrappedValue: VerificationWindow(visit.read))
   }
-  init(playback: PlaybackConfirmation, tr: @escaping (String) -> String, finish: @escaping (Bool) -> Void) {
+  init(playback: PlaybackConfirmation, tr: @escaping (String) -> String, purpose: String? = nil,
+       login: Bool = false, finish: @escaping (Bool) -> Void) {
+    self.purpose = purpose
+    self.login = login
     self.tr = tr
     self.finish = { resume, _ in finish(resume) }
     _window = StateObject(wrappedValue: VerificationWindow(playback: playback))
@@ -239,27 +248,30 @@ extension View {
   var body: some View {
     VStack {
       if let url = URL(string: window.address), let host = url.host {
+        if let purpose {
+          ParkPageHeader(title: tr(purpose), tr: tr, back: { finish(false, false) }).disabled(committing)
+        }
         Text(host).font(.headline)
         if opened {
           IsolatedSitePage(policy: .verification(url), verification: window, ready: $ready, failed: $failed)
           if failed { Text(tr("站点加载失败，请重试")) }
           if let message { Text(tr(message)) }
           let replay = window.canResume
-          Button(tr(replay ? "重新读取原内容" : "完成")) {
+          Button(tr(purpose == nil && replay ? "重新读取原内容" : "完成")) {
             guard replay else { finish(false, true); return }
             committing = true
             Task {
               defer { committing = false }
-              do { try await window.commit(); finish(true, true) }
+              do { try await window.commit(login: login); finish(true, true) }
               catch VerificationState.pending { message = "站点验证暂未完成" }
               catch { message = "站点加载失败，请重试" }
             }
-          }.disabled(!ready || failed || committing)
+          }.buttonStyle(ParkPrimaryButtonStyle()).disabled(!ready || failed || committing || (purpose != nil && !replay))
         } else {
           Button(tr("打开原站")) { opened = true }
         }
       }
-      Button(tr("取消")) { finish(false, false) }
+      if purpose == nil { Button(tr("取消")) { finish(false, false) }.disabled(committing) }
     }.padding()
   }
 }

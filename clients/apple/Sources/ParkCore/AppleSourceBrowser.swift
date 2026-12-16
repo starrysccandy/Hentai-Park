@@ -6,6 +6,24 @@ import UIKit
 #endif
 
 public enum SiteWindowCookies {
+  // Select the completion-handler overload explicitly. Some SDKs also expose
+  // a Void-returning overload, which silently discarded navigator.userAgent.
+  @MainActor public static func userAgent(in view: WKWebView) async throws -> String {
+    try await withCheckedThrowingContinuation { continuation in
+      view.evaluateJavaScript("navigator.userAgent", in: nil, in: .defaultClient) { result in
+        switch result {
+        case .success(let value):
+          guard let agent = value as? String, !agent.isEmpty else {
+            continuation.resume(throwing: SiteReadError.malformed)
+            return
+          }
+          continuation.resume(returning: agent)
+        case .failure(let error): continuation.resume(throwing: error)
+        }
+      }
+    }
+  }
+
   public static func headers(_ cookies: [HTTPCookie], host: String, url: URL) -> [String] {
     var rows = [String]()
     let formatter = DateFormatter()
@@ -493,7 +511,7 @@ final class AppleSourceBrowser: SourceBrowser, @unchecked Sendable {
         jar.getAllCookies { done.resume(returning: $0) }
       }
       guard !closed, current?.id == id else { return }
-      let agent = try? await view.evaluateJavaScript("navigator.userAgent", in: nil, in: .defaultClient)
+      let agent = try? await SiteWindowCookies.userAgent(in: view)
       guard !closed, current?.id == id else { return }
       let headers = SiteWindowCookies.headers(cookies, host: host, url: url)
       if value.removeValue(forKey: "_hiddenGate") as? Bool == true || recovering,
@@ -515,7 +533,7 @@ final class AppleSourceBrowser: SourceBrowser, @unchecked Sendable {
         }
       }
       value["cookies"] = headers
-      value["userAgent"] = agent as? String
+      value["userAgent"] = agent
       reusable = !recovering
       let encoded = try? JSONSerialization.data(withJSONObject: value)
       complete(id, encoded.map { String(decoding: $0, as: UTF8.self) } ?? raw)

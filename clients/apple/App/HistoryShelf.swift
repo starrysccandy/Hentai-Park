@@ -32,9 +32,9 @@ import SwiftUI
                 Button(tr("移除记录"), role: .destructive) { run { try await session.removeHistory([work]) } }
             } message: { Text(work.title + "\n" + tr("从继续阅读与历史中移除，章节的已读状态会保留。")) }
             .alert(tr("操作失败，请重试"), isPresented: $failed) { Button(tr("确定")) {} }
-            .sheet(isPresented: $categories) { DownloadCategorySheet(work: work, session: session, tr: tr, favoriteOnly: true) }
-            .sheet(isPresented: $authors) { HistoryAuthors(work: work,session: session,tr: tr) }
-            .sheet(isPresented: $interactions) {
+            .parkSheet(isPresented: $categories) { DownloadCategorySheet(work: work, session: session, tr: tr, favoriteOnly: true) }
+            .parkSheet(isPresented: $authors) { HistoryAuthors(work: work,session: session,tr: tr) }
+            .parkSheet(isPresented: $interactions) {
                 if let library = InstalledSources.library { HistorySiteInteractions(work: work,session: session,library: library,tr: tr) }
             }
         } else { content }
@@ -121,7 +121,7 @@ import SwiftUI
     @State private var reload = 0
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(tr("原站互动")).font(.headline); Text(work.title)
+            ParkPageHeader(title: tr("原站互动"), tr: tr, back: { dismiss() }).keyboardShortcut(.cancelAction); Text(work.title)
             if let interactions {
                 ForEach(interactions) { item in
                     if item.type == "rating" {
@@ -165,7 +165,6 @@ import SwiftUI
                 Text(tr(error))
                 if error != "本站未提供原站互动" { Button(tr("重试")) { reload += 1 } }
             }
-            Button(tr("完成")) { dismiss() }.keyboardShortcut(.cancelAction)
         }.padding().disabled(busy).interactiveDismissDisabled(busy)
         .task(id: reload) { await perform(nil) }
         .onReceive(NotificationCenter.default.publisher(for: .parkSiteAccountChanged)) { event in
@@ -215,14 +214,14 @@ import SwiftUI
             } else if !loaded {
                 ProgressView()
             } else if !sites.isEmpty {
-                Menu(tr("站点收藏")) {
+                Menu {
                     ForEach(sites) { site in
                         Button(site.name ?? site.key) { selected = site }
                     }
-                }
+                } label: { ParkMenuPill(title: tr("站点收藏")) }
             } else { EmptyView() }
         }
-        .sheet(item: $selected) { site in
+        .parkSheet(item: $selected) { site in
             SiteFavoritesSheet(session: session, library: library, site: site,
                                locale: locale, incognito: incognito, tr: tr)
         }
@@ -270,14 +269,11 @@ import SwiftUI
 
     var body: some View {
         VStack {
-            HStack {
-                Button(tr("返回")) { dismiss() }
-                Text(site.name ?? site.key).font(.headline)
-                Spacer()
+            ParkPageHeader(title: site.name ?? site.key, tr: tr, back: { dismiss() }) {
                 Button { request() } label: { Label(tr("刷新"), systemImage: "arrow.clockwise") }
-                    .disabled(loading)
-            }.padding(.horizontal)
-            List {
+                    .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44).disabled(loading)
+            }
+            ParkList {
                 Picker(tr("站点收藏"), selection: $folder) {
                     Text(tr("全部收藏")).tag(String?.none)
                     ForEach(folders) { Text($0.name).tag(Optional($0.id)) }
@@ -305,11 +301,11 @@ import SwiftUI
             clearPage()
             request()
         }
-        .sheet(item: $selected) { work in
+        .parkSheet(item: $selected) { work in
             SiteDetails(session: session, library: library, site: site, workId: work.id, preview: work,
                         locale: locale, incognito: incognito, tr: tr, close: { selected = nil })
         }
-        .sheet(isPresented: $login) {
+        .parkSheet(isPresented: $login) {
             SiteSettingsPage(session: session, library: library, site: site, locale: locale,
                              tr: tr, signedIn: { login = false })
         }
@@ -466,10 +462,9 @@ enum HistoryVisible {
                                   locale: locale, incognito: incognito, tr: tr, back: { target = nil })
             } else {
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Button(tr("返回")) { if selecting { clearSelection() } else { dismiss() } }.keyboardShortcut(.cancelAction)
-                        Text(tr("浏览历史")).font(.headline)
-                        Spacer()
+                    ParkPageHeader(title: tr("浏览历史"), tr: tr, back: {
+                        if selecting { clearSelection() } else { dismiss() }
+                    }) {
                         if selecting {
                             let ids = Set(visible.map(\.libraryID))
                             let complete = HistoryVisible.all(ids, selected: selected)
@@ -480,7 +475,7 @@ enum HistoryVisible {
                             Button(tr("删除"), role: .destructive) { propose(scoped.filter { selected.contains($0.libraryID) }) }
                                 .disabled(selected.isEmpty)
                         } else {
-                            Menu(tr("更多")) {
+                            Menu {
                                 Button(tr("批量选择")) { selecting = true }
                                 Button(tr(grid ? "切换为列表" : "切换为网格")) {
                                     busy = true
@@ -491,38 +486,54 @@ enum HistoryVisible {
                                     }
                                 }
                                 Button(tr("清空历史"), role: .destructive) { propose(scoped) }.disabled(scoped.isEmpty)
-                            }
+                            } label: {
+                                Image(systemName: "ellipsis").frame(width: 44, height: 44)
+                            }.accessibilityLabel(tr("更多"))
                         }
-                    }
-                    Picker(tr("内容范围"), selection: $scope) {
-                        Text(tr("全部")).tag(Scope.all)
-                        ForEach(appleCategoryOptions.filter { option in
-                            scope == .domain(option.id) || works.contains { domain($0) == option.id }
-                        }) { option in
-                            Text(tr(option.label)).tag(Scope.domain(option.id))
-                        }
-                    }.pickerStyle(.menu).onChange(of: scope) { _ in source = nil; clearSelection() }
-                    Picker(tr("站点"), selection: $source) {
-                        Text(tr("全部")).tag(String?.none)
-                        ForEach(Array(Set(domainWorks.map(\.source))).sorted(), id: \.self) { key in
-                            Text(key).tag(Optional(key))
-                        }
-                    }.pickerStyle(.menu).onChange(of: source) { _ in clearSelection() }
-                    TextField(tr("搜索历史"), text: $query).textFieldStyle(.roundedBorder)
+                    }.keyboardShortcut(.cancelAction)
+                    ParkSearchBox(title: tr("搜索历史"), tr: tr, text: $query, identifier: "history-search")
                         .onChange(of: query) { _ in clearSelection() }
+                        .padding(.horizontal, ParkGap.page)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: ParkGap.s) {
+                            Menu {
+                                Picker(tr("内容范围"), selection: $scope) {
+                                    Text(tr("全部")).tag(Scope.all)
+                                    ForEach(appleCategoryOptions.filter { option in
+                                        scope == .domain(option.id) || works.contains { domain($0) == option.id }
+                                    }) { option in
+                                        Text(tr(option.label)).tag(Scope.domain(option.id))
+                                    }
+                                }
+                            } label: {
+                                let option = appleCategoryOptions.first { scope == .domain($0.id) }
+                                ParkMenuPill(title: tr(option?.label ?? "内容范围"), selected: option != nil)
+                            }.onChange(of: scope) { _ in source = nil; clearSelection() }
+                            Menu {
+                                Picker(tr("站点"), selection: $source) {
+                                    Text(tr("全部")).tag(String?.none)
+                                    ForEach(Array(Set(domainWorks.map(\.source))).sorted(), id: \.self) { key in
+                                        Text(key).tag(Optional(key))
+                                    }
+                                }
+                            } label: {
+                                ParkMenuPill(title: source ?? tr("站点"), selected: source != nil)
+                            }.onChange(of: source) { _ in clearSelection() }
+                        }.padding(.horizontal, ParkGap.page)
+                    }
                     if failed { Button(tr("操作失败，请重试")) { revision += 1 } }
                     if loading { ProgressView() }
-                    else if visible.isEmpty { Text(tr("没有匹配的记录")).foregroundColor(.secondary); Spacer() }
+                    else if visible.isEmpty { ParkEmptyState(icon: "clock", title: tr("没有匹配的记录")) }
                     else if grid {
                         ScrollView {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), alignment: .leading)], alignment: .leading, spacing: 14) {
                                 ForEach(visible, id: \.libraryID) { work in row(work) }
                             }
-                        }
+                        }.padding(.horizontal, ParkGap.page)
                     } else {
-                        List(visible, id: \.libraryID) { work in row(work) }
+                        ParkList(visible, id: \.libraryID) { work in row(work) }
                     }
-                }.padding()
+                }
             }
         }
         #if os(macOS)

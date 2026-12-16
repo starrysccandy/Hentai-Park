@@ -1,4 +1,8 @@
-[简体中文](../../../README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](README.md) · [한국어](../ko/README.md) · [English](../en/README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [العربية](../ar/README.md)
+[简体中文](https://github.com/twobirdsfly/Hentai-Park/blob/v0.17.1/README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](README.md) · [한국어](../../../README.md) · [English](../en/README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [العربية](../ar/README.md)
+
+> **インストールするバージョンを選択** · [Park Swift · iPhone・iPad・Mac](../../../README.md#install-swift) (`preview/ko-native`) · [従来の Flutter 版 · iOS・Android](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source) (`main`)
+>
+> どちらもソースからビルドします。iOS で両方のアプリを使う場合は別々の Bundle Identifier を指定してください。ダウンロード先は原作者の配布ページです。
 
 <p align="center"><img src="../../images/banner.svg" alt="HentaiPark · 18+" width="100%"></p>
 

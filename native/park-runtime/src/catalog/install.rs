@@ -1,4 +1,5 @@
 use super::*;
+mod domain;
 use park_net::Purpose;
 use park_storage::{
     plugins::{registry, InstallJournal},
@@ -31,6 +32,8 @@ pub struct PluginPreview {
     pub repository_url: Option<String>,
     pub existing: Option<Value>,
     code: String,
+    // Only the local domain editor can set this. Never accept it from a repository.
+    domain_change: Option<Value>,
 }
 fn domains(manifest: &Value) -> Vec<String> {
     park_storage::cookies::declared_domains(manifest)
@@ -325,6 +328,7 @@ impl SourceCatalog {
             sha256,
             url,
             repository_url: None,
+            domain_change: None,
             existing,
             code,
         })
@@ -344,7 +348,11 @@ impl SourceCatalog {
         if snapshot.source != preview.existing {
             return Err(Error::Config);
         }
-        if origin == "official" {
+        if preview.domain_change.is_some() {
+            if snapshot.source.is_none() || origin != "domain" {
+                return Err(Error::Config);
+            }
+        } else if origin == "official" {
             let old = snapshot.source.as_ref().ok_or(Error::Config)?;
             if !park_storage::plugins::is_official(old)
                 || release(old["version"].as_str().ok_or(Error::Config)?)?
@@ -364,8 +372,25 @@ impl SourceCatalog {
             }
             std::thread::sleep(Duration::from_millis(8));
         };
-        snapshot.stage(tmp.path()).map_err(|_| Error::Storage)?;
-        let mut state = snapshot.state.clone();
+        // Never transfer a private session to another host. Installation is journaled,
+        // so an invalid script or failed browser sync leaves the original site intact.
+        let switching = preview.domain_change.is_some()
+            || snapshot
+                .source
+                .as_ref()
+                .is_some_and(|s| s["domainOverride"].is_object());
+        let mut state = if switching {
+            domain::stage_public_options(
+                tmp.path(),
+                key,
+                &snapshot.state,
+                &preview.manifest,
+                &call,
+            )?
+        } else {
+            snapshot.stage(tmp.path()).map_err(|_| Error::Storage)?;
+            snapshot.state.clone()
+        };
         let restored = state
             .as_object_mut()
             .ok_or(Error::Storage)?
@@ -415,12 +440,21 @@ impl SourceCatalog {
             }
         }
         row["version"] = preview.manifest["version"].clone();
-        row["origin"] = json!(origin);
-        row["url"] = json!(preview.url);
-        if let Some(repository) = &preview.repository_url {
-            row["repositoryUrl"] = json!(repository);
-        } else if let Some(object) = row.as_object_mut() {
-            object.remove("repositoryUrl");
+        row.as_object_mut()
+            .ok_or(Error::Config)?
+            .remove("domainOverride");
+        if let Some(change) = &preview.domain_change {
+            if !change.is_null() {
+                row["domainOverride"] = change.clone();
+            }
+        } else {
+            row["origin"] = json!(origin);
+            row["url"] = json!(preview.url);
+            if let Some(repository) = &preview.repository_url {
+                row["repositoryUrl"] = json!(repository);
+            } else if let Some(object) = row.as_object_mut() {
+                object.remove("repositoryUrl");
+            }
         }
         row["sha256"] = json!(preview.sha256);
         let mut generation = [0u8; 16];
@@ -431,6 +465,18 @@ impl SourceCatalog {
             .partition(key, Purpose::Source)?
             .invalidate()?;
         self.warm.invalidate(key);
+        let mut scope = scope;
+        if switching {
+            let digest = snapshot
+                .source
+                .as_ref()
+                .and_then(|s| s["sha256"].as_str())
+                .ok_or(Error::Config)?;
+            let prior = installed_manifest(&self.root, key, digest, &self.polyfills, call.clone())?;
+            scope.extend(domains(&prior));
+            scope.sort();
+            scope.dedup();
+        }
         snapshot
             .commit(
                 &self.root,

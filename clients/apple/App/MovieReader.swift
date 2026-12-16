@@ -467,7 +467,7 @@ enum ShortCachePlan {
   @Environment(\.privacyObscured) private var obscured
   var body: some View {
     Button(tr("去确认")) { visiting = true }
-      .sheet(isPresented: $visiting) {
+      .parkSheet(isPresented: $visiting) {
         SiteVisit(playback: page, tr: tr) { resume in
           visiting = false
           if resume && !obscured { retry() }
@@ -544,7 +544,7 @@ enum ShortCachePlan {
   var body:some View {
     VStack {
       HStack {
-        Button(tr("返回"),action:close)
+        ParkBackButton(tr: tr, action: close)
         if !pure {Text(site.name ?? site.key).lineLimit(1)}
         Spacer()
         Menu {
@@ -581,7 +581,7 @@ enum ShortCachePlan {
       if let message {Text(tr(message));Button(tr("重试")){if limited || !next{restart()}else{fetch()}}}
       else if next && job == nil && (rows.isEmpty || limited){Button(tr("加载更多")){limited=false;fetch()}}
     }.padding(.vertical).siteConfirmation(prompt,tr:tr)
-    .sheet(isPresented:$setup){ShortVideoSettings(session:session,tr:tr,close:{setup=false},changed:{p,r in preload=p;retained=r;updateDeck(play:deck.current?.player?.timeControlStatus != .paused)})}
+    .parkSheet(isPresented:$setup){ShortVideoSettings(session:session,tr:tr,close:{setup=false},changed:{p,r in preload=p;retained=r;updateDeck(play:deck.current?.player?.timeControlStatus != .paused)})}
     .alert(tr("内容已屏蔽"),isPresented:$confirmReveal){Button(tr("取消"),role:.cancel){};Button(tr("继续")){reveal=true;restart()}}
     .task{
       visible=true;wanted=initialID
@@ -650,14 +650,15 @@ enum ShortCachePlan {
   @State private var failed=false
   @State private var attempt=0
   var body:some View {
-    Form{
-      Button(tr("返回"),action:close)
-      Text(tr("短视频设置")).font(.headline)
-      if failed {Button(tr("重试")){attempt+=1}}
-      if ready {
-        Stepper(value:Binding(get:{preload},set:{set(true,$0)}),in:0...20){Text(tr("预加载视频数")+" · "+String(preload))}
-        Stepper(value:Binding(get:{retained},set:{set(false,$0)}),in:0...5){Text(tr("保留已看视频数")+" · "+String(retained))}
-        Text(tr("提前加载后续视频，保留最近看过的视频及缓冲。仅在当前页面有效；设为 0 可关闭，数量越多占用的内存和流量越多。")).font(.caption)
+    VStack(spacing: 0) {
+      ParkPageHeader(title: tr("短视频设置"), tr: tr, back: close)
+      ParkForm {
+        if failed {Button(tr("重试")){attempt+=1}}
+        if ready {
+          Stepper(value:Binding(get:{preload},set:{set(true,$0)}),in:0...20){Text(tr("预加载视频数")+" · "+String(preload))}
+          Stepper(value:Binding(get:{retained},set:{set(false,$0)}),in:0...5){Text(tr("保留已看视频数")+" · "+String(retained))}
+          Text(tr("提前加载后续视频，保留最近看过的视频及缓冲。仅在当前页面有效；设为 0 可关闭，数量越多占用的内存和流量越多。")).font(.caption)
+        }
       }
     }.disabled(saving).task(id:attempt){
       do {let v=try await session.shortVideoLimits();try Task.checkCancellation();preload=v.preload;retained=v.retained;failed=false;ready=true;changed?(preload,retained)}
@@ -934,7 +935,7 @@ struct MovieReader: View {
     VStack {
       HStack {
         if showBack {
-          Button(tr("返回")) {
+          ParkBackButton(tr: tr) {
             playback.interrupt()
             Task { if await playback.checkpoint()?.value != false { back() } }
           }
@@ -1028,7 +1029,7 @@ struct MovieReader: View {
           }
         if let state=voiceTimeline,let choices=voiceCaptions,!tracks.isEmpty,let session=playback.session {
           Button(tr("合并曲目时间轴与字幕")){showingVoiceTimeline=true}
-            .sheet(isPresented:$showingVoiceTimeline) {
+            .parkSheet(isPresented:$showingVoiceTimeline) {
               VoiceSequencePanel(state:state,tracks:tracks,current:key.chapterId,choices:choices,
                 read:{node in try await session.voiceCues(library,key:bundle ?? key,node:node.id)},
                 now:{
@@ -1044,7 +1045,7 @@ struct MovieReader: View {
         }
         if let voiceInfo, !tracks.isEmpty {
           Button(tr("作品详情")) {showingVoiceInfo=true}
-            .sheet(isPresented:$showingVoiceInfo) {
+            .parkSheet(isPresented:$showingVoiceInfo) {
               VoiceInformationPage(info:voiceInfo, key:key, session:incognito ? nil:playback.session, track:title, offline:bundle != nil, tr:tr,
                 close:{showingVoiceInfo=false})
             }
@@ -1064,7 +1065,7 @@ struct MovieReader: View {
         if let session = playback.session, !captions.isEmpty {
           Menu(tr("字幕")) {
             ForEach(captions) { node in Button(node.name) { caption = node } }
-          }.sheet(item: $caption) { node in
+          }.parkSheet(item: $caption) { node in
             VoiceCaptionPage(session: session, library: library, key: bundle ?? key, node: node, tr: tr,
               dismiss: { caption = nil }, seek: { milliseconds in
                 player.seek(to: CMTime(value: milliseconds, timescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero)

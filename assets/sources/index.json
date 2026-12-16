@@ -25,8 +25,9 @@
     },
     {
       "key": "yas",
+      "replacesBuiltinSha256": "d102c479d4479a866bc4e59d2e58982d885363508dc8d1f7f83c0dad6249e134",
       "name": "YAS",
-      "version": "0.1.9",
+      "version": "0.1.10",
       "minAppVersion": "0.10.0",
       "type": "video",
       "category": "jav",

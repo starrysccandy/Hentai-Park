@@ -1,4 +1,8 @@
-[简体中文](../../../README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](../ja/README.md) · [한국어](README.md) · [English](../en/README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [العربية](../ar/README.md)
+[简体中文](https://github.com/twobirdsfly/Hentai-Park/blob/v0.17.1/README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](../ja/README.md) · [한국어](../../../README.md) · [English](../en/README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [العربية](../ar/README.md)
+
+> **한국어 수정판 설치** · [Swift · iPhone, iPad, Mac](../../../README.md#install-swift) · [기존 Flutter · iOS, Android](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source)
+>
+> 두 버전은 소스에서 직접 빌드합니다. 아래는 원작 프로젝트의 배포본과 기능에 관한 안내입니다.
 
 <p align="center"><img src="../../images/banner.svg" alt="HentaiPark · 18+" width="100%"></p>
 

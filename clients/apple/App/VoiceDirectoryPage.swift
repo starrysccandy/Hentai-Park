@@ -71,7 +71,7 @@ struct VoiceTimelineGeometry {
     let node=rows.first{$0.id==subtitle} ?? rows.first
     let request=CueRequest(track:currentSection?.id ?? "",node:node?.id ?? "",retry:retry)
     VStack(alignment:.leading) {
-      HStack {Button(tr("返回"),action:close);Spacer();Text(tr("当前曲目")).font(.headline)}
+      ParkPageHeader(title: tr("当前曲目"), tr: tr, back: close)
       Toggle(tr("合并曲目时间轴与字幕"),isOn:$state.joined)
         .onChange(of:state.joined){_ in selected=current;subtitle="";drag=nil}
       if let span {
@@ -98,7 +98,7 @@ struct VoiceTimelineGeometry {
       }
       if wait {ProgressView()}else if failed{Button(tr("重试")){retry += 1}}
       else if loaded==request && !cues.isEmpty {
-        List(cues.indices,id:\.self){i in
+        ParkList(cues.indices,id:\.self){i in
           Button { select(request.track,cues[i].startMs) } label:{Text(verbatim:cues[i].text)}
         }.id(request)
       } else {Text(tr("暂无内容")).foregroundColor(.secondary)}
@@ -138,7 +138,7 @@ struct VoiceWorkInformation {
   var body:some View {
     let info=visible
     VStack(alignment:.leading) {
-      HStack {Text(tr("作品详情")).font(.headline);Spacer();Button(tr("返回"),action:close)}
+      ParkPageHeader(title: tr("作品详情"), tr: tr, back: close)
       ScrollView {
         VStack(alignment:.leading,spacing:10) {
           Text(verbatim:info.title).font(.title2)
@@ -205,9 +205,8 @@ struct VoiceWorkInformation {
         }).id(active)
     } else {
       VStack(alignment: .leading) {
-        Button(tr("返回"), action: back).padding(.horizontal)
-        Text(folder?.name ?? work.title).font(.headline).padding(.horizontal)
-        List {
+        ParkPageHeader(title: folder?.name ?? work.title, tr: tr, back: back)
+        ParkList {
           Picker(tr("媒体类型"),selection:$mediaFilter){
             ForEach(["all","audio","video","mixed"],id:\.self){key in Text(tr(["audio":"音频","video":"视频","mixed":"混合"][key] ?? "全部")).tag(key)}
           }.pickerStyle(.menu)
@@ -287,7 +286,7 @@ struct VoiceWorkInformation {
         } catch { if !Task.isCancelled { problem = siteMessage(error) } }
       }
       .siteConfirmation(prompt, tr: tr)
-      .sheet(item: $attachment) { node in
+      .parkSheet(item: $attachment) { node in
         let key=ChapterKey(source:site,workId:work.id,chapterId:node.id)
         if node.type=="subtitle"{
           VoiceCaptionPage(session:session,library:library,key:key,node:node,tr:tr,dismiss:{attachment=nil},seek:nil)
@@ -327,7 +326,7 @@ enum VoiceScriptPage {
   @GestureState private var pinching:CGFloat=1
   var body:some View {
     VStack(alignment:.leading,spacing:12){
-      HStack{Button(tr("返回"),action:close);Text(node.name).font(.headline).lineLimit(2)}
+      ParkPageHeader(title: node.name, tr: tr, back: close)
       if let image{
         GeometryReader{g in
           let size=g.size
@@ -393,10 +392,9 @@ enum VoiceScriptPage {
 
   var body: some View {
     VStack(alignment: .leading) {
-      Button(tr("返回"), action: dismiss).padding(.horizontal)
-      Text(node.name).font(.headline).padding(.horizontal)
+      ParkPageHeader(title: node.name, tr: tr, back: dismiss)
       if let cues {
-        List(cues.indices, id: \.self) { index in
+        ParkList(cues.indices, id: \.self) { index in
           let cue = cues[index]
           if let seek {
             Button(cue.text) { seek(cue.startMs); dismiss() }
@@ -441,7 +439,7 @@ enum VoiceScriptPage {
             self.selected = track
           }).id(current)
       } else if failed {
-        Button(tr("返回"), action: back)
+        ParkBackButton(tr: tr, action: back)
         Button(tr("重试")) { attempt += 1 }
       } else { ProgressView() }
     }.task(id: attempt) {

@@ -22,23 +22,29 @@ private struct TavernTarget: Identifiable {
 
     var body: some View {
         VStack(alignment: .leading) {
-            HStack {
-                Button(tr("返回"), action: back)
-                Spacer()
-                Button(tr("会话")) { sessions = true }.accessibilityIdentifier("tavern-sessions")
-                Button(tr("AI 服务设置")) {serviceSettings=true}.accessibilityIdentifier("tavern-service-settings")
-                Menu(tr("新建")) {
+            ParkPageHeader(title: tr("角色卡与世界书"), tr: tr, back: back) {
+                Button { sessions = true } label: {
+                    Label(tr("会话"), systemImage: "bubble.left.and.bubble.right").frame(width: 44, height: 44)
+                }.labelStyle(.iconOnly).accessibilityIdentifier("tavern-sessions")
+                Button { serviceSettings = true } label: {
+                    Label(tr("AI 服务设置"), systemImage: "gearshape").frame(width: 44, height: 44)
+                }.labelStyle(.iconOnly).accessibilityIdentifier("tavern-service-settings")
+                Menu {
                     ForEach(["character", "lorebook"], id: \.self) { kind in
                         Button(tr(kind == "character" ? "角色卡" : "世界书")) {
                             target = TavernTarget(uid: nil, kind: kind)
                         }
                     }
+                } label: {
+                    Label(tr("新建"), systemImage: "plus").labelStyle(.iconOnly).frame(width: 44, height: 44)
                 }
-            }.padding(.horizontal)
+            }
             if failed {
                 Button(tr("重试")) { revision += 1 }.padding()
+            } else if entries?.isEmpty == true {
+                ParkEmptyState(icon: "person.text.rectangle", title: tr("暂无内容"))
             } else if let entries {
-                List {
+                ParkList {
                     ForEach(["character", "lorebook"], id: \.self) { kind in
                         Section(tr(kind == "character" ? "角色卡" : "世界书")) {
                             ForEach(entries.filter { $0.kind == kind }, id: \.id) { row in
@@ -54,12 +60,12 @@ private struct TavernTarget: Identifiable {
             do { entries = try await session.localTavernEntries() }
             catch { if !Task.isCancelled { failed = true } }
         }
-        .sheet(item: $target, onDismiss: { revision += 1 }) { selected in
+        .parkSheet(item: $target, onDismiss: { revision += 1 }) { selected in
             TavernEditorSheet(session: session, target: selected, incognito: incognito, tr: tr,
                               close: { target = nil }).id(selected.id + String(incognito))
         }
-        .sheet(isPresented:$serviceSettings) {TavernServicePage(session:session,library:InstalledSources.library,tr:tr)}
-        .sheet(isPresented: $sessions, onDismiss: { revision += 1 }) {
+        .parkSheet(isPresented:$serviceSettings) {TavernServicePage(session:session,library:InstalledSources.library,tr:tr)}
+        .parkSheet(isPresented: $sessions, onDismiss: { revision += 1 }) {
             TavernSessionsPage(session:session,incognito:incognito,tr:tr,close:{ sessions=false }).id(incognito)
         }
     }
@@ -155,7 +161,7 @@ private struct TavernTarget: Identifiable {
             if let draft {
                 TavernEditorForm(draft: draft, tr: tr, close: close, reload: { self.draft = nil; revision += 1 })
             } else if failed {
-                VStack { Button(tr("重试")) { revision += 1 }; Button(tr("返回"), action: close) }
+                VStack { Button(tr("重试")) { revision += 1 }; ParkBackButton(tr: tr, action: close) }
             } else { ProgressView() }
         }
         #if os(macOS)
@@ -223,7 +229,7 @@ private struct TavernTarget: Identifiable {
     }
     var body: some View {
         NavigationView {
-            Form {
+            ParkForm {
                 if let error = draft.failure { Text(tr(error)).foregroundColor(.red) }
                 Button(tr("AI 创作酒馆资源")) {proposal=FieldTarget(path:[],value:"",baseline:draft.content)}
                 if draft.recovered && draft.previewBase == nil {
@@ -288,7 +294,7 @@ private struct TavernTarget: Identifiable {
             .navigationTitle(tr(card ? "编辑角色卡" : "编辑世界书"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(tr("返回")) {
+                    ParkBackButton(tr: tr) {
                         if let base = draft.previewBase { draft.content = base; draft.previewBase = nil }
                         else { action { try await draft.flush(); close() } }
                     }.disabled(busy)
@@ -302,12 +308,12 @@ private struct TavernTarget: Identifiable {
         .navigationViewStyle(.stack)
         #endif
         .interactiveDismissDisabled(busy || draft.pending || draft.previewBase != nil || draft.failure != nil)
-        .sheet(item:$fieldTarget){ target in
+        .parkSheet(item:$fieldTarget){ target in
             TavernFieldPanel(session:draft.session,original:target.value,tr:tr){ generated in
                 draft.applyGenerated(generated,path:target.path,baseline:target.baseline)
             }
         }
-        .sheet(item:$proposal){snapshot in
+        .parkSheet(item:$proposal){snapshot in
             TavernProposalPanel(session:draft.session,kind:draft.target.kind,original:snapshot.baseline,tr:tr){result,omitted in
                 do {
                     let accepted=try result.apply(omitting:omitted,current:draft.content)
@@ -323,11 +329,11 @@ private struct TavernTarget: Identifiable {
                 reload()
             } }
         }
-        .sheet(isPresented: Binding(get: { versions != nil }, set: { if !$0 { versions = nil } })) {
+        .parkSheet(isPresented: Binding(get: { versions != nil }, set: { if !$0 { versions = nil } })) {
             VStack(alignment: .leading) {
-                Text(tr("文本版本历史")).font(.headline)
+                ParkPageHeader(title: tr("文本版本历史"), tr: tr, back: { versions = nil })
                 if versions?.isEmpty == true { Text(tr("没有找到")) }
-                List(Array((versions ?? []).enumerated()), id: \.offset) { index, revision in
+                ParkList(Array((versions ?? []).enumerated()), id: \.offset) { index, revision in
                     Button(Date(timeIntervalSince1970: Double(revision.savedAt) / 1000).formatted()) {
                         selectedRevision = selectedRevision == index ? nil : index
                     }
@@ -341,7 +347,6 @@ private struct TavernTarget: Identifiable {
                         }
                     }
                 }
-                Button(tr("返回")) { versions = nil }
             }.padding()
             #if os(macOS)
             .frame(minWidth: 480, minHeight: 260)

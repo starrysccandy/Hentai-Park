@@ -73,9 +73,8 @@ import UIKit
   }
   var body: some View {
     VStack(alignment: .leading) {
-      Button(tr("返回"), action: back)
-      List {
-        Text(work.title).font(.headline)
+      ParkPageHeader(title: work.title, tr: tr, back: back)
+      ParkList {
         if let list {
           if list.entries.isEmpty { Text(tr("暂无游戏资源")) }
           ForEach(list.entries) { resource in
@@ -210,7 +209,10 @@ import UIKit
     Section {
       if records == nil && !failed { ProgressView() }
       ForEach(visible) { row in GameDownloadRow(session:session,row:row,tr:tr) }
-      if showEmpty && records != nil && visible.isEmpty && !failed { Text(tr("没有下载任务")) }
+      if showEmpty && records != nil && visible.isEmpty && !failed {
+        ParkEmptyState(icon: "arrow.down.circle", title: tr("没有下载任务"))
+          .frame(maxWidth: .infinity).padding(.vertical, 40)
+      }
       if failed {
         Text(tr("加载失败")); Button(tr("重试")) { retry += 1 }
       }
@@ -293,7 +295,7 @@ import UIKit
   @State private var sharing = false
   var body: some View {
     Button(label) { sharing = true }
-      .sheet(isPresented: $sharing) { FileActivityView(url: url) { sharing = false } }
+      .parkSheet(isPresented: $sharing) { FileActivityView(url: url) { sharing = false } }
   }
 }
 private struct FileActivityView: UIViewControllerRepresentable {
@@ -319,7 +321,7 @@ private struct FileActivityView: UIViewControllerRepresentable {
   var body: some View {
     Button(label) { export(url) }.disabled(busy)
       #if os(iOS)
-      .sheet(isPresented: $exporting) { GameExportPicker(url: url) }
+      .parkSheet(isPresented: $exporting) { GameExportPicker(url: url) }
       #endif
     if failed { Text(tr("操作失败，请重试")) }
   }

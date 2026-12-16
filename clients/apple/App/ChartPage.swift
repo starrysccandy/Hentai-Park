@@ -7,6 +7,8 @@ import SwiftUI
   let incognito: Bool
   let tr: (String) -> String
   let back: () -> Void
+  var initialCategory: String? = nil
+  var initialSource: String? = nil
   @State private var charts: [SiteChart]?
   @State private var active: SiteChart?
   @State private var settings: ChartSettings?
@@ -16,10 +18,7 @@ import SwiftUI
 
   var body: some View {
     VStack(alignment: .leading) {
-      HStack {
-        Button(tr("返回"), action: back)
-        Text(tr("排行榜")).font(.headline)
-      }.padding(.horizontal)
+      ParkPageHeader(title: tr("排行榜"), tr: tr, back: back)
       if let error {
         Text(tr(error)).padding(.horizontal)
         Button(tr("重试")) { attempt += 1 }.padding(.horizontal)
@@ -49,7 +48,10 @@ import SwiftUI
         let boards = try await session.charts(library, locale: locale)
         let saved = try await session.chartSettings()
         try Task.checkCancellation()
-        charts = boards; settings = saved; active = saved.board(in: boards); error = nil
+        let matches = boards.filter { $0.site.key == initialSource }
+        charts = boards; settings = saved
+        active = saved.board(in: matches.isEmpty ? boards : matches, category: initialCategory)
+        error = nil
       } catch { if !Task.isCancelled { self.error = siteMessage(error) } }
     }
   }
@@ -122,7 +124,7 @@ import SwiftUI
     Group {
       if let original {
         VStack {
-          Button(tr("返回")) { self.original = nil }
+          ParkBackButton(tr: tr) { self.original = nil }
           IsolatedSitePage(policy: .confirmation(original), originalSite: incognito ? nil : chart.site.key,
                            ready: $originalReady, failed: $originalFailed)
           if originalFailed { Text(tr("站点加载失败，请重试")) }
@@ -139,7 +141,7 @@ import SwiftUI
                          preferred: settings.detailSources?[chart.category], locale: locale,
                          incognito: incognito, tr: tr) { self.info = nil }
       } else {
-        List {
+        ParkList {
           if !chart.metric.isEmpty { Text(chart.metric) }
           if let definitions, !definitions.isEmpty { Button(tr("筛选")) { filters = true } }
           Button(tr("排行榜配置")) { configuring = true }
@@ -208,15 +210,15 @@ import SwiftUI
     .alert(tr("内容已屏蔽"),isPresented:$confirmReveal){
       Button(tr("取消"),role:.cancel){};Button(tr("继续")){setReveal(true)}
     }
-    .sheet(isPresented: $filters) {
+    .parkSheet(isPresented: $filters) {
       PluginFilterForm(localize: chart.localized, definitions: definitions ?? [], values: values, tr: tr) { next, _, _, _ in
         let state = try await session.rememberChart(chart, values: next)
         saved(state); values = next; page = 1; offset = 0; cursor = nil; rows = []; expanded=[];more = true;replacing=false; revision += 1
       }
     }
-    .sheet(isPresented: $configuring) {
+    .parkSheet(isPresented: $configuring) {
       VStack(alignment: .leading) {
-        Text(tr("排行榜配置")).font(.headline)
+        ParkPageHeader(title: tr("排行榜配置"), tr: tr, back: { configuring = false })
         Menu(tr("详情站点")) {
           Button(tr("源站优先")) { configure(detail: "") }
           ForEach(candidates) { site in Button(site.name ?? site.key) { configure(detail: site.key) } }
@@ -230,7 +232,6 @@ import SwiftUI
         let chosen = settings.searchSources?[chart.category]
         Text(searchSites.first { $0.key == chosen }?.name ?? tr(chosen == "preferred" ? "域首选项" : "全部"))
         if let error { Text(tr(error)) }
-        Button(tr("返回")) { configuring = false }
       }.padding().disabled(committing)
     }
   }
@@ -323,8 +324,9 @@ import SwiftUI
   }
 
   var body: some View {
-    VStack {
-      List {
+    VStack(spacing: 0) {
+      ParkPageHeader(title: tr("筛选"), tr: tr, back: { dismiss() })
+      ParkList {
         if allowsDates {
           if let dates {
             DatePicker(tr("开始日期"), selection: Binding(get: { dates.lowerBound }, set: {
@@ -384,7 +386,6 @@ import SwiftUI
       }
       if failed { Text(tr("保存失败，请重试")) }
       HStack {
-        Button(tr("取消")) { dismiss() }
         Button(tr("重置")) {
           active = nil
           values = SiteBrowseOptions.defaults(definitions)
@@ -392,7 +393,7 @@ import SwiftUI
           limits = [:]
           if remember != nil { remember = false }
           failed = false
-        }
+        }.frame(minWidth: 80, minHeight: 46)
         Button(tr("应用")) {
           busy = true
           Task {
@@ -412,9 +413,9 @@ import SwiftUI
               try await apply(next, limits, dates, remember); dismiss()
             } catch { failed = true }
           }
-        }
-      }
-    }.padding().disabled(busy).interactiveDismissDisabled(busy)
+        }.buttonStyle(ParkPrimaryButtonStyle())
+      }.padding(ParkGap.page)
+    }.padding(.top, 6).disabled(busy).interactiveDismissDisabled(busy)
   }
 }
 
@@ -484,8 +485,8 @@ import SwiftUI
         SiteDetails(session: session, library: library, site: site, workId: work,
                     preview: works.first { $0.id == work }, locale: locale, incognito: incognito, tr: tr, close: closeDetail)
       } else {
-        List {
-          Button(tr("返回"), action: detail != nil || selectedID != nil ? closeDetail : back)
+        ParkList {
+          ParkBackButton(tr: tr, action: detail != nil || selectedID != nil ? closeDetail : back)
           if let detail {
             Text(detail.title).font(.headline)
             ReferenceCodeActions(session:session,code:detail.code,domain:chart.category,locale:locale,incognito:incognito,tr:tr)

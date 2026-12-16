@@ -27,18 +27,16 @@ private struct AppleRuleConfirmation:Identifiable {
 
     var body:some View {
         VStack(alignment:.leading,spacing:8) {
-            HStack {
-                Button(tr("返回"),action:back)
-                Text(tr("内容过滤")).font(.headline)
-                Spacer()
-                Button(tr("刷新")) {tick += 1}
-            }.padding(.horizontal).disabled(busy)
+            ParkPageHeader(title: tr("内容过滤"), tr: tr, back: back) {
+              Button { tick += 1 } label: { Label(tr("刷新"), systemImage: "arrow.clockwise") }
+                .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+            }.disabled(busy)
             if let failed { Text(tr(failed)).padding(.horizontal) }
             if let rules { list(rules) }
             else if failed == nil { ProgressView() }
         }
         .task(id:tick){await reload()}
-        .sheet(item:$editor){draft in
+        .parkSheet(item:$editor){draft in
             AppleRuleEditor(draft:draft,tr:tr) {term,names in
                 try await save(.edit(draft.scope,original:draft.original,term:term,aliases:names))
                 editor=nil
@@ -49,7 +47,7 @@ private struct AppleRuleConfirmation:Identifiable {
         }
     }
     private func list(_ rules:AppleRuleList)->some View {
-        List {
+        ParkList {
             Section(header:Text(tr("屏蔽词"))) { rows(rules.custom,scope:.custom) }
             Section(header:Text(tr("预设屏蔽"))) {
                 ForEach(rules.groups){g in
@@ -137,12 +135,12 @@ private struct AppleRuleConfirmation:Identifiable {
     }
     var body:some View {
         VStack(alignment:.leading,spacing:12) {
-            Text(tr("编辑屏蔽规则")).font(.headline)
+            ParkPageHeader(title: tr("编辑屏蔽规则"), tr: tr, back: { cancel() })
             TextField(tr("屏蔽词"),text:$term)
             Text(tr("多语言别名（每行一个）"))
             TextEditor(text:$translations).frame(minHeight:72,maxHeight:160)
             if let failed {Text(tr(failed))}
-            HStack{Button(tr("取消"),action:cancel);Spacer();Button(tr("保存")){submit()}}
+            Button(tr("保存")) { submit() }.buttonStyle(ParkPrimaryButtonStyle())
         }.padding().disabled(busy).interactiveDismissDisabled(busy)
     }
     private func submit(){

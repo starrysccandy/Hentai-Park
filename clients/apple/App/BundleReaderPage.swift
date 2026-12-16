@@ -36,10 +36,10 @@ import ParkCore
         }
       } else {
         VStack(alignment: .leading) {
-          Button(tr("返回")) { if parents.isEmpty { back() } else { parents.removeLast() } }.padding(.horizontal)
+          ParkPageHeader(title: parents.last.flatMap { id in bundle?.contents.entries.first { $0.id == id }?.name } ?? work.title,
+                         tr: tr, back: { if parents.isEmpty { back() } else { parents.removeLast() } })
           if let bundle {
-            List {
-              Text(parents.last.flatMap { id in bundle.contents.entries.first { $0.id == id }?.name } ?? work.title).font(.headline)
+            ParkList {
               if !bundle.contents.complete { Text(tr("未完成")) }
               if bundle.contents.previewOnly { Text(tr("受限内容，仅展示原站公开预览")) }
               if parents.isEmpty {
@@ -108,7 +108,7 @@ import ParkCore
       VoiceCaptionPage(session: session, library: nil, key: bundle.key, node: caption, tr: tr, dismiss: { selected = nil }, seek: nil)
     } else {
       VStack(alignment: .leading) {
-        Button(tr("返回")) { selected = nil }
+        ParkBackButton(tr: tr) { selected = nil }
         Text(node.name).font(.headline)
         if node.kind == "image" {
           BundlePicture(session: session, key: bundle.key, node: node, maximum: 4096, tr: tr)

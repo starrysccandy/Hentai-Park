@@ -285,7 +285,11 @@ impl SourceService {
                         "reverseCategory":manifest["reverseSearchCategory"]
                     });
                     site["koreanContent"] = json!(korean_content(&manifest));
-                    site["restricted"] = json!(self.routes.transport.plugin_restricted(&entry.key));
+                    let remaining = self.routes.transport.plugin_restriction_remaining(&entry.key);
+                    site["restricted"] = json!(!remaining.is_zero());
+                    if !remaining.is_zero() {
+                        site["restrictionRemainingMs"] = json!(remaining.as_millis().max(1));
+                    }
                     for key in ["favorites", "favoriteFolders", "favoriteTarget"] {
                         site[key] = manifest["capabilities"][key].clone();
                     }

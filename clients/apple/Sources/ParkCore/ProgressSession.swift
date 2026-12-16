@@ -596,6 +596,24 @@ public actor ProgressSession {
         }
     }
 
+    /// Move the saved ID, even when language or availability hides other favorites.
+    public func moveFavoriteSite(_ key: String, anchor: String, after: Bool) async throws -> [String] {
+        let file = directory.appendingPathComponent("park/settings.json")
+        return try await run { store, _ in
+            let settings = try JSONDecoder().decode(LibraryPrivacy.self, from: Data(contentsOf: file))
+            var keys = settings.favoriteSites ?? []
+            guard key != anchor, let source = keys.firstIndex(of: key), keys.contains(anchor) else {
+                throw CocoaError(.coderInvalidValue)
+            }
+            keys.remove(at: source)
+            guard let target = keys.firstIndex(of: anchor) else { throw CocoaError(.coderInvalidValue) }
+            keys.insert(key, at: target + (after ? 1 : 0))
+            let json = String(decoding: try JSONEncoder().encode(keys), as: UTF8.self)
+            try store.savePreference(name: "favoriteSites", json: json)
+            return keys
+        }
+    }
+
     public func setHomeSite(_ source: String, visible: Bool) async throws -> [String] {
         let hidden = try await run { store, _ in
             try store.setHomeMembership(name: "homeHiddenSources", entry: source, enabled: !visible)

@@ -304,18 +304,27 @@ impl Transport {
     }
 
     pub fn plugin_restricted(&self, owner: &str) -> bool {
+        !self.plugin_restriction_remaining(owner).is_zero()
+    }
+
+    pub fn plugin_restriction_remaining(&self, owner: &str) -> Duration {
+        self.restriction_remaining_at(owner, Instant::now())
+    }
+
+    fn restriction_remaining_at(&self, owner: &str, now: Instant) -> Duration {
         let mut rows = self
             .restricted_hosts
             .lock()
             .unwrap_or_else(|e| e.into_inner());
-        if rows
-            .get(owner)
-            .is_some_and(|r| r.1.elapsed() < Duration::from_secs(600))
-        {
-            return true;
+        let Some((_, since)) = rows.get(owner) else {
+            return Duration::ZERO;
+        };
+        let remaining =
+            Duration::from_secs(600).saturating_sub(now.saturating_duration_since(*since));
+        if remaining.is_zero() {
+            rows.remove(owner);
         }
-        rows.remove(owner);
-        false
+        remaining
     }
 
     pub fn new(proxy: Option<Url>, roots: RootCertStore) -> Result<Self, Error> {
@@ -1004,6 +1013,22 @@ mod tests {
         assert!(t.plugin_restricted("one"));
         assert!(!t.plugin_restricted("two"));
         t.observe_plugin_status("one", &site, 204);
+        assert!(!t.plugin_restricted("one"));
+    }
+
+    #[test]
+    fn site_restriction_expires_without_a_followup_request() {
+        let t = Transport::new(None, Transport::public_roots()).unwrap();
+        let site = Url::parse("https://catalog.example/").unwrap();
+        t.observe_plugin_status("one", &site, 451);
+        let observed = t.restricted_hosts.lock().unwrap()["one"].1;
+        assert_eq!(
+            t.restriction_remaining_at("one", observed + Duration::from_secs(599)),
+            Duration::from_secs(1)
+        );
+        assert!(t
+            .restriction_remaining_at("one", observed + Duration::from_secs(600))
+            .is_zero());
         assert!(!t.plugin_restricted("one"));
     }
 
