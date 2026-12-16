@@ -255,40 +255,56 @@ extension InstalledSite {
   let toggle: () -> Void
   var settings: (() -> Void)? = nil
 
+  @Environment(\.sizeCategory) private var textSize
+
+  private var separateActions: Bool { textSize.isAccessibilityCategory || site.restricted }
+
+  private var nameButton: some View {
+    Button(action: open) {
+      HStack(spacing: ParkGap.m) {
+        ParkSiteAvatar(name: site.name ?? site.key, brandColor: site.brandColor, size: 34, circular: true)
+        Text(site.directoryName(tr)).font(.body.weight(.medium))
+          .foregroundColor(ParkPalette.onSurface(scheme)).multilineTextAlignment(.leading)
+      }
+      .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
+    }.buttonStyle(.plain).accessibilityIdentifier("site-row:" + site.key)
+  }
+
+  private var actions: some View {
+    HStack(spacing: 4) {
+      if site.restricted, site.entryFeed != nil, let library {
+        if status.retrying.contains(site.key) {
+          ProgressView().frame(minWidth: 44, minHeight: 44).accessibilityLabel(tr("正在重试"))
+        } else {
+          Button { Task { await status.retryAccess(site, session: session, library: library) } } label: {
+            Image(systemName: "arrow.clockwise").foregroundColor(.accentColor)
+              .frame(width: 44, height: 44).contentShape(Rectangle())
+          }.accessibilityLabel(tr("重试") + " " + site.directoryName(tr)).help(tr("重试"))
+        }
+      }
+      if let settings {
+        Button(action: settings) {
+          Image(systemName: "gearshape").foregroundColor(ParkPalette.onSurfaceVariant(scheme))
+            .frame(width: 44, height: 44).contentShape(Rectangle())
+        }.accessibilityLabel(tr("站点设置") + " " + site.directoryName(tr))
+          .accessibilityIdentifier("quick-settings:" + site.key)
+      }
+      Button(action: toggle) {
+        Image(systemName: starred ? "star.fill" : "star")
+          .foregroundColor(starred ? .accentColor : ParkPalette.onSurfaceVariant(scheme))
+          .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+      }.disabled(saving)
+       .accessibilityLabel(tr(starred ? "移出常用站点" : "加入常用站点") + " " + site.directoryName(tr))
+    }
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
-      HStack {
-        Button(action: open) {
-          HStack(spacing: ParkGap.m) {
-            ParkSiteAvatar(name: site.name ?? site.key, brandColor: site.brandColor, size: 34, circular: true)
-            Text(site.directoryName(tr)).font(.body.weight(.medium))
-              .foregroundColor(ParkPalette.onSurface(scheme)).multilineTextAlignment(.leading)
-          }
-          .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityIdentifier("site-row:" + site.key)
-        if site.restricted, site.entryFeed != nil, let library {
-          if status.retrying.contains(site.key) {
-            ProgressView().frame(minWidth: 44, minHeight: 44).accessibilityLabel(tr("正在重试"))
-          } else {
-            Button { Task { await status.retryAccess(site, session: session, library: library) } } label: {
-              Image(systemName: "arrow.clockwise").foregroundColor(.accentColor)
-                .frame(width: 44, height: 44).contentShape(Rectangle())
-            }.accessibilityLabel(tr("重试") + " " + site.directoryName(tr)).help(tr("重试"))
-          }
-        }
-        if let settings {
-          Button(action: settings) {
-            Image(systemName: "gearshape").foregroundColor(ParkPalette.onSurfaceVariant(scheme))
-              .frame(width: 44, height: 44).contentShape(Rectangle())
-          }.accessibilityLabel(tr("站点设置") + " " + site.directoryName(tr))
-            .accessibilityIdentifier("quick-settings:" + site.key)
-        }
-        Button(action: toggle) {
-          Image(systemName: starred ? "star.fill" : "star")
-            .foregroundColor(starred ? .accentColor : ParkPalette.onSurfaceVariant(scheme))
-            .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-        }.disabled(saving)
-         .accessibilityLabel(tr(starred ? "移出常用站点" : "加入常用站点") + " " + site.directoryName(tr))
+      if separateActions {
+        nameButton
+        actions
+      } else {
+        HStack { nameButton; actions }
       }
       if site.restricted {
         Label(tr("当前网络限制访问"), systemImage: "exclamationmark.circle")
@@ -1259,7 +1275,17 @@ enum SourceResultsMerge {
   }
 
   @Environment(\.colorScheme) private var scheme
-  @FocusState private var searchFocused: Bool
+  @State private var searchFocused = false
+  @State private var searchComposing = false
+  @StateObject private var searchInput = ParkSearchInputActions()
+  @State private var suggestedInput: String?
+  @State private var suggestions: [SiteQuerySuggestion] = []
+  @State private var suggestionsFor = ""
+  private var suggestionWord: String {
+    guard site.searchSuggestions, searchFocused, !searchComposing, !incognito, referenceDomain == nil,
+          input.last?.isWhitespace != true else { return "" }
+    return input.trimmingCharacters(in: .whitespacesAndNewlines)
+  }
   @State private var searchPresented = false
   @State private var videoGrid = false
 
@@ -1314,30 +1340,71 @@ enum SourceResultsMerge {
     HStack(spacing: 8) {
       HStack(spacing: 0) {
         Image(systemName: "magnifyingglass").foregroundStyle(.secondary).padding(.horizontal, 12)
-        TextField(tr("搜索"), text: $input).textFieldStyle(.plain).focused($searchFocused)
-          .submitLabel(.search).onSubmit(submit).accessibilityIdentifier("site-keyword")
-        if !input.isEmpty {
-          Button { input = ""; searchFocused = true } label: {
+        ParkSearchInput(title: tr("搜索"), identifier: "site-keyword", text: $input,
+                        focused: $searchFocused, composing: $searchComposing, actions: searchInput, submit: { submit() })
+        if !input.isEmpty || searchComposing {
+          Button { replaceSearchInput(""); searchFocused = true } label: {
             Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(width: 44, height: 44)
           }.accessibilityLabel(tr("清空"))
         }
-        Button(action: submit) {
+        Button {
+          searchInput.finishComposition?()
+          submit()
+        } label: {
           Image(systemName: "arrow.right.circle.fill").font(.title2).frame(width: 44, height: 44)
-        }.disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && keyword.isEmpty)
+        }.disabled(!searchComposing && input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && keyword.isEmpty)
           .accessibilityLabel(tr("搜索")).accessibilityIdentifier("site-submit")
       }.frame(minHeight: 46)
         .background(ParkPalette.surfaceLow(scheme), in: RoundedRectangle(cornerRadius: 15))
         .overlay(RoundedRectangle(cornerRadius: 15).stroke(ParkPalette.outlineVariant(scheme)))
       if !searchOnly && feed != nil {
         Button(tr("取消")) {
-          searchPresented = false
+          replaceSearchInput("")
           searchFocused = false
-          input = ""
+          searchPresented = false
           if !keyword.isEmpty || filterSearch { submit() }
         }.font(.subheadline.weight(.medium)).frame(minHeight: 44)
       }
     }.padding(.horizontal, ParkGap.page).padding(.bottom, 6)
       .onAppear { if searchPresented { searchFocused = true } }
+  }
+
+  private var suggestionRows: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      ForEach(suggestions.prefix(5), id: \.keyword) { item in
+        HStack {
+          Button {
+            replaceSearchInput(item.keyword, fromSuggestion: true)
+            submit()
+          } label: {
+            Text(item.label).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+              .contentShape(Rectangle())
+          }
+          if item.appendable {
+            Button {
+              replaceSearchInput(item.keyword + " ", fromSuggestion: true)
+              searchFocused = true
+            } label: {
+              Image(systemName: "arrow.up.left").frame(width: 44, height: 44)
+            }.accessibilityLabel(tr("补全并继续输入") + " · " + item.label)
+          }
+        }
+      }
+    }.buttonStyle(.plain).padding(.horizontal, ParkGap.page)
+  }
+
+  private func loadSuggestions(_ word: String) async {
+    suggestions = []
+    suggestionsFor = ""
+    guard !word.isEmpty else { return }
+    do {
+      try await Task.sleep(nanoseconds: 300_000_000)
+      guard !Task.isCancelled, word == suggestionWord else { return }
+      let rows = try await session.querySuggestions(library, site: site, keyword: word, locale: locale)
+      guard !Task.isCancelled, word == suggestionWord else { return }
+      suggestions = rows
+      suggestionsFor = word
+    } catch {}
   }
 
   private var controlsBar: some View {
@@ -1503,7 +1570,10 @@ enum SourceResultsMerge {
       } else {
         VStack(alignment: .leading, spacing: 0) {
           headerBar
-          if showsSearch { searchBar }
+          if showsSearch {
+            searchBar.task(id: suggestionWord) { await loadSuggestions(suggestionWord) }
+            if !suggestionWord.isEmpty, suggestionsFor == suggestionWord { suggestionRows }
+          }
           controlsBar
           if let randomError { Text(tr(randomError)).font(.caption).padding(.horizontal) }
           resultsList
@@ -1528,7 +1598,7 @@ enum SourceResultsMerge {
             requestKeyword = startingTag.keyword
             requestFilterSearch = !startingTag.filters.isEmpty
             requestValues = SiteBrowseOptions.defaults(options.searchFilters).merging(startingTag.filters) { _, value in value }
-            input = requestKeyword
+            replaceSearchInput(requestKeyword)
             keyword = requestKeyword
             filterSearch = requestFilterSearch
             filters["search"] = requestValues
@@ -1684,15 +1754,24 @@ enum SourceResultsMerge {
     } catch { problem = siteMessage(error) }
   }
 
+  private func replaceSearchInput(_ text: String, fromSuggestion: Bool = false) {
+    searchInput.replaceText?(text)
+    searchComposing = false
+    input = text
+    suggestedInput = fromSuggestion ? text : nil
+  }
+
   private func submit() {
+    guard !searchComposing else { return }
     searchFocused = false
     let next = input.trimmingCharacters(in: .whitespacesAndNewlines)
     if searchOnly && next.isEmpty { return }
-    if next != keyword, let catalog, var values = filters["search"] {
+    if suggestedInput != input, next != keyword, let catalog, var values = filters["search"] {
       let dependent = Set(catalog.searchFilters.filter { $0.keywordDependent == true }.map(\.key))
       SiteBrowseOptions.reset(dependent, in: catalog.searchFilters, values: &values)
       filters["search"] = values
     }
+    suggestedInput = nil
     filterSearch = false
     keyword = next
     restartResults()

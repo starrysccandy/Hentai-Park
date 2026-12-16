@@ -1,4 +1,5 @@
 import ImageIO
+import os
 import ParkCore
 import SwiftUI
 #if os(iOS)
@@ -496,6 +497,9 @@ enum ParkAspect {
             .task(id: source + "|" + address) {
                 appeared = false
                 guard !address.isEmpty else { pixels = nil; return }
+                let signposter = OSSignposter(subsystem: "com.hentaipark", category: "Discovery")
+                let interval = signposter.beginInterval("Cover image", id: signposter.makeSignpostID())
+                defer { signposter.endInterval("Cover image", interval) }
                 if let cached = ParkCoverCache.shared.image(source: source, address: address) {
                     fromCache = true
                     pixels = cached

@@ -899,6 +899,7 @@ struct MovieReader: View {
   @State private var retry = 0
   @State private var line: MoviePlayback.Line?
   @State private var changing = false
+  @State private var webPhase = WebVideoPhase.loading
   @State private var webReady = false
   @State private var webFailed = false
   @Environment(\.scenePhase) private var phase
@@ -989,21 +990,35 @@ struct MovieReader: View {
         }
         Button(tr("重试")) { retry += 1 }
       } else if let web = playback.web {
+        let yas = key.source == "yas"
+        let showWeb = yas ? webPhase.isVisible : webReady && !webFailed
+        let canInteract = !obscured && phase == .active
         IsolatedSitePage(
-          policy: .video(web), videoOnly: key.source == "yas", suspended: playback.webPaused || obscured || phase != .active,
-          ready: $webReady, failed: $webFailed
+          policy: .video(web), videoOnly: yas, suspended: playback.webPaused || !canInteract,
+          videoPhaseChanged: { webPhase = $0 }, ready: $webReady, failed: $webFailed
         )
-        .id(key.source == "yas" ? retry : 0)
-        .opacity(key.source == "yas" && (!webReady || webFailed) ? 0 : 1)
-        .accessibilityHidden(!webReady || webFailed)
-        .allowsHitTesting(
-          webReady && !webFailed && !playback.webPaused && !obscured && phase == .active)
-        if webFailed {
-          Button(tr("媒体播放失败") + " · " + tr("重试")) { retry += 1 }
-        } else if !webReady {
-          ProgressView()
+        .id(yas ? retry : 0)
+        .opacity(yas && !showWeb ? 0 : 1)
+        .accessibilityHidden(!showWeb || !canInteract || (playback.webPaused && webPhase != .confirmation))
+        .allowsHitTesting(showWeb && canInteract && (!playback.webPaused || webPhase == .confirmation))
+        if webFailed || webPhase == .timeout || webPhase == .failed {
+          Button(tr(webPhase == .timeout ? "播放超时" : "媒体播放失败") + " · " + tr("重试")) { retry += 1 }
+        } else if !showWeb {
+          ProgressView(tr("加载中…"))
+        } else if yas && webPhase == .confirmation {
+          Text(tr("请完成站点确认")).font(.subheadline)
+          Button(tr("重试")) { retry += 1 }.disabled(!canInteract)
         } else if playback.webPaused {
-          Button(tr("播放")) { playback.startWeb() }.disabled(obscured || phase != .active)
+          if yas { Text(tr("播放器已就绪")).font(.subheadline) }
+          Button(tr("播放")) { playback.startWeb() }.disabled(!canInteract)
+        } else if yas {
+          switch webPhase {
+          case .starting: ProgressView(tr("正在缓冲…"))
+          case .playing: Text(tr("正在播放")).font(.subheadline)
+          case .paused: Text(tr("暂停")).font(.subheadline)
+          case .ready: Text(tr("请在播放器内点击播放")).font(.subheadline)
+          default: EmptyView()
+          }
         }
       } else if let player = playback.player {
         movieSurface(player)
@@ -1078,6 +1093,7 @@ struct MovieReader: View {
       }
     }
     .task(id: retry) {
+      webPhase = .loading
       webReady = false
       webFailed = false
       let requestedMS=tracks.isEmpty ? nil : voiceTimeline?.requestedOffset(key.chapterId)

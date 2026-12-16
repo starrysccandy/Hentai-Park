@@ -1,4 +1,9 @@
 {
+  "播放超时": "Playback timed out",
+  "正在播放": "Playing",
+  "请在播放器内点击播放": "Tap play in the player",
+  "播放器已就绪": "Player ready",
+  "请完成站点确认": "Complete site verification",
   "首页": "Home",
   "年龄确认": "Age confirmation",
   "未显示的常用站点：{count}": "Favorite sites hidden from this list: {count}",

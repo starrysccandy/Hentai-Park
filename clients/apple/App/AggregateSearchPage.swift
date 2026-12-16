@@ -1,5 +1,263 @@
 import ParkCore
 import SwiftUI
+#if os(iOS)
+import UIKit
+#else
+import AppKit
+#endif
+
+@MainActor final class ParkSearchInputActions: ObservableObject {
+  var finishComposition: (() -> Void)?
+  var replaceText: ((String) -> Void)?
+}
+
+// Native text controls expose marked text before it becomes a search query.
+#if os(iOS)
+@MainActor final class ParkSearchField: UITextField {
+  var attached: (() -> Void)?
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    if window != nil { attached?() }
+  }
+}
+
+@MainActor struct ParkSearchInput: UIViewRepresentable {
+  let title: String
+  let identifier: String
+  @Binding var text: String
+  @Binding var focused: Bool
+  @Binding var composing: Bool
+  let actions: ParkSearchInputActions
+  let submit: () -> Void
+
+  func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+  func makeUIView(context: Context) -> UITextField {
+    let field = ParkSearchField()
+    field.returnKeyType = .search
+    field.adjustsFontForContentSizeCategory = true
+    field.font = .preferredFont(forTextStyle: .body)
+    field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    field.accessibilityIdentifier = identifier
+    field.delegate = context.coordinator
+    field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
+    let coordinator = context.coordinator
+    actions.finishComposition = { [weak field, weak coordinator] in
+      guard let field else { return }
+      coordinator?.finishComposition(field)
+    }
+    actions.replaceText = { [weak field, weak coordinator] text in
+      guard let field else { return }
+      coordinator?.replaceText(text, in: field)
+    }
+    field.attached = { [weak field, weak coordinator] in
+      guard let field else { return }
+      coordinator?.syncFocus(field)
+    }
+    return field
+  }
+
+  func updateUIView(_ field: UITextField, context: Context) {
+    context.coordinator.parent = self
+    field.placeholder = title
+    field.accessibilityLabel = title
+    if field.markedTextRange == nil, field.text != text { field.text = text }
+    if focused != field.isFirstResponder {
+      context.coordinator.syncFocus(field)
+    }
+  }
+
+  @MainActor final class Coordinator: NSObject, UITextFieldDelegate {
+    var parent: ParkSearchInput
+    private var replacingText = false
+    init(_ parent: ParkSearchInput) { self.parent = parent }
+
+    func syncFocus(_ field: UITextField) {
+      DispatchQueue.main.async { [weak field, weak self] in
+        guard let field, let self, field.window != nil, field.isFirstResponder != self.parent.focused else { return }
+        if self.parent.focused { field.becomeFirstResponder() }
+        else { field.resignFirstResponder() }
+      }
+    }
+
+    func finishComposition(_ field: UITextField) {
+      field.unmarkText()
+      changed(field)
+    }
+
+    func replaceText(_ text: String, in field: UITextField) {
+      replacingText = true
+      defer { replacingText = false }
+      field.unmarkText()
+      field.text = text
+    }
+
+    @objc func changed(_ field: UITextField) {
+      guard !replacingText else { return }
+      parent.composing = field.markedTextRange != nil
+      parent.text = field.text ?? ""
+    }
+
+    func textFieldDidBeginEditing(_ field: UITextField) { parent.focused = true }
+    func textFieldDidEndEditing(_ field: UITextField) {
+      parent.focused = false
+      finishComposition(field)
+    }
+    func textFieldShouldReturn(_ field: UITextField) -> Bool {
+      guard field.markedTextRange == nil else { return false }
+      changed(field)
+      parent.submit()
+      return false
+    }
+  }
+}
+#else
+@MainActor final class ParkSearchField: NSTextField {
+  var attached: (() -> Void)?
+  var focusChanged: (() -> Void)?
+
+  override func becomeFirstResponder() -> Bool {
+    let accepted = super.becomeFirstResponder()
+    if accepted { focusChanged?() }
+    return accepted
+  }
+
+  override func resignFirstResponder() -> Bool {
+    let accepted = super.resignFirstResponder()
+    if accepted { focusChanged?() }
+    return accepted
+  }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    if window != nil { attached?() }
+  }
+}
+
+@MainActor struct ParkSearchInput: NSViewRepresentable {
+  let title: String
+  let identifier: String
+  @Binding var text: String
+  @Binding var focused: Bool
+  @Binding var composing: Bool
+  let actions: ParkSearchInputActions
+  let submit: () -> Void
+
+  func makeCoordinator() -> Coordinator { Coordinator(self) }
+  func makeNSView(context: Context) -> NSTextField {
+    let field = ParkSearchField()
+    field.isBordered = false
+    field.drawsBackground = false
+    field.lineBreakMode = .byTruncatingTail
+    field.setAccessibilityIdentifier(identifier)
+    field.delegate = context.coordinator
+    let coordinator = context.coordinator
+    field.focusChanged = { [weak field, weak coordinator] in
+      guard let field else { return }
+      coordinator?.syncNativeFocus(field)
+    }
+    actions.finishComposition = { [weak field, weak coordinator] in
+      guard let field else { return }
+      coordinator?.finishComposition(field)
+    }
+    actions.replaceText = { [weak field, weak coordinator] text in
+      guard let field else { return }
+      coordinator?.replaceText(text, in: field)
+    }
+    field.attached = { [weak field, weak coordinator] in
+      guard let field, let coordinator, coordinator.parent.focused else { return }
+      coordinator.syncFocus(field)
+    }
+    return field
+  }
+
+  func updateNSView(_ field: NSTextField, context: Context) {
+    context.coordinator.parent = self
+    field.placeholderString = title
+    field.setAccessibilityLabel(title)
+    let editor = field.currentEditor() as? NSTextView
+    if editor?.hasMarkedText() != true, (editor?.string ?? field.stringValue) != text {
+      context.coordinator.replaceText(text, in: field)
+    }
+    if focused != context.coordinator.lastRequestedFocus {
+      context.coordinator.lastRequestedFocus = focused
+      context.coordinator.syncFocus(field)
+    }
+  }
+
+  @MainActor final class Coordinator: NSObject, NSTextFieldDelegate {
+    var parent: ParkSearchInput
+    var lastRequestedFocus: Bool
+    private var replacingText = false
+    init(_ parent: ParkSearchInput) {
+      self.parent = parent
+      self.lastRequestedFocus = parent.focused
+    }
+
+    func syncFocus(_ field: NSTextField) {
+      DispatchQueue.main.async { [weak field, weak self] in
+        guard let field, let self, let window = field.window,
+              self.hasFocus(field, in: window) != self.parent.focused else { return }
+        window.makeFirstResponder(self.parent.focused ? field : nil)
+      }
+    }
+
+    private func hasFocus(_ field: NSTextField, in window: NSWindow) -> Bool {
+      guard let responder = window.firstResponder else { return false }
+      return responder === field || responder === field.currentEditor()
+    }
+
+    func syncNativeFocus(_ field: NSTextField, endingEditing: Bool = false) {
+      DispatchQueue.main.async { [weak field, weak self] in
+        guard let field, let self, let window = field.window else { return }
+        let focused = self.hasFocus(field, in: window)
+        // A field editor handoff can deliver end-editing while focus is still here.
+        guard !endingEditing || !focused else { return }
+        self.lastRequestedFocus = focused
+        if self.parent.focused != focused { self.parent.focused = focused }
+        if endingEditing { self.finishComposition(field) }
+      }
+    }
+
+    func finishComposition(_ field: NSTextField) {
+      let editor = field.currentEditor() as? NSTextView
+      editor?.unmarkText()
+      parent.composing = false
+      parent.text = editor?.string ?? field.stringValue
+    }
+
+    func replaceText(_ text: String, in field: NSTextField) {
+      replacingText = true
+      defer { replacingText = false }
+      let editor = field.currentEditor() as? NSTextView
+      editor?.unmarkText()
+      field.stringValue = text
+      editor?.string = text
+      editor?.setSelectedRange(NSRange(location: text.utf16.count, length: 0))
+    }
+
+    func controlTextDidBeginEditing(_ notification: Notification) { parent.focused = true }
+    func controlTextDidChange(_ notification: Notification) {
+      guard !replacingText, let field = notification.object as? NSTextField else { return }
+      let editor = field.currentEditor() as? NSTextView
+      parent.composing = editor?.hasMarkedText() == true
+      parent.text = editor?.string ?? field.stringValue
+    }
+    func controlTextDidEndEditing(_ notification: Notification) {
+      guard let field = notification.object as? NSTextField else { return }
+      syncNativeFocus(field, endingEditing: true)
+    }
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
+      guard command == #selector(NSResponder.insertNewline(_:)), !textView.hasMarkedText() else { return false }
+      parent.composing = false
+      parent.text = textView.string
+      parent.submit()
+      return true
+    }
+  }
+}
+#endif
 
 @MainActor struct AggregateSearchPage: View {
   let session: ProgressSession
@@ -48,13 +306,15 @@ import SwiftUI
   }
   @State private var suggestions:[String:[SiteQuerySuggestion]]=[:]
   @State private var suggestionsFor:[String]=[]
-  @FocusState private var queryFocused:Bool
+  @State private var queryFocused = false
+  @State private var queryComposing = false
+  @StateObject private var queryInput = ParkSearchInputActions()
   private var suggestionSites:[InstalledSite]{
     guard let scope,!metadataOnly else{return []}
     return scope.sites.filter{$0.searchSuggestions && !scope.excluded.contains($0.key)}
   }
   private var suggestionKey:[String]{
-    guard queryFocused,suggestedRoute==nil,selected==nil,group==nil else{return []}
+    guard queryFocused,!queryComposing,suggestedRoute==nil,selected==nil,group==nil else{return []}
     let word=query.trimmingCharacters(in:.whitespacesAndNewlines)
     guard !word.isEmpty else{return []}
     return [word,locale]+suggestionSites.map(\.key)
@@ -116,15 +376,18 @@ import SwiftUI
               Spacer()
             } else {
               HStack(spacing: 4) {
-                TextField(tr("搜索"), text: $query).focused($queryFocused).onSubmit { submit() }
-                  .textFieldStyle(.plain).submitLabel(.search).padding(.leading, 12)
-                  .accessibilityIdentifier("aggregate-keyword")
+                ParkSearchInput(title: tr("搜索"), identifier: "aggregate-keyword", text: $query,
+                                focused: $queryFocused, composing: $queryComposing, actions: queryInput, submit: { submit() })
+                  .padding(.leading, 12)
                 if metadataOnly && (!query.isEmpty || !term.isEmpty) {
-                  Button {query="";term="";group=nil;rows=[];initialConsumed=true;revision+=1} label: {
+                  Button {replaceQuery("");term="";group=nil;rows=[];initialConsumed=true;revision+=1} label: {
                     Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
                   }.accessibilityLabel(tr("清空")).accessibilityIdentifier("reference-clear-search")
                 }
-                Button { submit() } label: {
+                Button {
+                  queryInput.finishComposition?()
+                  submit()
+                } label: {
                   Image(systemName: "magnifyingglass").font(.title3).frame(width: 44, height: 44)
                 }.accessibilityLabel(tr("搜索")).accessibilityIdentifier("aggregate-submit").disabled(scope == nil)
               }.frame(minHeight: 46)
@@ -142,7 +405,7 @@ import SwiftUI
               if #available(iOS 16.0, macOS 13.0, *) {
                 PasteButton(payloadType: String.self) { values in
                   guard let text = values.first?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
-                  query = text
+                  replaceQuery(text)
                   submit()
                 }.disabled(scope == nil)
               }
@@ -158,7 +421,7 @@ import SwiftUI
                   active=nil;revealBlocked=false;hidePreviews=false
                   rows = []
                   term = ""
-                  query = ""
+                  replaceQuery("")
                   history = []
                   revision += 1
                   reload += 1
@@ -213,7 +476,7 @@ import SwiftUI
               Section(header: Text(tr("搜索历史"))) {
                 ForEach(history,id: \.self) { word in
                   HStack {
-                    Button(word) { query = word; submit() }
+                    Button(word) { replaceQuery(word); submit() }
                     Spacer()
                     Button(role: .destructive) { editHistory(.remove(term: word)) } label: {
                       Image(systemName: "trash").accessibilityLabel(tr("删除") + " " + word)
@@ -282,7 +545,7 @@ import SwiftUI
       choices=[];choicesFor=[];direct=nil
       translatedWords=[];translatePrompt=false
       revealBlocked=false;hidePreviews=false
-      query="";term="";rows=[];group=nil;revision+=1;reload+=1
+      replaceQuery("");term="";rows=[];group=nil;revision+=1;reload+=1
     }.task(id: reload) {
       do {
         guard let library = InstalledSources.library else { throw SiteReadError.malformed }
@@ -307,7 +570,7 @@ import SwiftUI
             if stamp==historyEpoch && key==historyScope {historyError=true}
           }
         }
-        if !initialConsumed && !initialKeyword.isEmpty && term.isEmpty { initialConsumed=true;query = initialKeyword; submit() }
+        if !initialConsumed && !initialKeyword.isEmpty && term.isEmpty { initialConsumed=true;replaceQuery(initialKeyword); submit() }
         status = nil
       } catch { if !Task.isCancelled { status = "站点加载失败，请重试" } }
     }.task(id: revision) {
@@ -388,7 +651,14 @@ import SwiftUI
     }
   }
 
+  private func replaceQuery(_ text: String) {
+    queryInput.replaceText?(text)
+    queryComposing = false
+    query = text
+  }
+
   private func submit(translations:[String]=[]) {
+    guard !queryComposing else { return }
     guard scope != nil else { return }
     statusReset();active=nil
     translatedWords=translations

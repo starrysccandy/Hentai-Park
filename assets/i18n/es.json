@@ -1,4 +1,9 @@
 {
+  "播放超时": "Se agotó el tiempo de espera de la reproducción",
+  "正在播放": "Reproduciendo",
+  "请在播放器内点击播放": "Pulsa reproducir en el reproductor",
+  "播放器已就绪": "Reproductor listo",
+  "请完成站点确认": "Completa la verificación del sitio",
   "首页": "Inicio",
   "年龄确认": "Confirmación de edad",
   "未显示的常用站点：{count}": "Sitios favoritos ocultos en esta lista: {count}",

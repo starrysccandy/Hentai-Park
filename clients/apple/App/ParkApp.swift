@@ -1,4 +1,5 @@
 import SwiftUI
+import os
 import UniformTypeIdentifiers
 import ParkCore
 import ImageIO
@@ -2351,6 +2352,9 @@ struct HomeGenre: Identifiable {
             attempt += 1
         }.task(id: attempt) {
             do {
+                let signposter = OSSignposter(subsystem: "com.hentaipark", category: "Discovery")
+                let interval = signposter.beginInterval("Site catalog load", id: signposter.makeSignpostID())
+                defer { signposter.endInterval("Site catalog load", interval) }
                 let values = try await session.installedSites(library)
                 let settings = try await session.privacySettings()
                 try Task.checkCancellation()
@@ -2972,6 +2976,9 @@ private struct HomeVideoQueue {
                 }
             }
         }.task(id: "\(revision)/\(retry)/\(appendRevision)") {
+            let signposter = OSSignposter(subsystem: "com.hentaipark", category: "Discovery")
+            let interval = signposter.beginInterval("Home preview page", id: signposter.makeSignpostID())
+            defer { signposter.endInterval("Home preview page", interval) }
             let append = appendRevision > 0 && loadedRevision == revision
             let identity = "\(site.key)|\(site.entryFeed?.key ?? "")|\(locale)"
             if incognito { HomePreviewCache.clear(site: site.key) }
@@ -2981,12 +2988,12 @@ private struct HomeVideoQueue {
             } else {
                 failed = false
                 loading = true
+                // The cached preview is display-only until a fresh first page supplies a cursor.
+                seenIDs.removeAll()
                 if !incognito, !revealBlocked, let cached = HomePreviewCache.load(site: site.key, identity: identity) {
                     works = cached
-                    seenIDs = Set(cached.map(\.id))
                 } else {
                     works = []
-                    seenIDs.removeAll()
                 }
                 loadedRevision = revision
                 pageNumber = 1
@@ -3015,7 +3022,7 @@ private struct HomeVideoQueue {
                     page = try await fetch(nil)
                 }
                 try Task.checkCancellation()
-                if !append { seenIDs.removeAll() }
+
                 let incoming = (page.items + page.sections.flatMap(\.items))
                     .filter { seenIDs.insert($0.id).inserted }
                 if append {
