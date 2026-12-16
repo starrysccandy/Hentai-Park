@@ -12,13 +12,13 @@
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="#build-92">Что нового</a> · <a href="#install-source">Установка из исходного кода</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">Скачать оригинал</a> · <a href="#screenshots">Демонстрация</a> · <a href="#features">Возможности</a> · <a href="#faq">Вопросы</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">Обратная связь</a></p>
+<p align="center"><a href="#build-92">Что нового</a> · <a href="#install-source">Установка из исходного кода</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">Скачать оригинал</a> · <a href="#screenshots">Демонстрация</a> · <a href="#features">Возможности</a> · <a href="#faq">Вопросы</a> · <a href="https://github.com/starrysccandy/Hentai-Park/issues">Обратная связь</a></p>
 
 > **18+** Только для совершеннолетних, если это разрешено местным законодательством. Контент поступает со сторонних сайтов; HentaiPark его не размещает.
 
 <a id="build-92"></a>
 
-## Изменения в версии yosyus-Yo · Сборка 92 для iOS
+## Изменения в версии starrysccandy · Сборка 92 для iOS
 
 Эта версия основана на [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6). **Ссылки для скачивания ведут к выпускам исходного проекта.** [Установка из исходного кода](#install-source)
 
@@ -37,7 +37,7 @@
 Один раз клонируйте репозиторий с помощью Git. Если копия уже есть, выполните команды для своей платформы в папке с `pubspec.yaml`. Для Windows и веб-версии используются отдельные клиенты. Их возможности могут отличаться от версии на Flutter.
 
 ```sh
-git clone https://github.com/yosyus-Yo/Hentai-Park.git
+git clone https://github.com/starrysccandy/Hentai-Park.git
 cd Hentai-Park
 ```
 

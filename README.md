@@ -12,13 +12,13 @@
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="#build-92">수정판 변경 사항</a> · <a href="#install-source">소스에서 설치하기</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">원본 다운로드</a> · <a href="#screenshots">제품 소개</a> · <a href="#features">기능</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">문제 제보</a></p>
+<p align="center"><a href="#build-92">수정판 변경 사항</a> · <a href="#install-source">소스에서 설치하기</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">원본 다운로드</a> · <a href="#screenshots">제품 소개</a> · <a href="#features">기능</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/starrysccandy/Hentai-Park/issues">문제 제보</a></p>
 
 > **18+** 현지 법률이 허용하는 성인만 이용할 수 있습니다. 콘텐츠는 외부 사이트에서 제공하며 HentaiPark는 원본 콘텐츠를 호스팅하지 않습니다.
 
 <a id="build-92"></a>
 
-## yosyus-Yo 수정판 · iOS 빌드 92
+## starrysccandy 수정판 · iOS 빌드 92
 
 [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6)을 바탕으로 만든 수정판입니다. **다운로드 링크는 원본 프로젝트의 배포 페이지로 연결됩니다.** [소스에서 설치하기](#install-source)
 
@@ -37,7 +37,7 @@
 Git으로 이 저장소를 한 번만 내려받으세요. 이미 받았다면 `pubspec.yaml`이 있는 폴더에서 원하는 플랫폼의 명령만 실행하세요. Windows와 웹은 Flutter 앱과 별도 클라이언트라 지원 기능이 다릅니다.
 
 ```sh
-git clone https://github.com/yosyus-Yo/Hentai-Park.git
+git clone https://github.com/starrysccandy/Hentai-Park.git
 cd Hentai-Park
 ```
 

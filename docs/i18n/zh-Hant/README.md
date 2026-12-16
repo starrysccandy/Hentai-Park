@@ -12,13 +12,13 @@
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="#build-92">本版變更</a> · <a href="#install-source">從原始碼安裝</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">下載原版</a> · <a href="#screenshots">產品展示</a> · <a href="#features">功能</a> · <a href="#faq">常見問題</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">回報</a></p>
+<p align="center"><a href="#build-92">本版變更</a> · <a href="#install-source">從原始碼安裝</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">下載原版</a> · <a href="#screenshots">產品展示</a> · <a href="#features">功能</a> · <a href="#faq">常見問題</a> · <a href="https://github.com/starrysccandy/Hentai-Park/issues">回報</a></p>
 
 > **18+** 僅限成年人在當地法律允許的範圍內使用。內容來自第三方網站；HentaiPark 不託管原站內容。
 
 <a id="build-92"></a>
 
-## yosyus-Yo 版 · iOS 組建 92
+## starrysccandy 版 · iOS 組建 92
 
 本版以 [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6) 為基礎。**下載連結指向原專案的發行版。** [從原始碼安裝](#install-source)
 
@@ -37,7 +37,7 @@
 使用 Git 複製本儲存庫一次。已有本機副本時，在包含 `pubspec.yaml` 的目錄下執行對應平台的指令即可。Windows 與 Web 使用獨立的用戶端，功能與 Flutter 版略有不同。
 
 ```sh
-git clone https://github.com/yosyus-Yo/Hentai-Park.git
+git clone https://github.com/starrysccandy/Hentai-Park.git
 cd Hentai-Park
 ```
 

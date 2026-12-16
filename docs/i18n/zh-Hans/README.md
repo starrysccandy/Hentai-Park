@@ -12,13 +12,13 @@
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="#build-92">本版改动</a> · <a href="#install-source">从源码安装</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">原版下载</a> · <a href="#screenshots">产品演示</a> · <a href="#features">功能</a> · <a href="#faq">常见问题</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">反馈</a></p>
+<p align="center"><a href="#build-92">本版改动</a> · <a href="#install-source">从源码安装</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">原版下载</a> · <a href="#screenshots">产品演示</a> · <a href="#features">功能</a> · <a href="#faq">常见问题</a> · <a href="https://github.com/starrysccandy/Hentai-Park/issues">反馈</a></p>
 
 > **18+** 仅限成年人在当地法律允许的范围内使用。内容来自第三方站点；HentaiPark 不托管原站内容。
 
 <a id="build-92"></a>
 
-## yosyus-Yo 版 · iOS 构建 92
+## starrysccandy 版 · iOS 构建 92
 
 **[한국어로 보기 · 즐겨찾는 사이트, Hitomi.la 다중 태그 검색, 야x콘(ydc), 야x닷컴(yas)](../../../README.md#build-92) · [Mac · iOS · Android · Windows 설치 방법](../../../README.md#install-source)**
 
@@ -39,7 +39,7 @@
 用 Git 克隆本仓库一次。已有本地副本时，在含有 `pubspec.yaml` 的目录执行对应平台的命令即可。Windows 和 Web 使用独立的客户端，功能与 Flutter 版有所不同。
 
 ```sh
-git clone https://github.com/yosyus-Yo/Hentai-Park.git
+git clone https://github.com/starrysccandy/Hentai-Park.git
 cd Hentai-Park
 ```
 
