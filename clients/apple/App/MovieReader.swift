@@ -989,9 +989,12 @@ struct MovieReader: View {
         Button(tr("重试")) { retry += 1 }
       } else if let web = playback.web {
         IsolatedSitePage(
-          policy: .video(web), suspended: playback.webPaused || obscured || phase != .active,
+          policy: .video(web), videoOnly: key.source == "yas", suspended: playback.webPaused || obscured || phase != .active,
           ready: $webReady, failed: $webFailed
         )
+        .id(key.source == "yas" ? retry : 0)
+        .opacity(key.source == "yas" && (!webReady || webFailed) ? 0 : 1)
+        .accessibilityHidden(!webReady || webFailed)
         .allowsHitTesting(
           webReady && !webFailed && !playback.webPaused && !obscured && phase == .active)
         if webFailed {

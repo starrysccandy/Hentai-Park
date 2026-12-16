@@ -1797,6 +1797,8 @@ private struct HomeRefresh: ViewModifier {
     @State private var order: [String] = []
     @State private var saving = false
     @State private var expanded = Set<String>()
+    @State private var favoriteKeys: [String] = []
+    @State private var loaded = false
     @State private var hidden = Set<String>()
     @Environment(\.dataSavingMode) private var savingMode
     private var dataSaver: Bool { !savingMode.showsHomeFeeds }
@@ -1824,7 +1826,48 @@ private struct HomeRefresh: ViewModifier {
         }
     }
 
+    @State private var starSaveFailure: String?
+
+    @ViewBuilder private func siteRow(_ site: InstalledSite, starred: Bool) -> some View {
+        DirectorySiteRow(site: site, session: session, library: library, starred: starred, saving: saving,
+                         tr: tr, open: { open(site) }) {
+            guard !saving else { return }
+            saving = true
+            starSaveFailure = nil
+            Task {
+                defer { saving = false }
+                do {
+                    favoriteKeys = try await session.setFavoriteSite(site.key, selected: !starred)
+                    NotificationCenter.default.post(name: .parkFavoriteSitesChanged, object: nil)
+                } catch { starSaveFailure = site.key }
+            }
+        }
+        if starSaveFailure == site.key { Text(tr("保存失败，请重试")).font(.subheadline) }
+    }
+
     var body: some View {
+        let korean = DirectoryPolicy.koreanOnly(displayOrder.contentScope, locale: locale)
+        let visible = displayOrder.ordered(sites.filter { DirectoryPolicy.includes($0, korean: korean) })
+        let browsable = visible.filter(\.isBrowsableSite)
+        let groups = Dictionary(grouping: browsable, by: { $0.category ?? "" })
+        let domains = categories
+        let allowed = Set(domains.map(\.id).filter { interests.isEmpty || interests.contains($0) })
+        let inScope = browsable.filter { allowed.contains($0.category ?? "") }
+        let shortcuts = DirectoryPolicy.favorites(favoriteKeys, among: inScope)
+        let starred = Set(favoriteKeys)
+        Section(header: Text(tr("内容语言"))) {
+            DirectoryScopePicker(locale: locale, tr: tr, session: session)
+        }
+        if !starred.isEmpty {
+            Section(header: Label(tr("常用站点"), systemImage: "star.fill")) {
+                let hiddenCount = starred.count - shortcuts.count
+                if hiddenCount > 0 {
+                    Text(tr("未显示的常用站点：{count}").replacingOccurrences(of: "{count}", with: String(hiddenCount)))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                ForEach(shortcuts) { site in siteRow(site, starred: true) }
+            }
+        }
         Section(header: Text(tr("首页兴趣"))) {
             if dataSaver {
                 Text(tr(savingMode.searchOnlySources
@@ -1850,9 +1893,15 @@ private struct HomeRefresh: ViewModifier {
                 Text(tr("其他")).tag("other")
             }.pickerStyle(.menu).disabled(saving)
             if failed { Button(tr("站点加载失败，请重试")) { attempt += 1 } }
-            ForEach(categories) { option in
-                let rows = displayOrder.ordered(sites.filter { $0.isBrowsableSite && $0.category == option.id })
-                let catalogs = displayOrder.ordered(sites.filter { $0.offersReference(in: option.id) })
+            if loaded && !failed && inScope.isEmpty && !visible.contains(where: { site in
+                allowed.contains(where: { site.offersReference(in: $0) })
+            }) {
+                Label(tr("没有符合条件的站点"), systemImage: "line.3.horizontal.decrease.circle")
+                if korean { Button(tr("显示全部站点")) { Task { await displayOrder.saveScope("all", session: session) } } }
+            }
+            ForEach(domains) { option in
+                let rows = groups[option.id] ?? []
+                let catalogs = visible.filter { $0.offersReference(in: option.id) }
                 if (!rows.isEmpty || !catalogs.isEmpty) && (interests.isEmpty || interests.contains(option.id)) {
                     DisclosureGroup(isExpanded: Binding(get: { expanded.contains(option.id) }, set: { yes in
                         update {
@@ -1886,17 +1935,11 @@ private struct HomeRefresh: ViewModifier {
                     } label: { Text(tr(option.label)).font(.headline) }
                     ForEach(rows.prefix(expanded.contains(option.id) ? rows.count : 1)) { site in
                         VStack(alignment: .leading, spacing: 10) {
-                            Button { open(site) } label: {
-                                HStack {
-                                    Text(site.name ?? site.key).font(.headline)
-                                    Spacer()
-                                    Image(systemName: "chevron.forward").font(.caption)
-                                }.contentShape(Rectangle())
-                            }.contextMenu {
+                            siteRow(site, starred: starred.contains(site.key)).contextMenu {
                                 Button(tr("站点设置")) { optionsSite = site }
                                 visibilityButton(site)
                             }
-                            if !dataSaver && !hidden.contains(site.key) && site.entryFeed != nil {
+                            if DirectoryPolicy.previews(site, dataSaver: dataSaver, hidden: hidden) {
                                 HomeFeedPreview(session: session, library: library, site: site, locale: locale,
                                                 incognito: incognito, tr: tr, translation: translation, revision: feedRevision)
                             }
@@ -1908,20 +1951,31 @@ private struct HomeRefresh: ViewModifier {
         }.onChange(of: revision) { _ in
             if !dataSaver { feedRevision += 1 }
             attempt += 1
-        }.onReceive(NotificationCenter.default.publisher(for: .parkSiteOrderChanged)) { _ in
+        }.onReceive(NotificationCenter.default.publisher(for: .parkSiteAvailabilityChanged)) { _ in attempt += 1 }
+        .onReceive(NotificationCenter.default.publisher(for: .parkDirectoryScopeChanged)) { _ in
+            Task { if let settings = try? await session.privacySettings() { await displayOrder.loadScope(settings.discoveryContentScope, session: session) } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .parkFavoriteSitesChanged)) { _ in
+            Task { if let settings = try? await session.privacySettings() { favoriteKeys = settings.favoriteSites ?? [] } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .parkSiteOrderChanged)) { _ in
             attempt += 1
         }.onReceive(NotificationCenter.default.publisher(for: .parkHomeSiteVisibilityChanged)) { _ in
             attempt += 1
         }.task(id: attempt) {
             do {
-                let settings = try await session.privacySettings()
                 let values = try await session.installedSites(library)
+                let settings = try await session.privacySettings()
+                try Task.checkCancellation()
+                await displayOrder.loadScope(settings.discoveryContentScope, session: session)
                 try Task.checkCancellation()
                 dimension = settings.homeDimension ?? "all"
                 media = settings.homeMedia ?? "all"
                 order = settings.domainOrder ?? []
                 expanded = Set(settings.homeExpandedDomains ?? [])
                 hidden = Set(settings.homeHiddenSources ?? [])
+                favoriteKeys = settings.favoriteSites ?? []
+                loaded = true
                 sites = values
                 capabilities(values)
                 failed = false

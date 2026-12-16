@@ -1,6 +1,10 @@
 import CoreFoundation
 import Foundation
 
+public extension Notification.Name {
+  static let parkSiteAvailabilityChanged = Notification.Name("ParkSiteAvailabilityChanged")
+}
+
 public struct PlaybackPageError: Error {
   public let page: PlaybackConfirmation
 }
@@ -86,6 +90,9 @@ public struct InstalledSite: Identifiable, Sendable {
   public let category: String?
   public let mediaType: String?
   public let browseLayout: String?
+  public let koreanContent: Bool
+  public let restricted: Bool
+  public let enabled: Bool
   public let brandColor: String?
   public let reverseCategory: String?
   public let entryFeed: Feed?
@@ -132,6 +139,9 @@ public struct InstalledSite: Identifiable, Sendable {
     category = site["category"] as? String
     mediaType = site["type"] as? String
     browseLayout = site["browseLayout"] as? String
+    koreanContent = site["koreanContent"] as? Bool == true
+    restricted = site["restricted"] as? Bool == true
+    enabled = site["enabled"] as? Bool != false
     brandColor = site["color"] as? String
     reverseCategory = site["reverseCategory"] as? String
     search = site["search"] as? Bool
@@ -177,9 +187,11 @@ public struct DetailSearchTag: Hashable, Sendable, Decodable {
   public var namespace = ""
   public let keyword: String
   public let filters: [String: PluginOptionValue]
-  private enum Keys: String, CodingKey { case name, keyword, filters }
+  public let searchTerm: String?
+  private enum Keys: String, CodingKey { case name, keyword, filters, searchTerm }
 
-  public init(name: String, keyword: String? = nil, filters: [String: PluginOptionValue] = [:]) {
+  public init(name: String, keyword: String? = nil, filters: [String: PluginOptionValue] = [:], searchTerm: String? = nil) {
+    self.searchTerm = searchTerm.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
     self.name = name
     self.keyword = keyword ?? name
     self.filters = filters
@@ -192,7 +204,8 @@ public struct DetailSearchTag: Hashable, Sendable, Decodable {
       let values = try decoder.container(keyedBy: Keys.self)
       self.init(name: try values.decode(String.self, forKey: .name),
         keyword: try values.decodeIfPresent(String.self, forKey: .keyword),
-        filters: try values.decodeIfPresent([String: PluginOptionValue].self, forKey: .filters) ?? [:])
+        filters: try values.decodeIfPresent([String: PluginOptionValue].self, forKey: .filters) ?? [:],
+        searchTerm: try values.decodeIfPresent(String.self, forKey: .searchTerm))
     }
   }
 }
@@ -397,6 +410,7 @@ public struct SiteWork: Decodable, Identifiable, Sendable {
   public fileprivate(set) var recommendations: [SiteWork] = []
   public fileprivate(set) var commentURL: String?
   public let cover: String?
+  public let tagSearchMaxTerms, tagSearchMaxLength: Int?
   private let tagGroups: [SiteWorkTag]?
   public var tags: [String]? {
     tagGroups?.flatMap { group in group.entries.map { group.namespace.isEmpty ? $0.name : group.namespace + ":" + $0.name } }
@@ -455,6 +469,7 @@ public struct SiteWork: Decodable, Identifiable, Sendable {
     case rawRating = "rating"
     case rawViews = "views"
     case badge, badgeColor, language, mediaKind, coverBlurred
+    case tagSearchMaxTerms, tagSearchMaxLength
     case tagGroups = "tags"
     case workCode, editions, authors, authorSearch
     case thumbnails, thumbnailsTotal
@@ -850,6 +865,13 @@ extension ProgressSession {
     }
   }
 
+  public func siteRestricted(_ library: SourceLibrary, key: String) async throws -> Bool {
+    let root = directory
+    return try await run { _, request in
+      try library.service(directory: root, request: request).siteRestricted(source: key)
+    }
+  }
+
   public func installedSites(_ library: SourceLibrary) async throws -> [InstalledSite] {
     let root = directory
     return try await run { _, request in
@@ -885,8 +907,14 @@ extension ProgressSession {
     await AppleRuntimeDiagnostics.shared.record(root, stage: stage, outcome: .started)
     do {
       let raw: String = try await run { _, request in
-      if let confirmation { return try confirmation.readAgain(request: request) }
       let service = try library.service(directory: root, request: request)
+      let restricted = service.siteRestricted(source: site)
+      defer {
+        if service.siteRestricted(source: site) != restricted {
+          DispatchQueue.main.async { NotificationCenter.default.post(name: .parkSiteAvailabilityChanged, object: nil) }
+        }
+      }
+      if let confirmation { return try confirmation.readAgain(request: request) }
       let response = try service.browse(
         source: site, method: method, arguments: arguments, request: request)
       if let content = response.content { return content }

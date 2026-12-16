@@ -30,7 +30,8 @@ ditto -c -k --keepParent "$out/apple-payload/Payload" "$out/distribution/$prefix
 
 build_app macOS ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
 mac="$derived/Build/Products/Release/HentaiPark.app"
-lipo "$mac/Contents/MacOS/HentaiPark" -verify_arch arm64 x86_64
+lipo "$mac/Contents/MacOS/HentaiPark" -verify_arch arm64
+lipo "$mac/Contents/MacOS/HentaiPark" -verify_arch x86_64
 codesign --verify --deep --strict "$mac"
 test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$mac/Contents/Info.plist")" = "$name"
 test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$mac/Contents/Info.plist")" = "$number"

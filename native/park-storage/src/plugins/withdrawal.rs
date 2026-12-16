@@ -83,6 +83,7 @@ impl Withdrawal {
             "ignoredSourceUpdates",
             "searchHistories",
             "homeHiddenSources",
+            "favoriteSites",
             "libraryFilterSources",
             "aggregateExcluded",
             "tagDownloadIgnoredSources",

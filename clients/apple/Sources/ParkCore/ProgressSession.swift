@@ -100,6 +100,8 @@ public struct LibraryPrivacy: Decodable, Sendable {
     public let homeCategories: [String]?
     public let homeDimension: String?
     public let homeMedia: String?
+    public let discoveryContentScope: String?
+    public let favoriteSites: [String]?
     public let homeExpandedDomains, homeHiddenSources: [String]?
     public let dataSavingMode: String?
     public var savingMode: DataSavingMode { DataSavingMode(rawValue: dataSavingMode ?? "") ?? .off }
@@ -570,7 +572,7 @@ public actor ProgressSession {
     }
 
     public func setPreference(_ name: String, json: String) async throws {
-        guard ["language", "themeMode", "seedColor", "autoTranslateContent", "homeCategories", "domainOrder", "proxy", "appLockAfter", "subscriptionUpdateHours", "onboarded", "dataSavingMode"].contains(name) else {
+        guard ["language", "themeMode", "seedColor", "autoTranslateContent", "homeCategories", "domainOrder", "proxy", "appLockAfter", "subscriptionUpdateHours", "onboarded", "dataSavingMode", "discoveryContentScope"].contains(name) else {
             throw CocoaError(.coderInvalidValue)
         }
         if name == "proxy" {
@@ -586,6 +588,12 @@ public actor ProgressSession {
 
     public func setHomeDomain(_ domain: String, expanded: Bool) async throws -> [String] {
         try await run { store, _ in try store.setHomeMembership(name: "homeExpandedDomains", entry: domain, enabled: expanded) }
+    }
+
+    public func setFavoriteSite(_ key: String, selected: Bool) async throws -> [String] {
+        try await run { store, _ in
+            try store.setHomeMembership(name: "favoriteSites", entry: key, enabled: selected)
+        }
     }
 
     public func setHomeSite(_ source: String, visible: Bool) async throws -> [String] {

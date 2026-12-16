@@ -50,6 +50,7 @@ enum HostScope {
 pub struct Transport {
     pub(crate) tls: Arc<ClientConfig>,
     pub(crate) proxy: Option<Url>,
+    restricted_hosts: Mutex<HashMap<String, (String, Instant)>>,
     pool: Arc<Mutex<ConnectionPool>>,
 }
 #[derive(Clone)]
@@ -287,6 +288,36 @@ impl WireResponse {
 }
 
 impl Transport {
+    // Scope observations to this service and network configuration. Keep no
+    // request URLs, account identifiers, response bodies or durable denylist.
+    pub fn observe_plugin_status(&self, owner: &str, url: &Url, status: u16) {
+        let Some(host) = url.host_str() else { return };
+        let mut rows = self
+            .restricted_hosts
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if status == 451 {
+            rows.insert(owner.to_owned(), (host.to_owned(), Instant::now()));
+        } else if (200..300).contains(&status) && rows.get(owner).is_some_and(|r| r.0 == host) {
+            rows.remove(owner);
+        }
+    }
+
+    pub fn plugin_restricted(&self, owner: &str) -> bool {
+        let mut rows = self
+            .restricted_hosts
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if rows
+            .get(owner)
+            .is_some_and(|r| r.1.elapsed() < Duration::from_secs(600))
+        {
+            return true;
+        }
+        rows.remove(owner);
+        false
+    }
+
     pub fn new(proxy: Option<Url>, roots: RootCertStore) -> Result<Self, Error> {
         let tls = Self::tls_builder()?
             .with_root_certificates(roots)
@@ -329,6 +360,7 @@ impl Transport {
         Ok(Self {
             proxy,
             tls: Arc::new(tls),
+            restricted_hosts: Mutex::default(),
             pool: Arc::new(Mutex::new(ConnectionPool::default())),
         })
     }
@@ -958,6 +990,22 @@ fn decode(mut bytes: Vec<u8>, encodings: &str, limit: usize) -> Result<Vec<u8>, 
 mod tests {
     use super::*;
     use crate::{Purpose, Sessions};
+
+    #[test]
+    fn site_restriction_tracks_only_observed_451() {
+        let t = Transport::new(None, Transport::public_roots()).unwrap();
+        let site = Url::parse("https://catalog.example/").unwrap();
+        let cdn = Url::parse("https://media.example/").unwrap();
+        t.observe_plugin_status("one", &site, 503);
+        assert!(!t.plugin_restricted("one"));
+        t.observe_plugin_status("one", &site, 451);
+        t.observe_plugin_status("one", &cdn, 200);
+        t.observe_plugin_status("one", &site, 403);
+        assert!(t.plugin_restricted("one"));
+        assert!(!t.plugin_restricted("two"));
+        t.observe_plugin_status("one", &site, 204);
+        assert!(!t.plugin_restricted("one"));
+    }
 
     #[test]
     fn transport_configures_http2_alpn_and_http1_helper_uses_http1() {
