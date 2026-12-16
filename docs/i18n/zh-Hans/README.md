@@ -20,7 +20,7 @@
 
 ## yosyus-Yo 版 · iOS 构建 92
 
-**[한국어로 보기 · 즐겨찾는 사이트, Hitomi.la 다중 태그 검색, YAS와 YDC](../../../README.md#build-92) · [Mac · iOS · Android · Windows 설치 방법](../../../README.md#install-source)**
+**[한국어로 보기 · 즐겨찾는 사이트, Hitomi.la 다중 태그 검색, 야x콘(ydc), 야x닷컴(yas)](../../../README.md#build-92) · [Mac · iOS · Android · Windows 설치 방법](../../../README.md#install-source)**
 
 本版基于 [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6)。**下载链接指向原项目的发行版。** [从源码安装](#install-source)
 
