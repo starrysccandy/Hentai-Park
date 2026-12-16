@@ -1,42 +1,40 @@
-[简体中文](README.md) · [繁體中文](docs/i18n/zh-Hant/README.md) · [日本語](docs/i18n/ja/README.md) · [한국어](docs/i18n/ko/README.md) · [English](docs/i18n/en/README.md) · [Español](docs/i18n/es/README.md) · [Русский](docs/i18n/ru/README.md) · [العربية](docs/i18n/ar/README.md)
+[한국어](README.md) · [简体中文](docs/i18n/zh-Hans/README.md) · [繁體中文](docs/i18n/zh-Hant/README.md) · [日本語](docs/i18n/ja/README.md) · [English](docs/i18n/en/README.md) · [Español](docs/i18n/es/README.md) · [Русский](docs/i18n/ru/README.md) · [العربية](docs/i18n/ar/README.md)
 
 <p align="center"><img src="docs/images/banner.svg" alt="HentaiPark · 18+" width="100%"></p>
 
-<p align="center"><strong>成人内容聚合客户端。发现、阅读、观看与收藏，一站完成。</strong></p>
+<p align="center"><strong>성인 콘텐츠를 한곳에서. 탐색, 감상, 독서와 즐겨찾기까지.</strong></p>
 
-<p align="center">汇聚本子、里番、JAV、写真、视频、小说与游戏，跨站检索与内容管理贯穿阅读、观看和收藏。</p>
+<p align="center">동인지, 성인 애니메이션, JAV, 화보, 영상, 소설과 게임을 둘러보고 보던 곳에서 이어 보세요.</p>
 
 <p align="center">
-  <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest"><img src="https://img.shields.io/github/v/release/twobirdsfly/Hentai-Park?label=Upstream&amp;color=C96442" alt="原版下载"></a>
+  <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest"><img src="https://img.shields.io/github/v/release/twobirdsfly/Hentai-Park?label=Upstream&amp;color=C96442" alt="원본 다운로드"></a>
   <img src="https://img.shields.io/badge/18%2B-Adult_content-C96442" alt="18+">
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="#build-92">本版改动</a> · <a href="#install-source">从源码安装</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">原版下载</a> · <a href="#screenshots">产品演示</a> · <a href="#features">功能</a> · <a href="#faq">常见问题</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">反馈</a></p>
+<p align="center"><a href="#build-92">수정판 변경 사항</a> · <a href="#install-source">소스에서 설치하기</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">원본 다운로드</a> · <a href="#screenshots">제품 소개</a> · <a href="#features">기능</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/yosyus-Yo/Hentai-Park/issues">문제 제보</a></p>
 
-> **18+** 仅限成年人在当地法律允许的范围内使用。内容来自第三方站点；HentaiPark 不托管原站内容。
+> **18+** 현지 법률이 허용하는 성인만 이용할 수 있습니다. 콘텐츠는 외부 사이트에서 제공하며 HentaiPark는 원본 콘텐츠를 호스팅하지 않습니다.
 
 <a id="build-92"></a>
 
-## yosyus-Yo 版 · iOS 构建 92
+## yosyus-Yo 수정판 · iOS 빌드 92
 
-**[한국어로 보기 · 즐겨찾는 사이트, Hitomi.la 다중 태그 검색, YAS와 YDC](docs/i18n/ko/README.md#build-92) · [Mac · iOS · Android · Windows 설치 방법](docs/i18n/ko/README.md#install-source)**
+[HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6)을 바탕으로 만든 수정판입니다. **다운로드 링크는 원본 프로젝트의 배포 페이지로 연결됩니다.** [소스에서 설치하기](#install-source)
 
-本版基于 [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6)。**下载链接指向原项目的发行版。** [从源码安装](#install-source)
-
-- **收藏站点**。在「发现 → 全部站点 → 查看全部」点站点旁的 ☆。「收藏的站点」按添加顺序显示，点名称即可进入，点 ★ 可取消收藏。
-- **Hitomi.la**。热门榜和最新作品默认显示韩文作品。点搜索建议旁的 ↖ 继续添加标签，或在作品详情中多选标签。结果同时满足所有已选条件。
-- **YAS 和 YDC**。YAS 在应用内打开网页播放器，检测到视频后只显示播放器。YDC 支持搜索、排序以及 HLS 和 MP4 播放。
-- **插件更新**。启动应用或切回前台时不再询问是否删除已停止分发的官方插件。手动检查更新时仍可确认删除。
-- **iOS 兼容性**。修复了 Xcode 27.1 的编译问题，以及 WebKit 将插件接口版本和资源大小作为浮点数传回时的校验问题。
+- **즐겨찾는 사이트**를 추가했습니다. 「탐색 → 모든 사이트 → 모두 보기」에서 사이트 옆의 ☆를 누르면 추가한 순서대로 바로가기가 생깁니다. 이름을 누르면 사이트가 열리고 ★를 누르면 즐겨찾기에서 빠집니다.
+- **Hitomi.la**의 인기순과 최신순 목록은 기본 설정에서 한국어 작품을 보여 줍니다. 검색 제안 옆의 ↖ 버튼을 눌러 태그를 이어서 입력하거나 작품 상세에서 **태그 여러 개 선택**을 누르세요. 선택한 태그를 모두 포함하는 작품을 찾을 수 있습니다.
+- **YAS와 YDC** 플러그인을 추가했습니다. YAS는 앱 내 웹 플레이어에서 영상을 감지하면 재생 영역만 표시합니다. YDC는 검색과 정렬, HLS 및 MP4 재생을 지원합니다.
+- **플러그인 삭제 안내**는 사이트 관리에서 업데이트를 직접 확인할 때만 표시합니다. 앱을 시작하거나 다시 열 때는 배포가 중단된 공식 플러그인을 삭제할지 묻지 않습니다.
+- **iOS 호환성**을 개선했습니다. Xcode 27.1에서 발생하던 빌드 오류를 수정했습니다. WebKit이 `2`를 `2.0`처럼 전달해도 플러그인 API 버전과 파일 크기를 올바르게 인식합니다.
 
 <a id="install-source"></a>
 
-## 从源码安装
+## 소스에서 설치하기
 
 [macOS · Web](#build-macos) · [iOS · IPA](#build-ios) · [Android · APK](#build-android) · [Windows · EXE / ZIP](#build-windows)
 
-用 Git 克隆本仓库一次。已有本地副本时，在含有 `pubspec.yaml` 的目录执行对应平台的命令即可。Windows 和 Web 使用独立的客户端，功能与 Flutter 版有所不同。
+Git으로 이 저장소를 한 번만 내려받으세요. 이미 받았다면 `pubspec.yaml`이 있는 폴더에서 원하는 플랫폼의 명령만 실행하세요. Windows와 웹은 Flutter 앱과 별도 클라이언트라 지원 기능이 다릅니다.
 
 ```sh
 git clone https://github.com/yosyus-Yo/Hentai-Park.git
@@ -47,7 +45,7 @@ cd Hentai-Park
 
 ### macOS · Web
 
-在 Mac 上可以用浏览器运行本地 Web 版。本仓库没有原生 macOS `.app` 工程。请准备 **Node.js 24.x（至少 24.22.3）** 和 **pnpm 10.33.2**。Web 构建不支持 Node.js 26。
+Mac에서는 브라우저로 로컬 웹 버전을 사용합니다. 이 저장소에는 macOS용 `.app` 프로젝트가 없습니다. **Node.js 24.x**(24.22.3 이상)와 pnpm **10.33.2**를 준비하세요. Node.js 26으로는 웹 빌드가 중단됩니다.
 
 ```sh
 pnpm --dir clients/web install --frozen-lockfile
@@ -56,13 +54,13 @@ pnpm --dir clients/web --filter @hentai-park/browser-worker exec playwright inst
 pnpm --dir clients/web start
 ```
 
-保持终端开启，在同一台 Mac 上打开 `http://127.0.0.1:8787`。按 `Ctrl+C` 停止，下次只需运行 `pnpm --dir clients/web start`。本地数据保存在 `clients/web/data/`。
+터미널을 열어 둔 채 같은 Mac에서 `http://127.0.0.1:8787`을 여세요. `Ctrl+C`로 종료하고 다음부터는 `pnpm --dir clients/web start`만 실행하세요. 개인 데이터는 `clients/web/data/`에 저장됩니다.
 
 <a id="build-ios"></a>
 
-### 在 Mac 上构建本版 iOS 应用
+### Mac에서 iOS 수정판 빌드하기
 
-在 Mac 上安装 Git、[Flutter 和 iOS 开发工具](https://docs.flutter.dev/platform-integration/ios/setup)、Python 3 与 Node.js。构建 92 使用 Flutter 3.47.7、Xcode 27.1、CocoaPods 1.17.0 和 Node.js 26 验证通过。可运行 `flutter doctor -v` 检查 Xcode 和 CocoaPods 配置。
+Mac에 Git, [Flutter와 iOS 개발 도구](https://docs.flutter.dev/platform-integration/ios/setup), Python 3, Node.js를 설치하세요. 빌드 92는 Flutter 3.47.7, Xcode 27.1, CocoaPods 1.17.0, Node.js 26에서 확인했습니다. `flutter doctor -v`로 Xcode와 CocoaPods 설정을 점검할 수 있습니다.
 
 ```sh
 flutter pub get
@@ -71,17 +69,17 @@ IOS_SIGNED=false node tools/platform_build.mjs package ios arm64
 (cd test/distribution && shasum -a 256 -c *.ipa.sha256)
 ```
 
-**构建产物** 位于 `test/distribution/`，包括未签名的 IPA 和 SHA-256 校验文件。最后一条命令显示 `OK` 即校验通过。文件名中的 `87` 来自 `pubspec.yaml`，上述命令生成的应用内部构建号为 `92`。
+`test/distribution/`에 **미서명 IPA**와 SHA-256 검증 파일이 생성됩니다. 마지막 명령이 `OK`를 출력하면 체크섬이 일치합니다. 파일명의 `87`은 `pubspec.yaml`의 기본값이고, 위 명령으로 만든 앱의 실제 빌드 번호는 `92`입니다.
 
-**真机安装** 需要先给 IPA 签名。也可以从源码直接运行。执行 `open ios/Runner.xcworkspace` 打开 Xcode，在 [Runner 签名设置](https://docs.flutter.dev/deployment/ios)中确认 Team 和 Bundle Identifier，选择已连接的设备后运行。
+**iPhone이나 iPad에 설치하려면 IPA에 서명해야 합니다.** 소스에서 바로 실행하려면 `open ios/Runner.xcworkspace`로 Xcode를 열고 [Runner의 서명 설정](https://docs.flutter.dev/deployment/ios)에서 Team과 Bundle Identifier를 확인한 뒤 연결한 기기를 선택해 실행하세요.
 
-[构建与打包详情](docs/DEVELOPMENT.md#ios-构建)
+[빌드 및 패키징 상세 안내](docs/DEVELOPMENT.md#ios-构建)
 
 <a id="build-android"></a>
 
 ### Android 7.0+ · APK
 
-按 [Android 环境配置说明](https://docs.flutter.dev/platform-integration/android/setup)准备 Flutter 3.47.7、JDK 17、Android SDK 36 和 Platform-Tools，将 `adb` 加入 PATH。在手机上启用 USB 调试，连接并授权这台电脑。
+[Android 개발 환경 설정 안내](https://docs.flutter.dev/platform-integration/android/setup)에 따라 Flutter 3.47.7, JDK 17, Android SDK 36과 Platform-Tools를 준비하고 `adb`를 PATH에 추가하세요. 휴대폰에서 USB 디버깅을 켜고 연결한 컴퓨터를 승인하세요.
 
 ```sh
 flutter pub get
@@ -89,7 +87,7 @@ flutter build apk --debug
 adb install -r build/app/outputs/flutter-apk/app-debug.apk
 ```
 
-最后一条命令将调试 APK 安装到已连接的设备。如果现有应用使用不同的签名密钥，请先备份数据再卸载。构建[正式版 APK](https://docs.flutter.dev/deployment/android) 需要在 `android/key.properties` 中配置自己的签名密钥。
+마지막 명령은 개인 테스트용 APK를 연결된 기기에 설치합니다. 기존 앱과 서명 키가 다르면 덮어쓸 수 없습니다. 앱을 삭제하기 전에 데이터를 백업하세요. [릴리스 APK](https://docs.flutter.dev/deployment/android)를 만들려면 `android/key.properties`에 본인의 서명 키를 설정해야 합니다.
 
 <a id="build-windows"></a>
 
@@ -97,102 +95,102 @@ adb install -r build/app/outputs/flutter-apk/app-debug.apk
 
 .NET 10 SDK · Windows SDK 10.0.19041.0+ · Node.js 22+ · WebView2 Evergreen Runtime · Inno Setup 6 (EXE)
 
-在 Windows 的 PowerShell 中执行以下命令。ARM64 电脑请将 `x64` 换成 `arm64`。
+Windows에서 PowerShell을 열고 실행하세요. ARM64 PC라면 `x64`를 `arm64`로 바꾸세요.
 
 ```powershell
 node clients/windows/scripts/package-release.mjs package x64
 ```
 
-运行 `test/distribution/` 中名称包含 `-setup` 的 `.exe` 安装程序。便携版需完整解压 `-portable` ZIP，然后打开 `HentaiPark.exe`。若只需 ZIP，可省去 Inno Setup 并在命令末尾加上 `--skip-installer`。
+`test/distribution/`에서 `-setup`이 들어간 `.exe`를 실행하세요. 설치 없이 사용하려면 `-portable` ZIP 전체를 풀고 `HentaiPark.exe`를 여세요. ZIP만 필요하면 Inno Setup을 생략하고 명령 끝에 `--skip-installer`를 붙이세요.
 
-## 原版下载与平台
+## 원본 배포본과 지원 플랫폼
 
-**[原版下载](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
+**[원본 다운로드](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 
-**日常使用推荐 Android 手机版。** 目前仅 Android 手机版的功能、界面显示和交互体验经过实机测试。Windows 和 iOS 版尚未具备 Android 版的全部功能。
+**일상적으로 사용하려면 Android 스마트폰 앱을 권장합니다.** 현재 실제 기기에서 기능, 화면 구성, 조작 방식을 검증한 것은 Android 스마트폰 버전뿐입니다. Windows와 iOS 버전에는 Android의 일부 기능이 아직 없습니다.
 
-- **Android 7.0+** — 多数 Android 手机和平板选择 `arm64-v8a`。
-- Windows 提供 x64 和 ARM64 安装程序与便携 ZIP。
-- iOS 支持 iOS 15 及以上系统，IPA 安装前需要签名，功能差异见[平台说明](docs/PLATFORMS.md#ios)。
-- Web 演示版仅供试用，暂不建议作为日常使用的主客户端。可[自行部署](clients/web/DEPLOYMENT.md)，每个实例供一人使用，远程访问需要 HTTPS 和实例凭据。各端没有自动同步。
+- **Android 7.0+** — 대부분의 Android 휴대전화와 태블릿에서는 `arm64-v8a`를 선택하세요.
+- Windows에서는 기기에 맞는 x64 또는 ARM64 설치 파일이나 포터블 ZIP을 선택하세요.
+- iOS 15 이상을 지원합니다. IPA를 설치하려면 서명이 필요합니다. [플랫폼별 차이](docs/i18n/ko/PLATFORMS.md#ios)를 확인하세요.
+- Web 버전은 현재 체험용 데모입니다. 일상적으로 사용하는 주 클라이언트로는 권장하지 않습니다. [직접 호스팅](clients/web/DEPLOYMENT.md)할 수 있으며 인스턴스 하나는 한 사람만 사용합니다. 원격 접속에는 HTTPS와 인스턴스 인증 정보가 필요합니다. 기기 간 자동 동기화는 지원하지 않습니다.
 
-[平台说明与安装方法](docs/PLATFORMS.md)
+[플랫폼 및 설치 안내](docs/i18n/ko/PLATFORMS.md)
 
 <a id="screenshots"></a>
 
-## 产品演示
+## 제품 소개
 
-https://github.com/user-attachments/assets/165f1524-9084-4437-bebb-fa9e23ebd316
+https://github.com/user-attachments/assets/d648927a-e4d6-48e8-b8c0-b77349ffd607
 
-## 快速上手
+## 시작하기
 
-1. 在「发现」选择内容分类，浏览站点，或搜索作品、标签、链接与番号。
-2. 打开作品阅读或播放；将作品加入「收藏」，需要离线时选择下载。
-3. 从主页「继续看 → 全部」接着看，在「收藏 → 更新」查看新章节。
+1. 「탐색」에서 분류와 사이트를 선택하거나 작품, 태그, 링크 또는 품번으로 검색하세요.
+2. 작품을 열어 읽거나 재생하세요. 좋아하는 작품을 「즐겨찾기」에 추가하거나 오프라인으로 다운로드하세요.
+3. 홈의 「이어 보기 → 전체」에서 이어 보고 「즐겨찾기 → 업데이트」에서 새 장을 확인하세요.
 
-需要登录或代理的站点，可在「我的 → 站点」与「我的 → 网络」中设置。
+필요하면 「더 보기 → 사이트」에서 로그인하고 「더 보기 → 네트워크」에서 프록시를 설정하세요.
 
 <a id="features"></a>
 
-## 功能概览
+## 주요 기능
 
-| 功能 | 使用体验 |
+| 기능 | 사용 경험 |
 | --- | --- |
-| 跨站检索 | 按二次元、三次元和媒体类型筛选，多站搜索；粘贴链接或番号直达作品。 |
-| 阅读与观看 | 吃瓜图文与视频；漫画滚动、翻页与双页阅读；视频选集、倍速和续播；小说书签、标注与朗读。 |
-| 收藏与追更 | 分组整理收藏，保留阅读进度，查看新章节，订阅作者、频道与关键词。 |
-| 在线游戏 | 免下载安装包游玩网页游戏，可切换全屏与虚拟按键。 |
-| 离线与导出 | 下载漫画、视频、音声、小说、帖子与文章附件和游戏资源；导入导出 CBZ，将已完成的图集章节导出 PDF。 |
-| 榜单与反搜 | 浏览本子、里番与 JAV 榜单，用图片查找作品线索。 |
-| 作品资料 | 浏览、搜索与筛选作品资料，查看榜单原站详情，选择详情与搜索站点。 |
-| 原站互动信息 | 查看支持站点的评论、回复与图片，在支持的直播间显示弹幕。 |
-| 翻译与过滤 | 翻译标题、章节名、简介、标签、评论、正文、文本字幕和弹幕；当前语言词包优先，按标签屏蔽内容。 |
-| 隐私与备份 | 应用锁、无痕浏览、封面模糊，以及支持平台上的防截屏；备份收藏、进度、订阅与设置。 |
+| 탐색과 검색 | 2D, 3D 및 미디어 유형 필터와 여러 사이트 검색. 링크나 품번으로 작품에 바로 이동합니다. |
+| 읽기와 감상 | 이미지 기사와 영상, 만화 스크롤·페이지·양면 보기, 영상 회차·배속·이어 보기, 소설 책갈피·주석·읽어주기. |
+| 즐겨찾기와 업데이트 | 그룹 정리, 진행 상황 저장, 새 장 확인과 작가·채널·키워드 구독. |
+| 온라인 게임 | 설치 없이 웹 게임을 실행하고 전체 화면과 가상 키를 전환할 수 있습니다. |
+| 오프라인과 내보내기 | 만화, 영상, 음성, 소설, 게시물·기사 첨부 파일, 게임 리소스 다운로드. CBZ 가져오기·내보내기와 완료한 화보 장의 PDF 내보내기. |
+| 순위와 역검색 | 동인지, 성인 애니메이션, JAV 순위와 이미지로 작품 후보 찾기. |
+| 작품 정보 | 작품 정보 탐색·검색·필터링, 순위 작품의 원본 사이트 상세 보기와 상세·검색 사이트 선택. |
+| 원본 댓글과 채팅 | 지원 사이트의 댓글·답글·이미지를 읽고 지원 라이브 방송의 채팅을 표시합니다. |
+| 번역과 필터 | 제목, 장 이름, 소개, 태그, 댓글, 본문, 텍스트 자막과 실시간 채팅 번역. 현재 언어 사전을 우선 사용하며 태그로 콘텐츠를 숨깁니다. |
+| 개인정보와 백업 | 앱 잠금, 시크릿 탐색, 표지 흐림과 지원 플랫폼의 화면 캡처 차단. 즐겨찾기, 진행 상황, 구독과 설정 백업. |
 
-## 支持的站点与服务
+## 지원 사이트 및 서비스
 
-[查看完整站点清单、排行榜与图片反搜服务](docs/SITES.md)
+[전체 사이트, 순위 및 이미지 역검색 서비스 보기](docs/i18n/ko/SITES.md)
 
-**第三方插件**由各自的作者独立发布和维护。README 中的仓库推荐仅供参考，安装插件或更新前，请自行判断其安全性。
+**서드파티 플러그인**은 각 작성자가 독립적으로 배포하고 관리합니다. 이 README에서 추천하는 저장소는 참고용입니다. 플러그인을 설치하거나 업데이트하기 전에 안전성을 직접 판단하세요.
 
 <a id="faq"></a>
 
-## 必要限制与常见问题
+## 제한 사항 및 FAQ
 
-酒馆会把消息、角色设定、用户人格及匹配的世界书内容发送给所选的 OpenAI 兼容服务，可能产生费用。书库备份未加密，可含已保存的角色和会话。新版 Web 导出会排除模型连接、参数和密钥。旧备份可能含有这些数据，升级后旧文件中的密钥仍然存在，请妥善保管。参见[酒馆与世界书](docs/SITES.md)。
+선술집은 메시지, 캐릭터 설정, 사용자 페르소나 및 일치하는 세계관 책 항목을 선택한 OpenAI 호환 서비스로 전송하며 요금이 발생할 수 있습니다. 서재 백업은 암호화되지 않으며 저장한 캐릭터와 대화가 포함될 수 있습니다. 새 Web 백업에서는 모델 연결 설정, 매개변수와 API 키를 제외합니다. 이전 백업에 저장된 키는 앱을 업데이트해도 남으므로 해당 파일을 비공개로 보관하세요. [선술집과 세계관 책](docs/i18n/ko/SITES.md)
 
-不同站点提供的阅读、播放、评论、订阅和下载能力各不相同，以应用内实际显示为准。站点更新可能要求先升级应用。
+읽기, 재생, 댓글, 구독과 다운로드 지원은 사이트마다 다릅니다. 앱 내 표시를 확인하세요. 사이트 업데이트에 앱 업그레이드가 필요할 수 있습니다.
 
-图片反搜会将图片发送至所选服务；本机反搜历史未加密。手动登录时密码与 Cookie 可见，请留意屏幕分享。
+이미지 검색은 선택한 서비스에 이미지를 전송하며 기기 내 검색 기록은 암호화되지 않습니다. 수동 로그인 시 비밀번호와 Cookie가 표시되므로 화면 공유에 주의하세요.
 
-**站点打不开或内容不可用？**
+**사이트나 콘텐츠가 열리지 않나요?**
 
-先检查网络，再按应用提示登录、完成年龄确认或站点验证。部分地区可能需要 VPN 或代理；内容与权限由原站决定。 可自动处理的生日验证只在本机已确认成年后填写固定日期 1999-12-31，不读取真实生日。
+네트워크를 확인하고 안내에 따라 로그인, 연령 확인 또는 사이트 인증을 완료하세요. 지역에 따라 VPN이나 프록시가 필요할 수 있으며 콘텐츠와 접근 권한은 원본 사이트에서 결정합니다. 지원되는 생일 확인은 기기에서 성인 확인을 마친 경우에만 고정 날짜 1999-12-31을 사용하며 실제 생일은 읽지 않습니다.
 
-**评论和弹幕可以发送吗？**
+**댓글이나 채팅을 보낼 수 있나요?**
 
-评论、回复与直播弹幕仅供阅读。部分游戏资源站需要回复解锁时，会先显示回复内容，经你确认后才发送。
+댓글, 답글, 라이브 채팅은 읽기 전용입니다. 게임 리소스 해제에 답글이 필요하면 내용을 먼저 보여 주고 확인 후에만 전송합니다.
 
-**如何保留收藏和进度？**
+**즐겨찾기와 진행 상황을 보관하려면?**
 
-在「我的 → 备份」导出或恢复 .parkbak。恢复会合并数据，不包含下载文件；可选择携带 Cookie 等站点登录与确认状态，供其他设备复用，过期或绑定设备的会话可能需要重新验证。备份未加密，请妥善保管。 在线游戏存档不包含在 .parkbak 中；游戏内单独导入导出仅覆盖 localStorage，不含 IndexedDB，导出文件未加密。
+「더 보기 → 백업」에서 .parkbak을 내보내거나 복원하세요. 복원은 데이터를 병합하며 다운로드 파일은 포함하지 않습니다. Cookie 등 사이트 로그인·확인 상태는 선택적으로 포함하여 다른 기기에서도 사용할 수 있습니다. 만료되거나 기기에 연결된 세션은 다시 확인해야 할 수 있습니다. 백업은 암호화되지 않으므로 안전하게 보관하세요. 온라인 게임 저장은 .parkbak에 포함되지 않습니다. 게임 내 별도 가져오기·내보내기는 localStorage만 지원하며 IndexedDB는 포함하지 않고 파일은 암호화되지 않습니다.
 
-**如何反馈问题？**
+**문제를 제보하려면?**
 
-通过 Issues 提供应用版本、站点名称和复现步骤。请隐藏账号、Cookie、Token、备份文件与完整签名链接。
+Issues에 앱 버전, 사이트와 재현 단계를 알려 주세요. 계정, Cookie, Token, 백업과 전체 서명 URL은 숨겨 주세요.
 
-[日志说明](docs/DIAGNOSTICS.md)
+[로그 안내](docs/i18n/ko/DIAGNOSTICS.md)
 
-## Star History
+## 원본 프로젝트의 GitHub 스타 추이
 
 <a href="https://www.star-history.com/#twobirdsfly/Hentai-Park&amp;Date">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=twobirdsfly/Hentai-Park&amp;type=Date&amp;theme=dark">
     <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=twobirdsfly/Hentai-Park&amp;type=Date">
-    <img alt="Star 数量随日期变化" src="https://api.star-history.com/svg?repos=twobirdsfly/Hentai-Park&amp;type=Date">
+    <img alt="날짜별 Star 수" src="https://api.star-history.com/svg?repos=twobirdsfly/Hentai-Park&amp;type=Date">
   </picture>
 </a>
 
 ---
 
-[AGPL-3.0 · 许可证](LICENSE) · [第三方声明](docs/licenses/README.md) · [平台说明](docs/PLATFORMS.md)
+[AGPL-3.0 · 라이선스](LICENSE) · [제3자 고지](docs/licenses/README.md) · [플랫폼](docs/i18n/ko/PLATFORMS.md)

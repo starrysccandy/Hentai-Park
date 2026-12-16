@@ -1,4 +1,4 @@
-[简体中文](../../../README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](../ja/README.md) · [한국어](README.md) · [English](../en/README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [العربية](../ar/README.md)
+[한국어](../../../README.md) · [简体中文](../zh-Hans/README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](../ja/README.md) · [English](../en/README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [العربية](../ar/README.md)
 
 <p align="center"><img src="../../images/banner.svg" alt="HentaiPark · 18+" width="100%"></p>
 
@@ -181,7 +181,7 @@ Issues에 앱 버전, 사이트와 재현 단계를 알려 주세요. 계정, Co
 
 [로그 안내](DIAGNOSTICS.md)
 
-## Star History
+## 원본 프로젝트의 GitHub 스타 추이
 
 <a href="https://www.star-history.com/#twobirdsfly/Hentai-Park&amp;Date">
   <picture>
