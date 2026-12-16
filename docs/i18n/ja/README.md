@@ -1,5 +1,9 @@
 [한국어](../../../README.md) · [简体中文](../zh-Hans/README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](README.md) · [English](../en/README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [العربية](../ar/README.md)
 
+> **インストールするバージョンを選択** · [Park Swift · iPhone・iPad・Mac](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift) (`preview/ko-native`) · [従来の Flutter 版 · iOS・Android](#install-source) (`main`)
+>
+> どちらもソースからビルドします。iOS で両方のアプリを使う場合は別々の Bundle Identifier を指定してください。ダウンロード先は原作者の配布ページです。
+
 <p align="center"><img src="../../images/banner.svg" alt="HentaiPark · 18+" width="100%"></p>
 
 <p align="center"><strong>成人向けコンテンツをひとつに。探す、読む、観る、集める。</strong></p>
@@ -37,15 +41,15 @@
 Git でこのリポジトリを一度クローンします。すでに取得済みの場合は、`pubspec.yaml` があるフォルダーで、使いたいプラットフォームの手順を実行してください。Windows 版と Web 版は独立したクライアントで、Flutter 版とは一部機能が異なります。
 
 ```sh
-git clone https://github.com/starrysccandy/Hentai-Park.git
-cd Hentai-Park
+git clone --branch main --single-branch https://github.com/starrysccandy/Hentai-Park.git Hentai-Park-Flutter
+cd Hentai-Park-Flutter
 ```
 
 <a id="build-macos"></a>
 
 ### macOS · Web
 
-Mac ではローカルの Web 版をブラウザで使います。このリポジトリには macOS ネイティブの `.app` プロジェクトはありません。**Node.js 24.x（24.22.3 以上）** と **pnpm 10.33.2** を用意してください。Web 版のビルドには Node.js 26 は使えません。
+Mac では `main` の Web 版をブラウザで利用できます。ネイティブアプリを使う場合は Park Swift を選んでください。**Node.js 24.x（24.22.3 以上）** と **pnpm 10.33.2** を用意してください。Web 版のビルドには Node.js 26 は使えません。
 
 ```sh
 pnpm --dir clients/web install --frozen-lockfile

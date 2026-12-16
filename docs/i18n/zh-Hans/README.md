@@ -1,5 +1,9 @@
 [한국어](../../../README.md) · [简体中文](README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](../ja/README.md) · [English](../en/README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [العربية](../ar/README.md)
 
+> **选择安装版本** · [Park Swift · iPhone、iPad 和 Mac](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift) (`preview/ko-native`) · [原有 Flutter 版 · iOS 和 Android](#install-source) (`main`)
+>
+> 两个版本都需要从源码构建。在 iOS 上同时安装时，请使用不同的 Bundle Identifier。下载链接指向原作者的发布页。
+
 <p align="center"><img src="../../images/banner.svg" alt="HentaiPark · 18+" width="100%"></p>
 
 <p align="center"><strong>成人内容聚合客户端。发现、阅读、观看与收藏，一站完成。</strong></p>
@@ -39,15 +43,15 @@
 用 Git 克隆本仓库一次。已有本地副本时，在含有 `pubspec.yaml` 的目录执行对应平台的命令即可。Windows 和 Web 使用独立的客户端，功能与 Flutter 版有所不同。
 
 ```sh
-git clone https://github.com/starrysccandy/Hentai-Park.git
-cd Hentai-Park
+git clone --branch main --single-branch https://github.com/starrysccandy/Hentai-Park.git Hentai-Park-Flutter
+cd Hentai-Park-Flutter
 ```
 
 <a id="build-macos"></a>
 
 ### macOS · Web
 
-在 Mac 上可以用浏览器运行本地 Web 版。本仓库没有原生 macOS `.app` 工程。请准备 **Node.js 24.x（至少 24.22.3）** 和 **pnpm 10.33.2**。Web 构建不支持 Node.js 26。
+在 Mac 上，`main` 分支提供网页版。如需原生 Mac 应用，请选择 Park Swift。请准备 **Node.js 24.x（至少 24.22.3）** 和 **pnpm 10.33.2**。Web 构建不支持 Node.js 26。
 
 ```sh
 pnpm --dir clients/web install --frozen-lockfile

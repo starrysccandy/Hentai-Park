@@ -2,6 +2,10 @@
 
 <div dir="rtl">
 
+> **اختر الإصدار** · [Park Swift لأجهزة iPhone وiPad وMac](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift) (`preview/ko-native`) · [إصدار Flutter السابق لنظامي iOS وAndroid](#install-source) (`main`)
+>
+> يُبنى الإصداران من الشيفرة المصدرية. لتثبيت التطبيقين معًا على iOS، استخدم معرّف حزمة مختلفًا لكل تطبيق. تقود روابط التنزيل إلى إصدارات المشروع الأصلي.
+
 <p align="center"><img src="../../images/banner.svg" alt="HentaiPark · 18+" width="100%"></p>
 
 <p align="center"><strong>عميل يجمع محتوى البالغين. اكتشف واقرأ وشاهد واحفظ في مكان واحد.</strong></p>
@@ -39,15 +43,15 @@
 استنسخ هذا المستودع مرة واحدة باستخدام Git. إذا كانت لديك نسخة، فنفّذ أوامر منصتك من المجلد الذي يحتوي على `pubspec.yaml`. يستخدم Windows والويب تطبيقين مستقلين وقد تختلف ميزاتهما عن تطبيق Flutter.
 
 ```sh
-git clone https://github.com/starrysccandy/Hentai-Park.git
-cd Hentai-Park
+git clone --branch main --single-branch https://github.com/starrysccandy/Hentai-Park.git Hentai-Park-Flutter
+cd Hentai-Park-Flutter
 ```
 
 <a id="build-macos"></a>
 
 ### macOS · Web
 
-على Mac، شغّل تطبيق الويب محليًا في المتصفح. لا يتضمن المستودع مشروعًا أصليًا بصيغة `.app` لنظام macOS. استخدم **Node.js 24.x بدءًا من 24.22.3** و**pnpm 10.33.2**. لا يدعم بناء الويب الإصدار 26 من Node.js.
+يوفر فرع `main` نسخة الويب على Mac. اختر Park Swift لتشغيل تطبيق Mac الأصلي. استخدم **Node.js 24.x بدءًا من 24.22.3** و**pnpm 10.33.2**. لا يدعم بناء الويب الإصدار 26 من Node.js.
 
 ```sh
 pnpm --dir clients/web install --frozen-lockfile

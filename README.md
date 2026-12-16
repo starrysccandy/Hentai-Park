@@ -12,15 +12,43 @@
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="#build-92">수정판 변경 사항</a> · <a href="#install-source">소스에서 설치하기</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">원본 다운로드</a> · <a href="#screenshots">제품 소개</a> · <a href="#features">기능</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/starrysccandy/Hentai-Park/issues">문제 제보</a></p>
+<p align="center"><a href="#choose-version">버전 선택</a> · <a href="https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift">Swift 설치</a> · <a href="#install-source">기존 버전 설치</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">원본 다운로드</a> · <a href="#screenshots">제품 소개</a> · <a href="#features">기능</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/starrysccandy/Hentai-Park/issues">문제 제보</a></p>
 
 > **18+** 현지 법률이 허용하는 성인만 이용할 수 있습니다. 콘텐츠는 외부 사이트에서 제공하며 HentaiPark는 원본 콘텐츠를 호스팅하지 않습니다.
 
+<a id="choose-version"></a>
+
+## 설치할 버전 고르기
+
+iPhone·iPad에서는 **Swift**와 **기존 Flutter** 중 원하는 쪽을 선택하세요. Mac에서는 Swift 앱을 설치하거나 브라우저로 웹 버전을 사용할 수 있습니다.
+
+| 버전 | 이런 분께 권합니다 | 설치 안내 |
+| --- | --- | --- |
+| **Park Swift** · 0.17.1 빌드 98 | 홈에서 사이트 순서를 직접 바꾸고, 탐색에서 여러 사이트의 영상을 카드로 넘겨 보고 싶다면 | [iPhone·iPad와 Mac에 Swift 설치](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift) |
+| **기존 HentaiPark** · Flutter 0.15.6 기반 | 기존 화면과 사용 방식을 유지하거나 Android에서 이용하려면 | [Flutter 소스 받기](#install-source) · [iOS 빌드 92](#build-ios) · [Android APK](#build-android) |
+
+**다른 환경** · [Mac에서 웹으로 실행](#build-macos) · [Windows 설치](#build-windows)
+
+두 수정판은 소스에서 직접 빌드합니다. 이 페이지의 **원본 다운로드**는 [원작자 배포 페이지](https://github.com/twobirdsfly/Hentai-Park/releases/latest)로 연결됩니다.
+
+> **두 앱을 함께 쓰려면** iPhone·iPad에 Swift 앱을 설치하기 전에 [서명 설정](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#swift-ios)에서 기존 Flutter 앱과 다른 Bundle Identifier를 지정하세요. 두 앱의 데이터는 따로 저장됩니다.
+
+<a id="swift-preview"></a>
+
+### Park Swift에서 달라진 점
+
+- **홈**에서 즐겨찾는 사이트를 길게 눌러 옮기고, **사이트 관리**에서 사이트와 장르의 순서를 편집할 수 있습니다.
+- **탐색**에서 동영상·만화·BJ 등 장르를 고를 수 있습니다. 원형 사이트 아이콘을 누르면 해당 사이트가 열립니다.
+- 한국어 지원 사이트를 먼저 보여 주며, 전체 사이트도 선택할 수 있습니다. HTTP 451을 받은 사이트는 목록 아래에 따로 표시합니다.
+- 사이트 이름 옆 톱니바퀴에서 인증, 도메인 변경과 플러그인 업데이트를 관리합니다. 빌드 98에서는 **야x닷컴(yas)** 목록과 다음 페이지 로딩도 수정했습니다.
+
+[Swift 설치 방법](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift) · [Swift 소스](https://github.com/starrysccandy/Hentai-Park/tree/preview/ko-native) · [홈과 탐색 사용법](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#swift-features)
+
 <a id="build-92"></a>
 
-## starrysccandy 수정판 · iOS 빌드 92
+## 기존 Flutter 버전 · iOS 빌드 92
 
-[HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6)을 바탕으로 만든 수정판입니다. **다운로드 링크는 원본 프로젝트의 배포 페이지로 연결됩니다.** [소스에서 설치하기](#install-source)
+[HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6)을 바탕으로 만든 수정판입니다. [기존 버전 설치 방법](#install-source)
 
 - **즐겨찾는 사이트**를 추가했습니다. 「탐색 → 모든 사이트 → 모두 보기」에서 사이트 옆의 ☆를 누르면 추가한 순서대로 바로가기가 생깁니다. 이름을 누르면 사이트가 열리고 ★를 누르면 즐겨찾기에서 빠집니다.
 - **Hitomi.la**의 인기순과 최신순 목록은 기본 설정에서 한국어 작품을 보여 줍니다. 검색 제안 옆의 ↖ 버튼을 눌러 태그를 이어서 입력하거나 작품 상세에서 **태그 여러 개 선택**을 누르세요. 선택한 태그를 모두 포함하는 작품을 찾을 수 있습니다.
@@ -30,22 +58,22 @@
 
 <a id="install-source"></a>
 
-## 소스에서 설치하기
+## 기존 버전 설치하기
 
 [macOS · Web](#build-macos) · [iOS · IPA](#build-ios) · [Android · APK](#build-android) · [Windows · EXE / ZIP](#build-windows)
 
-Git으로 이 저장소를 한 번만 내려받으세요. 이미 받았다면 `pubspec.yaml`이 있는 폴더에서 원하는 플랫폼의 명령만 실행하세요. Windows와 웹은 Flutter 앱과 별도 클라이언트라 지원 기능이 다릅니다.
+아래 명령은 기존 버전이 있는 `main` 브랜치를 받습니다. 이미 소스를 받았다면 `main`의 `pubspec.yaml`이 있는 폴더에서 원하는 플랫폼 단계로 이동하세요. iOS와 Android는 Flutter를 사용하고 Windows와 웹은 별도 클라이언트입니다.
 
 ```sh
-git clone https://github.com/starrysccandy/Hentai-Park.git
-cd Hentai-Park
+git clone --branch main --single-branch https://github.com/starrysccandy/Hentai-Park.git Hentai-Park-Flutter
+cd Hentai-Park-Flutter
 ```
 
 <a id="build-macos"></a>
 
 ### macOS · Web
 
-Mac에서는 브라우저로 로컬 웹 버전을 사용합니다. 이 저장소에는 macOS용 `.app` 프로젝트가 없습니다. **Node.js 24.x**(24.22.3 이상)와 pnpm **10.33.2**를 준비하세요. Node.js 26으로는 웹 빌드가 중단됩니다.
+`main`의 웹 버전은 브라우저에서 실행합니다. Mac용 `.app`을 원하면 [Swift 설치 안내](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift)를 따르세요. **Node.js 24.x**(24.22.3 이상)와 pnpm **10.33.2**를 준비하세요. Node.js 26으로는 웹 빌드가 중단됩니다.
 
 ```sh
 pnpm --dir clients/web install --frozen-lockfile
@@ -58,9 +86,21 @@ pnpm --dir clients/web start
 
 <a id="build-ios"></a>
 
-### Mac에서 iOS 수정판 빌드하기
+### Mac에서 Flutter 버전을 iPhone·iPad에 설치하기
 
-Mac에 Git, [Flutter와 iOS 개발 도구](https://docs.flutter.dev/platform-integration/ios/setup), Python 3, Node.js를 설치하세요. 빌드 92는 Flutter 3.47.7, Xcode 27.1, CocoaPods 1.17.0, Node.js 26에서 확인했습니다. `flutter doctor -v`로 Xcode와 CocoaPods 설정을 점검할 수 있습니다.
+Mac에 Git, [Flutter와 iOS 개발 도구](https://docs.flutter.dev/platform-integration/ios/setup), CocoaPods, Python 3, Node.js를 설치하세요. 빌드 92는 Flutter 3.47.7, Xcode 27.1, CocoaPods 1.17.0, Node.js 26에서 확인했습니다. `flutter doctor -v`로 Xcode와 CocoaPods 설정을 점검할 수 있습니다.
+
+**기기에 바로 설치하려면** 다음 명령으로 필요한 라이브러리를 설치하고 Xcode를 여세요.
+
+```sh
+flutter pub get
+(cd ios && pod install)
+open ios/Runner.xcworkspace
+```
+
+실기기에 설치하려면 실기기에 설치하려면 Xcode에서 **Runner → Signing & Capabilities**를 열어 [Team과 Bundle Identifier](https://docs.flutter.dev/deployment/ios)를 설정하세요. 연결한 iPhone·iPad 또는 시뮬레이터를 실행 대상으로 선택하고 **Product → Run**(⌘R)을 누르세요.
+
+**빌드 92의 IPA 파일이 필요하면** 저장소 루트에서 다음 명령을 실행하세요.
 
 ```sh
 flutter pub get
@@ -69,9 +109,9 @@ IOS_SIGNED=false node tools/platform_build.mjs package ios arm64
 (cd test/distribution && shasum -a 256 -c *.ipa.sha256)
 ```
 
-`test/distribution/`에 **미서명 IPA**와 SHA-256 검증 파일이 생성됩니다. 마지막 명령이 `OK`를 출력하면 체크섬이 일치합니다. 파일명의 `87`은 `pubspec.yaml`의 기본값이고, 위 명령으로 만든 앱의 실제 빌드 번호는 `92`입니다.
+`test/distribution/`에 **미서명 IPA**와 SHA-256 검증 파일이 생성됩니다. 마지막 명령이 `OK`를 출력하면 체크섬이 일치합니다. 소스의 기본 빌드 번호와 패키지 파일명에는 `pubspec.yaml`의 `87`이 쓰입니다. 위 명령으로 만든 IPA 내부의 실제 빌드 번호는 `92`입니다.
 
-**iPhone이나 iPad에 설치하려면 IPA에 서명해야 합니다.** 소스에서 바로 실행하려면 `open ios/Runner.xcworkspace`로 Xcode를 열고 [Runner의 서명 설정](https://docs.flutter.dev/deployment/ios)에서 Team과 Bundle Identifier를 확인한 뒤 연결한 기기를 선택해 실행하세요.
+**iPhone이나 iPad에 설치하려면 IPA에 서명해야 합니다.**
 
 [빌드 및 패키징 상세 안내](docs/DEVELOPMENT.md#ios-构建)
 
@@ -107,7 +147,7 @@ node clients/windows/scripts/package-release.mjs package x64
 
 **[원본 다운로드](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 
-**일상적으로 사용하려면 Android 스마트폰 앱을 권장합니다.** 현재 실제 기기에서 기능, 화면 구성, 조작 방식을 검증한 것은 Android 스마트폰 버전뿐입니다. Windows와 iOS 버전에는 Android의 일부 기능이 아직 없습니다.
+**일상적으로 사용하려면 Android 스마트폰 앱을 권장합니다.** Windows와 iOS 버전에는 Android의 일부 기능이 아직 없습니다.
 
 - **Android 7.0+** — 대부분의 Android 휴대전화와 태블릿에서는 `arm64-v8a`를 선택하세요.
 - Windows에서는 기기에 맞는 x64 또는 ARM64 설치 파일이나 포터블 ZIP을 선택하세요.
