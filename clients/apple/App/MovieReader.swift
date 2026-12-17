@@ -78,6 +78,7 @@ private final class MoviePlayback: ObservableObject, PlaybackOwner {
   @Published private(set) var player: AVPlayer?
   @Published private(set) var web: WebPlayback?
   @Published private(set) var webPaused = true
+  @Published private(set) var webPauseRequest = 0
   @Published private(set) var failed = false
   @Published private(set) var confirmation: PlaybackConfirmation?
   @Published private(set) var failureMessage: String?
@@ -296,6 +297,7 @@ private final class MoviePlayback: ObservableObject, PlaybackOwner {
   func interrupt() {
     VoiceRemoteControls.shared.end(self)
     holdSpeed(false)
+    if web != nil { webPauseRequest += 1 }
     webPaused = true
     player?.pause()
     PlaybackFocus.shared.release(self)
@@ -303,11 +305,21 @@ private final class MoviePlayback: ObservableObject, PlaybackOwner {
   }
 
   func startWeb() {
-    guard web != nil else { return }
+    guard web != nil, webPaused else { return }
     do {
       try PlaybackFocus.shared.claim(self, spoken: false)
       webPaused = false
     } catch { failed = true }
+  }
+
+  func inlineWebPhaseChanged(_ phase: WebVideoPhase) {
+    if phase == .playing && webPaused {
+      PlaybackFocus.shared.claimWeb(self)
+      webPaused = false
+    } else if phase != .playing && phase != .starting && !webPaused {
+      webPaused = true
+      PlaybackFocus.shared.release(self)
+    }
   }
 
   func setIncognito(_ enabled: Bool) {
@@ -904,6 +916,9 @@ struct MovieReader: View {
   @State private var webFailed = false
   @Environment(\.scenePhase) private var phase
   @Environment(\.privacyObscured) private var obscured
+  private var usesInlineSiteVideo: Bool {
+    key.source == "yas" && library != nil && bundle == nil && recording == nil && playback.player == nil
+  }
   private var voiceAudio: Bool { tracks.first(where: { $0.id == key.chapterId })?.type == "audio" }
   private var allowsBackground: Bool { voiceAudio && voiceBackground && !incognito && !obscured }
   private var chatActive: Bool {
@@ -917,6 +932,7 @@ struct MovieReader: View {
     else if phase == .active { center.activate(playback, label: tr("音声")) }
   }
   private func leavingForeground() {
+    if webPhase == .starting || webPhase == .playing { webPhase = .paused }
     if !allowsBackground || !VoiceRemoteControls.shared.owns(playback) { playback.interrupt() }
     else { playback.holdSpeed(false); playback.checkpoint() }
   }
@@ -941,8 +957,11 @@ struct MovieReader: View {
             Task { if await playback.checkpoint()?.value != false { back() } }
           }
         }
-        Text(title).lineLimit(2)
+        if !usesInlineSiteVideo { Text(title).lineLimit(2) }
         Spacer()
+        if usesInlineSiteVideo {
+          ParkGlassButton(symbol: "arrow.clockwise", title: tr("刷新")) { retry += 1 }
+        }
         if chat.area != nil, chat.configuredKey == key, let session = playback.session, playback.player != nil, !playback.failed {
           MovieChatControls(chat: chat, session: session, enabled: $chatEnabled, tr: tr, retry: { chatRetry += 1 })
         }
@@ -981,44 +1000,25 @@ struct MovieReader: View {
           }.disabled(changing)
         }
       }.padding()
-      if playback.failed {
-        if let page = playback.confirmation {
-          Text(tr("站点需要在浏览器中确认后访问"))
-          MovieConfirmationButton(page: page, tr: tr) { retry += 1 }
-        } else {
-          Text(tr(playback.failureMessage ?? "媒体播放失败"))
-        }
-        Button(tr("重试")) { retry += 1 }
+      if usesInlineSiteVideo {
+        inlineSiteVideo
+      } else if playback.failed {
+        playbackError
       } else if let web = playback.web {
-        let yas = key.source == "yas"
-        let showWeb = yas ? webPhase.isVisible : webReady && !webFailed
+        let showWeb = webReady && !webFailed
         let canInteract = !obscured && phase == .active
+        let interactive = canInteract && !playback.webPaused
         IsolatedSitePage(
-          policy: .video(web), videoOnly: yas, suspended: playback.webPaused || !canInteract,
-          videoPhaseChanged: { webPhase = $0 }, ready: $webReady, failed: $webFailed
+          policy: .video(web), suspended: !interactive, ready: $webReady, failed: $webFailed
         )
-        .id(yas ? retry : 0)
-        .opacity(yas && !showWeb ? 0 : 1)
-        .accessibilityHidden(!showWeb || !canInteract || (playback.webPaused && webPhase != .confirmation))
-        .allowsHitTesting(showWeb && canInteract && (!playback.webPaused || webPhase == .confirmation))
-        if webFailed || webPhase == .timeout || webPhase == .failed {
-          Button(tr(webPhase == .timeout ? "播放超时" : "媒体播放失败") + " · " + tr("重试")) { retry += 1 }
+        .accessibilityHidden(!showWeb || !interactive)
+        .allowsHitTesting(showWeb && interactive)
+        if webFailed {
+          Button(tr("媒体播放失败") + " · " + tr("重试")) { retry += 1 }
         } else if !showWeb {
           ProgressView(tr("加载中…"))
-        } else if yas && webPhase == .confirmation {
-          Text(tr("请完成站点确认")).font(.subheadline)
-          Button(tr("重试")) { retry += 1 }.disabled(!canInteract)
         } else if playback.webPaused {
-          if yas { Text(tr("播放器已就绪")).font(.subheadline) }
           Button(tr("播放")) { playback.startWeb() }.disabled(!canInteract)
-        } else if yas {
-          switch webPhase {
-          case .starting: ProgressView(tr("正在缓冲…"))
-          case .playing: Text(tr("正在播放")).font(.subheadline)
-          case .paused: Text(tr("暂停")).font(.subheadline)
-          case .ready: Text(tr("请在播放器内点击播放")).font(.subheadline)
-          default: EmptyView()
-          }
         }
       } else if let player = playback.player {
         movieSurface(player)
@@ -1154,6 +1154,88 @@ struct MovieReader: View {
     #endif
     .onDisappear { chat.stop(); playback.close() }
   }
+
+  @ViewBuilder private var playbackError: some View {
+    if let page = playback.confirmation {
+      Text(tr("站点需要在浏览器中确认后访问"))
+      MovieConfirmationButton(page: page, tr: tr) { retry += 1 }
+    } else {
+      Text(tr(playback.failureMessage ?? "媒体播放失败"))
+    }
+    Button(tr("重试")) { retry += 1 }
+  }
+
+  private var inlineSiteVideo: some View {
+    GeometryReader { geometry in
+      VStack(spacing: 0) {
+        siteVideoSurface
+          .frame(height: min(geometry.size.width * 9 / 16, geometry.size.height * 0.68))
+          .clipped()
+        ScrollView {
+          Text(title)
+            .font(.headline)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(ParkGap.page)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("site-video-title")
+        }
+      }
+    }
+  }
+
+  private var siteVideoSurface: some View {
+    let canInteract = !obscured && phase == .active
+    let showWeb = playback.web != nil && webPhase.isVisible && !webFailed && !playback.failed
+    return ZStack(alignment: .top) {
+      Color.black
+      if let web = playback.web, !playback.failed {
+        IsolatedSitePage(
+          policy: .video(web), videoOnly: true, suspended: !canInteract,
+          videoPauseRequest: playback.webPauseRequest, videoPhaseChanged: { webPhase = $0 },
+          ready: $webReady, failed: $webFailed
+        )
+        .id(retry)
+        .accessibilityHidden(!showWeb || !canInteract)
+        .allowsHitTesting(showWeb && canInteract)
+        .onChange(of: webPhase) { status in
+          if canInteract { playback.inlineWebPhaseChanged(status) }
+        }
+      }
+      if !showWeb {
+        Color.black.accessibilityHidden(true).allowsHitTesting(false)
+      }
+      if playback.failed || webFailed || webPhase.isTerminal {
+        VStack(spacing: ParkGap.s) {
+          if playback.failed {
+            playbackError
+          } else {
+            Text(tr(webPhase == .timeout ? "播放超时" : "媒体播放失败"))
+            Button(tr("重试")) { retry += 1 }
+          }
+        }
+        .multilineTextAlignment(.center)
+        .padding()
+        .frame(maxHeight: .infinity)
+        .foregroundStyle(.white)
+        .tint(.white)
+      } else if webPhase == .confirmation {
+        Text(tr("请完成站点确认"))
+          .font(.subheadline)
+          .padding(6)
+          .background(.regularMaterial, in: Capsule())
+          .padding(8)
+          .allowsHitTesting(false)
+      } else if !showWeb {
+        ProgressView()
+          .tint(.white)
+          .accessibilityLabel(Text(tr("加载中…")))
+          .frame(maxHeight: .infinity)
+          .allowsHitTesting(false)
+      }
+    }
+    .accessibilityIdentifier("site-video-surface")
+  }
+
   @ViewBuilder private func movieSurface(_ player: AVPlayer) -> some View {
     #if os(iOS)
       MovieTouchPlayer(player: player, holdEnabled: phase == .active && !obscured,

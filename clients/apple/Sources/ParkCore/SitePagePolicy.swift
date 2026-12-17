@@ -37,6 +37,7 @@ public enum SitePagePolicy: Sendable {
     func rule(_ pattern: String, _ action: String) -> [String: [String: String]] {
       ["trigger": ["url-filter": pattern], "action": ["type": action]]
     }
+    let origin = NSRegularExpression.escapedPattern(for: host) + "(:443)?/"
     var rules = [rule(".*", "block")]
     switch self {
     case .confirmation, .verification:
@@ -45,7 +46,7 @@ public enum SitePagePolicy: Sendable {
       }
       rules.append(
         rule(
-          "^https://" + NSRegularExpression.escapedPattern(for: host) + "(:443)?/",
+          "^https://" + origin,
           "ignore-previous-rules"))
     case .game, .video:
       let label = "[a-z0-9]([a-z0-9-]*[a-z0-9])?"
@@ -53,6 +54,11 @@ public enum SitePagePolicy: Sendable {
       rules.append(rule(prefix + "[a-z][a-z]+(:443)?/", "ignore-previous-rules"))
       for suffix in ["internal", "test", "invalid", "localhost", "local"] {
         rules.append(rule(prefix + suffix + "(:443)?/", "block"))
+      }
+      // Streaming players use same-origin blobs for both media and the workers that feed it.
+      // Document navigation still goes through the WebPlayback URL allowlist.
+      if case .video = self {
+        rules.append(rule("^blob:https://" + origin, "ignore-previous-rules"))
       }
     }
     return String(decoding: try JSONSerialization.data(withJSONObject: rules), as: UTF8.self)

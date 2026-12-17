@@ -28,11 +28,13 @@ enum WebVideoPhase: String {
   var controls: GamePageControls? = nil
   var videoOnly = false
   var suspended = false
+  var videoPauseRequest = 0
   var videoPhaseChanged: ((WebVideoPhase) -> Void)? = nil
   @Binding var ready: Bool
   @Binding var failed: Bool
   func makeCoordinator() -> Delegate {
-    Delegate(policy: policy, originalSite: originalSite, controls: controls, verification: verification, videoOnly: videoOnly, videoPhaseChanged: videoPhaseChanged) { loaded, error in
+    Delegate(policy: policy, originalSite: originalSite, controls: controls, verification: verification,
+             videoOnly: videoOnly, videoPhaseChanged: videoPhaseChanged) { loaded, error in
       ready = loaded
       failed = error
     }
@@ -41,18 +43,16 @@ enum WebVideoPhase: String {
     func makeUIView(context: Context) -> WKWebView { context.coordinator.open() }
     func updateUIView(_ view: WKWebView, context: Context) {
       context.coordinator.setSuspended(suspended, view)
+      context.coordinator.pauseVideo(videoPauseRequest, in: view)
     }
-    static func dismantleUIView(_ view: WKWebView, coordinator: Delegate) {
-      coordinator.close(view)
-    }
+    static func dismantleUIView(_ view: WKWebView, coordinator: Delegate) { coordinator.close(view) }
   #else
     func makeNSView(context: Context) -> WKWebView { context.coordinator.open() }
     func updateNSView(_ view: WKWebView, context: Context) {
       context.coordinator.setSuspended(suspended, view)
+      context.coordinator.pauseVideo(videoPauseRequest, in: view)
     }
-    static func dismantleNSView(_ view: WKWebView, coordinator: Delegate) {
-      coordinator.close(view)
-    }
+    static func dismantleNSView(_ view: WKWebView, coordinator: Delegate) { coordinator.close(view) }
   #endif
 
   @MainActor final class Delegate: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
@@ -72,9 +72,6 @@ enum WebVideoPhase: String {
 
     private func updateVideo(_ phase: WebVideoPhase, in view: WKWebView) {
       guard active, videoOnly, !videoPhase.isTerminal, videoPhase != phase else { return }
-      if phase == .loading && videoPhase.isVisible {
-        view.pauseAllMediaPlayback(completionHandler: nil)
-      }
       videoPhase = phase
       if phase.isTerminal { applySuspension(true, to: view) }
       videoPhaseChanged?(phase)
@@ -89,9 +86,9 @@ enum WebVideoPhase: String {
             address.scheme?.lowercased() == current.scheme?.lowercased(),
             address.host?.lowercased() == current.host?.lowercased(),
             (address.port ?? 443) == (current.port ?? 443),
-            let fields = message.body as? [String: String],
-            let document = videoDocument, fields["document"] == document,
-            let phase = fields["phase"].flatMap(WebVideoPhase.init(rawValue:)),
+            let fields = message.body as? [String: Any],
+            let document = videoDocument, fields["document"] as? String == document,
+            let raw = fields["phase"] as? String, let phase = WebVideoPhase(rawValue: raw),
             !videoPhase.isTerminal,
             !suspended || (phase != .playing && phase != .starting) else { return }
       updateVideo(phase, in: view)
@@ -101,6 +98,14 @@ enum WebVideoPhase: String {
     private var active = true
     private var suspended = false
     private var appliedSuspension = false
+    private var lastPauseRequest = 0
+
+    func pauseVideo(_ request: Int, in view: WKWebView) {
+      guard active, videoOnly, request != lastPauseRequest else { return }
+      lastPauseRequest = request
+      view.pauseAllMediaPlayback(completionHandler: nil)
+    }
+
     func setSuspended(_ value: Bool, _ view: WKWebView) {
       guard active, value != suspended else { return }
       suspended = value
@@ -122,8 +127,9 @@ enum WebVideoPhase: String {
           in: nil, in: Self.videoWorld, completionHandler: nil)
       }
     }
-    init(policy: SitePagePolicy, originalSite: String?, controls: GamePageControls?, verification: VerificationWindow?, videoOnly: Bool, videoPhaseChanged: ((WebVideoPhase) -> Void)?, state: @escaping (Bool, Bool) -> Void)
-    {
+    init(policy: SitePagePolicy, originalSite: String?, controls: GamePageControls?, verification: VerificationWindow?,
+         videoOnly: Bool, videoPhaseChanged: ((WebVideoPhase) -> Void)?,
+         state: @escaping (Bool, Bool) -> Void) {
       if case .video = policy { self.videoOnly = videoOnly } else { self.videoOnly = false }
       self.videoPhaseChanged = videoPhaseChanged
       self.verification = verification
@@ -149,9 +155,17 @@ enum WebVideoPhase: String {
       #endif
       config.preferences.javaScriptCanOpenWindowsAutomatically = false
       config.mediaTypesRequiringUserActionForPlayback = .all
-      if self.videoOnly { config.userContentController.add(self, contentWorld: Self.videoWorld, name: Self.videoHandler) }
+      if videoOnly {
+        if #available(iOS 15.4, macOS 12.3, *) { config.preferences.isElementFullscreenEnabled = true }
+        config.userContentController.add(self, contentWorld: Self.videoWorld, name: Self.videoHandler)
+      }
       let view = WKWebView(frame: .zero, configuration: config)
       view.navigationDelegate = self
+      #if os(iOS)
+        if videoOnly {
+          view.scrollView.contentInsetAdjustmentBehavior = .never
+        }
+      #endif
       Task { await prepare(view) }
       return view
     }
@@ -192,137 +206,144 @@ enum WebVideoPhase: String {
         view.load(request)
       } catch { if active { state(false, true) } }
     }
-    // The page keeps its original video node, scripts and cookie partition.
-    // A document-scoped observer handles replacement players without a polling loop.
-    static let awaitVideoFailure = "return await globalThis.parkVideoFailure"
+    // Use the Flutter WebVideoPage layout on the page's own video element.
+    static let observePlayer = #"""
+      let player, style, mediaEvents, timer, deadline, lastPhase, attempts = 0, stopped = false;
+      let suspended = initiallySuspended;
+      const events = new AbortController();
+      const options = {signal: events.signal};
 
-    static let fitVideo = #"""
-      return await new Promise(resolve => {
-        const style = document.createElement('style');
+      function publish(phase) {
+        if (phase === lastPhase) return;
+        lastPhase = phase;
+        window.webkit?.messageHandlers?.parkVideoPhase?.postMessage({document: documentID, phase});
+      }
+      function restorePage() {
+        style?.remove();
+        style = undefined;
+        player?.removeAttribute('data-park-player');
+        player = undefined;
+        mediaEvents?.abort();
+      }
+      function fail(phase) {
+        stopped = true;
+        clearTimeout(timer);
+        clearTimeout(deadline);
+        events.abort();
+        player?.pause();
+        restorePage();
+        publish(phase);
+      }
+      function schedule() {
+        clearTimeout(timer);
+        if (!stopped && !suspended) timer = setTimeout(inspect, 1500);
+      }
+      function fitted(video) {
+        const box = video.getBoundingClientRect();
+        return Math.abs(box.top) <= 1 && Math.abs(box.left) <= 1 &&
+          Math.abs(box.width - innerWidth) <= 1 && Math.abs(box.height - innerHeight) <= 1 &&
+          document.elementFromPoint(innerWidth / 2, innerHeight / 2) === video;
+      }
+      function fit(video) {
+        restorePage();
+        player = video;
+        style = document.createElement('style');
         style.textContent = `
-          html, body { margin:0!important; padding:0!important; overflow:hidden!important;
-            background:black!important; width:100%!important; height:100%!important }
-          body *, body::before, body::after { visibility:hidden!important; pointer-events:none!important }
-          html[data-park-surface=video] body video[data-park-video] {
-            visibility:visible!important; pointer-events:auto!important; position:fixed!important;
-            inset:0!important; margin:0!important; width:100vw!important; height:100vh!important;
-            max-width:none!important; max-height:none!important; object-fit:contain!important;
-            background:black!important; z-index:2147483647!important }
-          html[data-park-surface=prompt] [data-park-prompt],
-          html[data-park-surface=prompt] [data-park-prompt] * {
-            visibility:visible!important; pointer-events:auto!important }
+          html, body {
+            margin: 0 !important; padding: 0 !important;
+            width: 100% !important; height: 100% !important;
+            overflow: hidden !important; overscroll-behavior: none !important;
+            background: black !important;
+          }
+          body { position: fixed !important; inset: 0 !important; }
+          body * { visibility: hidden !important; pointer-events: none !important; }
+          body video[data-park-player] {
+            visibility: visible !important; pointer-events: auto !important;
+            position: fixed !important; inset: 0 !important; z-index: 2147483647 !important;
+            box-sizing: border-box !important; margin: 0 !important; padding: 0 !important;
+            width: 100% !important; height: 100% !important;
+            min-width: 0 !important; min-height: 0 !important;
+            max-width: none !important; max-height: none !important;
+            object-fit: contain !important; background: black !important;
+            transition: none !important; transform: none !important;
+          }
         `;
+        video.setAttribute('data-park-player', '');
         document.head.appendChild(style);
-        if (!style.sheet || !style.sheet.cssRules.length) { resolve('failed'); return; }
-        let finishFailure;
-        globalThis.parkVideoFailure = new Promise(finish => { finishFailure = finish; });
-        let player, prompt, scheduled = 0, deadline = 0, startDeadline = 0, lastPhase;
-        let mediaListeners, position, terminal = false, suspended = initiallySuspended;
-        function report(phase) {
-          if (lastPhase === phase) return;
-          lastPhase = phase;
-          window.webkit?.messageHandlers?.parkVideoPhase?.postMessage({document: documentID, phase});
-        }
-        function stopStartTimer() {
-          clearTimeout(startDeadline);
-          startDeadline = 0;
-        }
-        globalThis.parkSuspendVideo = value => {
-          suspended = value;
-          if (!value || terminal) return;
-          stopStartTimer();
-          player?.pause();
-          if (lastPhase === 'starting' || lastPhase === 'playing') report('paused');
+        if (fitted(video)) return true;
+        restorePage();
+        return false;
+      }
+      function watch(video) {
+        mediaEvents = new AbortController();
+        let position = video.currentTime;
+        const on = (name, handler) => video.addEventListener(name, event => {
+          if (event.isTrusted && player === video && video.isConnected) handler();
+        }, {signal: mediaEvents.signal});
+        const start = () => {
+          if (suspended || document.hidden) { video.pause(); return; }
+          position = video.currentTime;
+          publish('starting');
         };
-        function watchVideo(video) {
-          mediaListeners?.abort();
-          stopStartTimer();
-          if (!video) return;
-          mediaListeners = new AbortController();
-          const on = (name, handle) => video.addEventListener(name, event => {
-            if (event.isTrusted && player === video && !prompt) handle();
-          }, {signal: mediaListeners.signal});
-          on('play', () => {
-            if (suspended || lastPhase === 'loading') { video.pause(); return; }
-            position = video.currentTime;
-            report('starting');
-            stopStartTimer();
-            startDeadline = setTimeout(() => stop('timeout'), 10000);
-          });
-          on('seeked', () => { position = video.currentTime; });
-          on('timeupdate', () => {
-            if (!suspended && lastPhase === 'starting' && !video.paused && !video.seeking &&
-                video.currentTime > position + 0.05) {
-              stopStartTimer();
-              report('playing');
-            }
-          });
-          for (const event of ['pause', 'ended']) on(event, () => {
-            stopStartTimer();
-            if (lastPhase === 'starting' || lastPhase === 'playing') report('paused');
-          });
-          on('error', () => stop('failed'));
+        publish('ready');
+        if (!video.paused) start();
+        on('play', start);
+        on('seeked', () => { position = video.currentTime; });
+        on('timeupdate', () => {
+          if (lastPhase === 'starting' && !video.paused && !video.seeking &&
+              video.currentTime > position + 0.05) publish('playing');
+        });
+        for (const name of ['pause', 'ended']) on(name, () => publish('paused'));
+        on('error', () => fail('failed'));
+        if (video.error) fail('failed');
+      }
+      function inspect() {
+        clearTimeout(timer);
+        if (stopped || suspended || document.hidden || !innerHeight) return;
+        if (!deadline) deadline = setTimeout(() => {
+          if (lastPhase !== 'confirmation') fail('timeout');
+        }, 45000);
+        const prompts = document.querySelectorAll('dialog[open], [aria-modal="true"], input[type="password"]');
+        if (Array.from(prompts).some(el => el.getClientRects().length)) {
+          restorePage();
+          publish('confirmation');
+          schedule();
+          return;
         }
-        function stop(phase) {
-          terminal = true;
-          observer.disconnect();
-          mediaListeners?.abort();
-          clearTimeout(scheduled);
+        const videos = document.querySelectorAll('video');
+        const video = videos.length === 1 && videos[0].controls ? videos[0] : null;
+        if (video === player && player && fitted(player)) return;
+        const rect = video?.getBoundingClientRect();
+        if (rect && rect.width > 0 && rect.height > 0 && fit(video)) {
           clearTimeout(deadline);
-          stopStartTimer();
-          player?.pause();
-          finishFailure(phase);
-          resolve(phase);
-          report(phase);
+          deadline = undefined;
+          attempts = 0;
+          watch(video);
+          return;
         }
-        function select() {
-          scheduled = 0;
-          const dialog = Array.from(document.querySelectorAll('dialog[open],[aria-modal="true"],input[type=password]'))
-            .find(node => node.getClientRects().length && !node.hidden);
-          const nextPrompt = dialog?.closest('dialog,[aria-modal="true"],form') || dialog;
-          const videos = document.querySelectorAll('video');
-          const next = document.querySelector('video.player_3') || (videos.length === 1 ? videos[0] : null);
-          if (prompt !== nextPrompt) {
-            stopStartTimer();
-            prompt?.removeAttribute('data-park-prompt');
-            nextPrompt?.setAttribute('data-park-prompt', '');
-            prompt = nextPrompt;
-          }
-          const replaced = next !== player;
-          if (replaced) {
-            mediaListeners?.abort();
-            player?.pause();
-            player?.removeAttribute('data-park-video');
-            next?.setAttribute('data-park-video', '');
-            player = next;
-            watchVideo(player);
-          }
-          if (player && !prompt) player.controls = true;
-          if (player && (prompt || suspended) && !player.paused) player.pause();
-          document.documentElement.dataset.parkSurface = prompt ? 'prompt' : 'video';
-          const box = player?.getBoundingClientRect();
-          if (prompt || (box && Math.abs(box.left) <= 1 && Math.abs(box.top) <= 1 &&
-              Math.abs(box.width - innerWidth) <= 1 && Math.abs(box.height - innerHeight) <= 1 &&
-              document.elementFromPoint(innerWidth / 2, innerHeight / 2) === player)) {
-            clearTimeout(deadline);
-            deadline = 0;
-            if (prompt) report('confirmation');
-            else if (replaced || !lastPhase || lastPhase === 'confirmation' || lastPhase === 'loading') report('ready');
-            resolve(prompt ? 'confirmation' : 'ready');
-          } else if (!deadline) {
-            stopStartTimer();
-            report('loading');
-            player?.pause();
-            deadline = setTimeout(() => stop('timeout'), 10000);
-          }
-        }
-        // WebKit can suspend animation frames until the hidden player becomes ready.
-        function changed() { if (!scheduled) scheduled = setTimeout(select, 16); }
-        const observer = new MutationObserver(changed);
-        observer.observe(document.documentElement, {childList:true, subtree:true, attributes:true,
-          attributeFilter:['open','aria-modal','class','hidden','style']});
-        select();
-      });
+        restorePage();
+        publish('loading');
+        if (++attempts >= 8) fail('timeout');
+        else schedule();
+      }
+      function pause() {
+        clearTimeout(timer);
+        clearTimeout(deadline);
+        deadline = undefined;
+        document.querySelectorAll('video,audio').forEach(media => media.pause());
+      }
+      window.addEventListener('resize', inspect, options);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) pause();
+        else inspect();
+      }, options);
+      globalThis.parkSuspendVideo = value => {
+        suspended = value;
+        if (value) pause();
+        else inspect();
+      };
+      inspect();
+      return true;
       """#
 
     func close(_ view: WKWebView) {
@@ -391,23 +412,12 @@ enum WebVideoPhase: String {
       let current = generation
       let document = UUID().uuidString
       videoDocument = document
-      view.callAsyncJavaScript(Self.fitVideo, arguments: ["documentID": document, "initiallySuspended": suspended],
-        in: nil, in: Self.videoWorld) { [weak self] result in
-        guard let self, self.active, self.generation == current, self.videoDocument == document,
-              !self.videoPhase.isTerminal else { return }
-        let resolved = ((try? result.get()) as? String).flatMap(WebVideoPhase.init(rawValue:)) ?? .failed
-        if resolved.isTerminal || self.videoPhase == .loading {
-          self.updateVideo(resolved, in: view)
-        }
-        guard !resolved.isTerminal else { return }
-        // The first reply reports readiness. Keep a separate reply for a later failure.
-        view.callAsyncJavaScript(Self.awaitVideoFailure, arguments: [:], in: nil, in: Self.videoWorld) {
-          [weak self, weak view] result in
-          guard let self, let view, self.active, self.videoDocument == document, !self.videoPhase.isTerminal,
-                let raw = (try? result.get()) as? String, let phase = WebVideoPhase(rawValue: raw),
-                phase.isTerminal else { return }
-          self.updateVideo(phase, in: view)
-        }
+      view.callAsyncJavaScript(Self.observePlayer,
+        arguments: ["documentID": document, "initiallySuspended": suspended], in: nil, in: Self.videoWorld) {
+        [weak self, weak view] result in
+        guard let self, let view, self.active, self.generation == current,
+              self.videoDocument == document, !self.videoPhase.isTerminal else { return }
+        if case .failure = result { self.navigationFailed(view) }
       }
     }
     private func navigationFailed(_ view: WKWebView) {
