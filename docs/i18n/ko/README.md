@@ -22,10 +22,12 @@
 
 iPhone·iPad에서는 **Swift**와 **기존 Flutter** 중 원하는 쪽을 선택하세요. Mac에서는 Swift 앱을 설치하거나 브라우저로 웹 버전을 사용할 수 있습니다.
 
-| 버전 | 이런 분께 권합니다 | 설치 안내 |
-| --- | --- | --- |
-| **Park Swift** · 0.17.1 빌드 98 | 홈에서 사이트 순서를 직접 바꾸고, 탐색에서 여러 사이트의 영상을 카드로 넘겨 보고 싶다면 | [iPhone·iPad와 Mac에 Swift 설치](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift) |
-| **기존 HentaiPark** · Flutter 0.15.6 기반 | 기존 화면과 사용 방식을 유지하거나 Android에서 이용하려면 | [Flutter 소스 받기](#install-source) · [iOS 빌드 92](#build-ios) · [Android APK](#build-android) |
+| 버전 | 소스 브랜치 | 이런 분께 권합니다 | 설치 안내 |
+| --- | --- | --- | --- |
+| **Park Swift** · 0.17.1 기반 | [`preview/ko-native`](https://github.com/starrysccandy/Hentai-Park/tree/preview/ko-native) | 홈에서 사이트 순서를 직접 바꾸고, 탐색에서 여러 사이트의 영상을 카드로 넘겨 보고 싶다면 | [iPhone·iPad와 Mac에 Swift 설치](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift) |
+| **기존 HentaiPark** · Flutter 0.15.6 기반 | [`main`](https://github.com/starrysccandy/Hentai-Park/tree/main) | 기존 화면과 사용 방식을 유지하거나 Android에서 이용하려면 | [Flutter 소스 받기](#install-source) · [iOS 빌드 92](#build-ios) · [Android APK](#build-android) |
+
+두 버전은 표에 표시된 브랜치에서 각각 관리합니다. Park Swift의 **야x닷컴(yas) 재생 수정**은 `preview/ko-native`에 반영됐으며, iPhone에서 빌드 107로 재생을 확인했습니다. [수정 커밋 `9b967e0`](https://github.com/starrysccandy/Hentai-Park/commit/9b967e002541f58bd3ab642f159c65b8ad6261f5)
 
 **다른 환경** · [Mac에서 웹으로 실행](#build-macos) · [Windows 설치](#build-windows)
 

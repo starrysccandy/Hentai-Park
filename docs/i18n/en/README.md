@@ -3,6 +3,8 @@
 > **Choose a version** · [Park Swift · iPhone, iPad and Mac](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift) (`preview/ko-native`) · [Classic Flutter · iOS and Android](#install-source) (`main`)
 >
 > Both editions build from source. Use distinct bundle identifiers to keep both iOS apps. Download links below point to the upstream project.
+>
+> The editions are maintained on separate branches. The YAS playback fix is in the Park Swift branch, and playback was verified on an iPhone with build 107. [Fix commit `9b967e0`](https://github.com/starrysccandy/Hentai-Park/commit/9b967e002541f58bd3ab642f159c65b8ad6261f5)
 
 <p align="center"><img src="../../images/banner.svg" alt="HentaiPark · 18+" width="100%"></p>
 

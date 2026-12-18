@@ -3,6 +3,8 @@
 > **インストールするバージョンを選択** · [Park Swift · iPhone・iPad・Mac](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift) (`preview/ko-native`) · [従来の Flutter 版 · iOS・Android](#install-source) (`main`)
 >
 > どちらもソースからビルドします。iOS で両方のアプリを使う場合は別々の Bundle Identifier を指定してください。ダウンロード先は原作者の配布ページです。
+>
+> 両バージョンは別々のブランチで管理しています。YAS の再生修正は Park Swift のブランチに反映されており、ビルド 107 で iPhone 上の再生を確認しました。[修正コミット `9b967e0`](https://github.com/starrysccandy/Hentai-Park/commit/9b967e002541f58bd3ab642f159c65b8ad6261f5)
 
 <p align="center"><img src="../../images/banner.svg" alt="HentaiPark · 18+" width="100%"></p>
 

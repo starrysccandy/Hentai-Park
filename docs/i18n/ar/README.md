@@ -5,6 +5,8 @@
 > **اختر الإصدار** · [Park Swift لأجهزة iPhone وiPad وMac](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift) (`preview/ko-native`) · [إصدار Flutter السابق لنظامي iOS وAndroid](#install-source) (`main`)
 >
 > يُبنى الإصداران من الشيفرة المصدرية. لتثبيت التطبيقين معًا على iOS، استخدم معرّف حزمة مختلفًا لكل تطبيق. تقود روابط التنزيل إلى إصدارات المشروع الأصلي.
+>
+> تُصان النسختان في فرعين منفصلين. إصلاح تشغيل YAS موجود في فرع Park Swift، وقد جرى التحقق من التشغيل على iPhone بالإصدار ذي رقم البناء 107. [التعديل `9b967e0`](https://github.com/starrysccandy/Hentai-Park/commit/9b967e002541f58bd3ab642f159c65b8ad6261f5)
 
 <p align="center"><img src="../../images/banner.svg" alt="HentaiPark · 18+" width="100%"></p>
 

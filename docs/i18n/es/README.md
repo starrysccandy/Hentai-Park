@@ -3,6 +3,8 @@
 > **Elige una versión** · [Park Swift · iPhone, iPad y Mac](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift) (`preview/ko-native`) · [Flutter clásico · iOS y Android](#install-source) (`main`)
 >
 > Ambas versiones se compilan desde el código fuente. Usa identificadores de paquete distintos para conservar las dos apps en iOS. Los enlaces de descarga apuntan al proyecto original.
+>
+> Cada versión se mantiene en su propia rama. La corrección de reproducción de YAS está en la rama de Park Swift y se verificó en un iPhone con la compilación 107. [Commit de la corrección `9b967e0`](https://github.com/starrysccandy/Hentai-Park/commit/9b967e002541f58bd3ab642f159c65b8ad6261f5)
 
 <p align="center"><img src="../../images/banner.svg" alt="HentaiPark · 18+" width="100%"></p>
 
