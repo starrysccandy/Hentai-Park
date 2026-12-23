@@ -4,7 +4,9 @@
 
 [원작 v0.18.1](https://github.com/twobirdsfly/Hentai-Park/releases/tag/v0.18.1)을 기반으로 한국어 홈과 탐색, 즐겨찾는 사이트, 야x콘(ydc)·야x닷컴(yas)·Hitomi 플러그인을 옮긴 iPhone·iPad·Mac용 시험판입니다. 소스에서 직접 빌드할 수 있습니다.
 
-[시험판 설치](#install-swift) · [기존 Park Swift 설치](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift) · [기존 Flutter판 설치](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source)
+[시험판 다운로드](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#download) · [소스에서 설치](#install-swift) · [기존 Park Swift 설치](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift) · [기존 Flutter판 설치](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source)
+
+**탐색 → 최근 업데이트**에서 사이트별 최신 영상이 보입니다. 아래로 스크롤하면 다음 카드가 로드됩니다.
 
 ## 야x콘(ydc) 0.1.9 업데이트
 
