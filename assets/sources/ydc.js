@@ -1,14 +1,14 @@
 Park.register({
   key: 'ydc',
   name: 'YDC',
-  version: '0.1.7',
+  version: '0.1.8',
   minAppVersion: '0.10.0',
   type: 'video',
   category: 'jav',
   color: '#EF4444',
   description: '韩国视频，支持分类浏览与播放',
   homepage: 'https://yadongcon18.com',
-  domains: ['yadongcon18.com', 'yd-r2.com', 'ydplay2.b-cdn.net'],
+  domains: ['yadongcon18.com', 'yd-r2.com', 'ydplay3.b-cdn.net'],
   language: 'ko',
   linkPatterns: ['yadongcon\\d*\\.com/content/(\\d+)'],
   idPattern: '^\\d+$',
@@ -228,7 +228,8 @@ Park.register({
   async videos(id) {
     const base = this.BASE;
     const contentPath = `/content/${id}/1`;
-    const embedUrl = `https://ydplay2.b-cdn.net/v1/ng/player/${id}?e=3`;
+    const embedOrigin = 'https://ydplay3.b-cdn.net';
+    const embedUrl = `${embedOrigin}/v1/ng/player/${id}?e=3`;
 
     const playerRes = await this.http.get(embedUrl, {
       headers: { Referer: base + contentPath }
@@ -246,9 +247,6 @@ Park.register({
     if (!streamUrl) {
       throw Park.error('UNSUPPORTED', '플레이어 내부에서 직접 스트림(.m3u8/.mp4)을 찾지 못했습니다');
     }
-
-    const originMatch = /^(https?:\/\/[^/]+)/.exec(embedUrl);
-    const embedOrigin = originMatch ? originMatch[1] : 'https://ydplay2.b-cdn.net';
 
     return [{
       url: streamUrl,
