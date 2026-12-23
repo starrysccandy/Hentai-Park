@@ -1,21 +1,23 @@
+const defaultPlayerHost = 'ydplay3.b-cdn.net';
+
 Park.register({
   key: 'ydc',
   name: 'YDC',
-  version: '0.1.5',
+  version: '0.1.9',
   minAppVersion: '0.10.0',
   type: 'video',
   category: 'jav',
   color: '#EF4444',
   description: '韩国成人视频，支持最新地址自动追踪、多维度排序与 HLS 播放',
-  homepage: 'https://yadongcon17.com',
-  domains: ['yadongcon17.com', 'xn--2q1bw0w9oa39jcnfbployh.com', 'yd-r2.com', 'ydplay2.b-cdn.net'],
+  homepage: 'https://yadongcon18.com',
+  domains: ['yadongcon18.com', 'xn--2q1bw0w9oa39jcnfbployh.com', 'yd-r2.com', defaultPlayerHost],
   language: 'ko',
   linkPatterns: ['yadongcon\\d*\\.com/content/(\\d+)'],
   idPattern: '^\\d+$',
   idExample: '371001',
-  imageHeaders: { Referer: 'https://yadongcon17.com/' },
+  imageHeaders: { Referer: 'https://yadongcon18.com/' },
   network: { mode: 'native', vpnHint: true },
-  media: { mode: 'native', scope: 'session', origin: 'https://yadongcon17.com' },
+  media: { mode: 'native', scope: 'session', origin: 'https://yadongcon18.com' },
 
   defaultFeed: 'update',
   feeds: [
@@ -91,11 +93,11 @@ Park.register({
   },
 
   PORTAL_URL: 'https://xn--2q1bw0w9oa39jcnfbployh.com/',
-  BASE: 'https://yadongcon17.com',
+  BASE: 'https://yadongcon18.com',
   _resolved: false,
 
   buildUrl(base, path, params = {}) {
-    const cleanBase = String(base || 'https://yadongcon17.com').replace(/\/+$/, '');
+    const cleanBase = String(base || 'https://yadongcon18.com').replace(/\/+$/, '');
     const cleanPath = path.startsWith('/') ? path : '/' + path;
     const entries = Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '');
     if (!entries.length) return cleanBase + cleanPath;
@@ -119,7 +121,7 @@ Park.register({
       }
     } catch (_) {}
     if (!/^https?:\/\//.test(this.BASE)) {
-      this.BASE = 'https://yadongcon17.com';
+      this.BASE = 'https://yadongcon18.com';
     }
     this._resolved = true;
     return this.BASE;
@@ -264,16 +266,46 @@ Park.register({
   },
 
   async videos(id) {
+    if (!/^\d+$/.test(String(id))) throw Park.error('CONFIG', '영상 ID가 올바르지 않습니다');
+
     const base = await this.resolveBaseUrl(false);
-    const contentPath = `/content/${id}/1`;
-    const embedUrl = `https://ydplay2.b-cdn.net/v1/ng/player/${id}?e=3`;
+    const watchUrl = new URL(`/content/${id}/1`, base);
+    const page = await this.http.get(watchUrl.href, { headers: { Accept: 'text/html' } });
+    if (!page.ok) throw Park.error('HTTP', '영상 상세 페이지를 불러오지 못했습니다', { status: page.status });
+
+    const finalPage = new URL(page.url || watchUrl.href);
+    const numberedSite = /^yadongcon\d*\.com$/;
+    const officialRedirect = numberedSite.test(watchUrl.hostname) && numberedSite.test(finalPage.hostname);
+    if (finalPage.protocol !== 'https:' || finalPage.username || finalPage.password || finalPage.port ||
+        finalPage.pathname.replace(/\/$/, '') !== watchUrl.pathname ||
+        (finalPage.origin !== watchUrl.origin && !officialRedirect)) {
+      throw Park.error('BLOCKED', '영상 상세 페이지 주소를 확인할 수 없습니다');
+    }
+
+    // The watch page publishes the player host independently of the catalog domain.
+    // When ydplay2 returned 403, YDAPI_HOST already advertised ydplay3.
+    const doc = Park.html.parse(page.body || '');
+    const hosts = new Set();
+    const declaration = /(?:^|[;\r\n])\s*(?:(?:const|let|var)\s+|window\.)?YDAPI_HOST\s*=\s*(['"])([^'"\r\n]+)\1(?=\s*(?:[;\r\n]|$))/g;
+    for (const script of doc.querySelectorAll('script:not([src])')) {
+      for (const match of (script.textContent || '').matchAll(declaration)) hosts.add(match[2].toLowerCase());
+    }
+    const [playerHost = defaultPlayerHost] = hosts;
+    if (hosts.size > 1 || !/^ydplay\d+\.b-cdn\.net$/.test(playerHost)) {
+      throw Park.error('PARSE', '사이트가 제공한 플레이어 주소를 확인할 수 없습니다');
+    }
+
+    const knownPlayer = playerHost === defaultPlayerHost;
+    const embedOrigin = `https://${playerHost}`;
+    const embedUrl = `${embedOrigin}/v1/ng/player/${id}?e=3`;
 
     const playerRes = await this.http.get(embedUrl, {
-      headers: { Referer: base + contentPath }
+      followRedirects: false,
+      headers: knownPlayer ? { Referer: finalPage.href } : {}
     });
 
     if (!playerRes.ok) {
-      throw Park.error('HTTP', `플레이어 로드 실패 (${playerRes.status})`);
+      throw Park.error('HTTP', `플레이어 로드 실패 (${playerRes.status})`, { status: playerRes.status });
     }
 
     const cleanHtml = String(playerRes.body || '').replace(/\\\//g, '/');
@@ -285,19 +317,16 @@ Park.register({
       throw Park.error('UNSUPPORTED', '플레이어 내부에서 직접 스트림(.m3u8/.mp4)을 찾지 못했습니다');
     }
 
-    const originMatch = /^(https?:\/\/[^/]+)/.exec(embedUrl);
-    const embedOrigin = originMatch ? originMatch[1] : 'https://ydplay2.b-cdn.net';
-
     return [{
       url: streamUrl,
       quality: 1080,
       label: '1080P',
       format: m3u8Match ? 'hls' : 'mp4',
       preferred: true,
-      headers: {
+      headers: knownPlayer ? {
         Referer: embedOrigin + '/',
         Origin: embedOrigin
-      }
+      } : {}
     }];
   }
 });
