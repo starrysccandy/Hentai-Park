@@ -24,6 +24,7 @@ import 'favorite_sites.dart';
 import 'feed_sessions.dart';
 import 'feed_shelf.dart';
 import 'home_scroll.dart';
+import 'latest_videos_sliver.dart';
 import 'sites_page.dart';
 
 /// 发现: search first, then 继续看, then one shelf per category (or per site inside a category).
@@ -39,6 +40,7 @@ class _HomePageState extends State<HomePage> {
   bool _showBlocked = false;
   bool _revealingDestination = false;
   late final _feeds = FeedSessions(SourceManager.instance);
+  final _latestVideos = GlobalKey<LatestVideosSliverState>();
   final _localDestination = ValueNotifier(const DiscoveryDestination.all());
   final _destinations = <String, DiscoveryDestination>{};
   final _scrolls = <String, ScrollController>{};
@@ -368,7 +370,11 @@ class _HomePageState extends State<HomePage> {
           });
     return ParkRefresh(
       onRefresh: () async {
-        if (!dataSaver) _feeds.refreshAll();
+        if (dataSaver) return;
+        _feeds.refreshAll();
+        if (selected.category == null) {
+          await _latestVideos.currentState?.refresh();
+        }
       },
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -499,6 +505,21 @@ class _HomePageState extends State<HomePage> {
             listenable: Listenable.merge([sm, _domainOrder]),
             builder: (context, _) => _shelves(context, selected),
           ),
+          if (selected.category == null && !dataSaver)
+            ListenableBuilder(
+              listenable: sm,
+              builder: (context, _) => LatestVideosSliver(
+                key: _latestVideos,
+                sourceManager: sm,
+                sources: sm.displayEnabled.where(
+                  (source) =>
+                      settings.homeIncludes(source.manifest!.category) &&
+                      _interesting(source.manifest!.category) &&
+                      settings.homeSourceVisible(source.key),
+                ),
+                showBlocked: _showBlocked,
+              ),
+            ),
           const SliverToBoxAdapter(child: SizedBox(height: Gap.xl)),
         ],
       ),

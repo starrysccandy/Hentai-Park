@@ -242,7 +242,7 @@ class PagedController extends ChangeNotifier {
         ];
       }
       for (final item in result.items) {
-        if (_seen.add(item.id)) {
+        if (_seen.add(item.uid)) {
           _loaded.add(item);
           if (!_visible(item, blocklist)) {
             hidden++;
