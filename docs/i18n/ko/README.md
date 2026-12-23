@@ -147,6 +147,8 @@ node clients/windows/scripts/package-release.mjs package x64
 
 ## 원본 배포본과 지원 플랫폼
 
+**[수정판 다운로드](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#download)**
+
 **[원본 다운로드](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 
 **일상적으로 사용하려면 Android 스마트폰 앱을 권장합니다.** Windows와 iOS 버전에는 Android의 일부 기능이 아직 없습니다.

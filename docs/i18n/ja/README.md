@@ -111,6 +111,8 @@ node clients/windows/scripts/package-release.mjs package x64
 
 ## オリジナル版のダウンロードと対応環境
 
+**[改修版をダウンロード](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#download)**
+
 **[オリジナル版をダウンロード](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 
 **普段使いには Android スマートフォン版をおすすめします。** 機能、画面表示、操作性を実機で検証したのは Android スマートフォン版のみです。Windows 版と iOS 版では、Android 版の一部機能がまだ使えません。

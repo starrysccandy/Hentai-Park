@@ -111,6 +111,8 @@ Run the `.exe` with `-setup` in its name under `test/distribution/`. For the por
 
 ## Upstream downloads and platforms
 
+**[Download this fork](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#download)**
+
 **[Upstream download](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 
 **We recommend the Android phone app for everyday use.** Android phones are the only devices on which we’ve tested functionality, interface layout and interactions. Windows and iOS still lack some Android features.

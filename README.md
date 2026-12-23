@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="#choose-version">버전 선택</a> · <a href="#swift-test-v0181">Swift v0.18.1 시험판</a> · <a href="#install-source">기존 버전 설치</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">원본 다운로드</a> · <a href="#screenshots">제품 소개</a> · <a href="#features">기능</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/starrysccandy/Hentai-Park/issues">문제 제보</a></p>
+<p align="center"><a href="#download">수정판 다운로드</a> · <a href="#choose-version">버전 선택</a> · <a href="#swift-test-v0181">Swift v0.18.1 시험판</a> · <a href="#install-source">소스에서 설치</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">원본 다운로드</a> · <a href="#screenshots">제품 소개</a> · <a href="#features">기능</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/starrysccandy/Hentai-Park/issues">문제 제보</a></p>
 
 > **18+** 현지 법률이 허용하는 성인만 이용할 수 있습니다. 콘텐츠는 외부 사이트에서 제공하며 HentaiPark는 원본 콘텐츠를 호스팅하지 않습니다.
 
@@ -26,15 +26,30 @@ iPhone·iPad에서는 **Swift 시험판**, **기존 Swift**, **Flutter** 중 원
 | --- | --- | --- | --- |
 | **Park Swift 시험판** · v0.18.1 기반 | [`test/ko-native-v0.18.1`](https://github.com/starrysccandy/Hentai-Park/tree/test/ko-native-v0.18.1) | 최신 Swift 기반과 야x콘(ydc) 플레이어 주소 자동 확인을 써보고 싶다면 | [iPhone·iPad·Mac 시험판 빌드](https://github.com/starrysccandy/Hentai-Park/blob/test/ko-native-v0.18.1/README.md#install-swift) |
 | **Park Swift** · 0.17.1 기반 | [`preview/ko-native`](https://github.com/starrysccandy/Hentai-Park/tree/preview/ko-native) | 홈에서 사이트 순서를 직접 바꾸고, 탐색에서 여러 사이트의 영상을 카드로 넘겨 보고 싶다면 | [iPhone·iPad와 Mac에 Swift 설치](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift) |
-| **기존 HentaiPark** · Flutter 0.15.6 기반 | [`main`](https://github.com/starrysccandy/Hentai-Park/tree/main) | 기존 화면과 사용 방식을 유지하거나 Android에서 이용하려면 | [Flutter 소스 받기](#install-source) · [iOS 빌드 92](#build-ios) · [Android APK](#build-android) |
+| **기존 HentaiPark** · Flutter 0.15.6 기반 | [`main`](https://github.com/starrysccandy/Hentai-Park/tree/main) | 기존 화면과 사용 방식을 유지하거나 Android에서 이용하려면 | [다운로드](#download) · [Flutter 소스 받기](#install-source) |
 
 기존 Park Swift의 **야x닷컴(yas) 재생 수정**은 `preview/ko-native`에 반영됐으며, iPhone에서 빌드 107로 재생을 확인했습니다. [수정 커밋 `9b967e0`](https://github.com/starrysccandy/Hentai-Park/commit/9b967e002541f58bd3ab642f159c65b8ad6261f5)
 
 **다른 환경** · [Mac에서 웹으로 실행](#build-macos) · [Windows 설치](#build-windows)
 
-수정판은 소스에서 직접 빌드합니다. 이 페이지의 **원본 다운로드**는 [원작자 배포 페이지](https://github.com/twobirdsfly/Hentai-Park/releases/latest)로 연결됩니다.
+수정판은 아래에서 받거나 [소스에서 빌드](#install-source)할 수 있습니다. 이 페이지의 **원본 다운로드**는 [원작자 배포 페이지](https://github.com/twobirdsfly/Hentai-Park/releases/latest)로 연결됩니다.
 
 > **두 앱을 함께 쓰려면** iPhone·iPad에 Swift 앱을 설치하기 전에 [서명 설정](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#swift-ios)에서 기존 Flutter 앱과 다른 Bundle Identifier를 지정하세요. 두 앱의 데이터는 따로 저장됩니다.
+
+<a id="download"></a>
+
+## 수정판 다운로드
+
+| 플랫폼 | 파일 | 설치 방법 |
+| --- | --- | --- |
+| **Android** | [ARM64 APK](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/HentaiPark-0.15.6-93-android-arm64-v8a.apk) · [32비트 ARM APK](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/HentaiPark-0.15.6-93-android-armeabi-v7a.apk) · [x86-64 APK](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/HentaiPark-0.15.6-93-android-x86_64.apk) | 대부분의 Android 폰에서는 **ARM64** 파일을 받아 엽니다. |
+| **iPhone·iPad** | [Swift IPA](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/ParkSwift-0.18.1-110-ios-arm64-unsigned.ipa) · [Flutter IPA](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/HentaiPark-0.15.6-93-ios-arm64-unsigned.ipa) | 두 IPA 모두 **미서명**입니다. 기기에 맞게 서명하거나 [Xcode로 Swift 설치](https://github.com/starrysccandy/Hentai-Park/blob/test/ko-native-v0.18.1/README.md#install-swift)할 수 있습니다. |
+| **macOS** | [Park Swift Mac ZIP](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/ParkSwift-0.18.1-110-macos-universal.zip) | 압축을 풀고 앱을 엽니다. Apple Silicon과 Intel을 지원하는 시험판입니다. |
+| **Windows x64** | [설치 EXE](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/HentaiPark-0.15.6-87-windows-x64-setup-unsigned.exe) · [포터블 ZIP](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/HentaiPark-0.15.6-87-windows-x64-portable-unsigned.zip) | EXE를 실행하거나 ZIP을 전부 풀고 `HentaiPark.exe`를 엽니다. |
+| **Windows ARM64** | [설치 EXE](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/HentaiPark-0.15.6-87-windows-arm64-setup-unsigned.exe) · [포터블 ZIP](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/HentaiPark-0.15.6-87-windows-arm64-portable-unsigned.zip) | ARM 기반 Windows 기기에서 사용합니다. |
+| **Web** | [웹 소스 ZIP](https://github.com/starrysccandy/Hentai-Park/archive/refs/tags/ko-0.15.6-93.zip) · [직접 호스팅 안내](clients/web/DEPLOYMENT.md) | 웹 서버를 실행한 뒤 브라우저에서 접속합니다. |
+
+Android 앱의 기존 서명 키가 다르면 덮어쓰기가 제한됩니다. 설치본을 바꾸기 전에 앱 안에서 데이터를 백업하세요. Windows 파일은 미서명이며 Mac 앱은 임시 서명된 시험판입니다. 해시 파일은 [수정판 Releases](https://github.com/starrysccandy/Hentai-Park/releases/tag/ko-0.15.6-93)에서 확인할 수 있습니다.
 
 <a id="swift-test-v0181"></a>
 
@@ -57,10 +72,11 @@ iPhone·iPad에서는 **Swift 시험판**, **기존 Swift**, **Flutter** 중 원
 
 <a id="build-92"></a>
 
-## 기존 Flutter 버전 · iOS 빌드 92
+## 기존 Flutter 버전 · 0.15.6 기반
 
 [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6)을 바탕으로 만든 수정판입니다. [기존 버전 설치 방법](#install-source)
 
+- **최신 동영상**을 추가했습니다. **탐색 → 전체**의 사이트 목록 아래에서 각 사이트의 최신 영상을 볼 수 있고, 계속 내리면 다음 카드가 로드됩니다.
 - **즐겨찾는 사이트**를 추가했습니다. 「탐색 → 모든 사이트 → 모두 보기」에서 사이트 옆의 ☆를 누르면 추가한 순서대로 바로가기가 생깁니다. 이름을 누르면 사이트가 열리고 ★를 누르면 즐겨찾기에서 빠집니다.
 - **Hitomi.la**의 인기순과 최신순 목록은 기본 설정에서 한국어 작품을 보여 줍니다. 검색 제안 옆의 ↖ 버튼을 눌러 태그를 이어서 입력하거나 작품 상세에서 **태그 여러 개 선택**을 누르세요. 선택한 태그를 모두 포함하는 작품을 찾을 수 있습니다.
 - **야x콘(ydc), 야x닷컴(yas)** 플러그인을 추가했습니다. 야x콘은 검색과 정렬, HLS 및 MP4 재생을 지원합니다. 야x닷컴은 앱 내 웹 플레이어에서 영상을 감지하면 재생 영역만 표시합니다.
@@ -109,7 +125,7 @@ flutter pub get
 open ios/Runner.xcworkspace
 ```
 
-실기기에 설치하려면 실기기에 설치하려면 Xcode에서 **Runner → Signing & Capabilities**를 열어 [Team과 Bundle Identifier](https://docs.flutter.dev/deployment/ios)를 설정하세요. 연결한 iPhone·iPad 또는 시뮬레이터를 실행 대상으로 선택하고 **Product → Run**(⌘R)을 누르세요.
+실기기에 설치하려면 Xcode에서 **Runner → Signing & Capabilities**를 열어 [Team과 Bundle Identifier](https://docs.flutter.dev/deployment/ios)를 설정하세요. 연결한 iPhone·iPad 또는 시뮬레이터를 실행 대상으로 선택하고 **Product → Run**(⌘R)을 누르세요.
 
 **빌드 92의 IPA 파일이 필요하면** 저장소 루트에서 다음 명령을 실행하세요.
 

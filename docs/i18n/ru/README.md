@@ -111,6 +111,8 @@ node clients/windows/scripts/package-release.mjs package x64
 
 ## Загрузки и платформы исходного проекта
 
+**[Скачать эту версию](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#download)**
+
 **[Скачать оригинал](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 
 **Для повседневного использования рекомендуем приложение для смартфонов Android.** Только на смартфонах Android функции, отображение интерфейса и удобство управления проверены на реальных устройствах. В версиях для Windows и iOS пока нет части функций Android.

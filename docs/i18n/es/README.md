@@ -111,6 +111,8 @@ Ejecuta el `.exe` que contiene `-setup` en su nombre en `test/distribution/`. Pa
 
 ## Descargas y plataformas del proyecto original
 
+**[Descargar esta versión](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#download)**
+
 **[Descargar la versión original](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 
 **Para el uso diario, recomendamos la aplicación para teléfonos Android.** Solo en teléfonos Android se han probado en dispositivos reales las funciones, la interfaz y la experiencia de uso. En Windows e iOS aún faltan algunas funciones de Android.

@@ -113,6 +113,8 @@ node clients/windows/scripts/package-release.mjs package x64
 
 ## 原版下载与平台
 
+**[下载修改版](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#download)**
+
 **[原版下载](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 
 **日常使用推荐 Android 手机版。** 目前仅 Android 手机版的功能、界面显示和交互体验经过实机测试。Windows 和 iOS 版尚未具备 Android 版的全部功能。

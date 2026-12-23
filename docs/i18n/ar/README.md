@@ -113,6 +113,8 @@ node clients/windows/scripts/package-release.mjs package x64
 
 ## تنزيلات المشروع الأصلي والمنصات المدعومة
 
+**[تنزيل النسخة المعدّلة](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#download)**
+
 **[تنزيل النسخة الأصلية](https://github.com/twobirdsfly/Hentai-Park/releases/latest)**
 
 **نوصي بتطبيق هواتف Android للاستخدام اليومي.** هواتف Android هي الأجهزة الوحيدة التي اختُبرت عليها الوظائف وطريقة عرض الواجهة وتجربة التفاعل على أجهزة فعلية. لا تزال بعض ميزات Android غير متاحة في إصداري Windows وiOS.
