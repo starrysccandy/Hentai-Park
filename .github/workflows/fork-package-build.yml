@@ -1,0 +1,31 @@
+name: Fork package build
+on:
+  push:
+    branches: ['build/ko-0.15.6-93']
+permissions:
+  contents: read
+jobs:
+  checks:
+    uses: ./.github/workflows/check.yml
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17', cache: gradle}
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable, flutter-version: '3.47.7', cache: true}
+      - run: flutter pub get
+      - run: flutter build apk --release --split-per-abi --build-number=93 --android-project-arg=verifyUnsignedBuild=true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fork-android-unsigned
+          path: build/app/outputs/flutter-apk/app-*-release.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    uses: ./.github/workflows/windows-release.yml
