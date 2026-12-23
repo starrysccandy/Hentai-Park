@@ -1,10 +1,41 @@
-[简体中文](README.md) · [繁體中文](docs/i18n/zh-Hant/README.md) · [日本語](docs/i18n/ja/README.md) · [한국어](docs/i18n/ko/README.md) · [English](docs/i18n/en/README.md) · [Español](docs/i18n/es/README.md) · [Русский](docs/i18n/ru/README.md) · [العربية](docs/i18n/ar/README.md)
+[한국어](README.md) · [简体中文](https://github.com/twobirdsfly/Hentai-Park/blob/v0.18.1/README.md) · [繁體中文](docs/i18n/zh-Hant/README.md) · [日本語](docs/i18n/ja/README.md) · [English](docs/i18n/en/README.md) · [Español](docs/i18n/es/README.md) · [Русский](docs/i18n/ru/README.md) · [العربية](docs/i18n/ar/README.md)
 
-## Park Swift 한국어 테스트 브랜치
+# Park Swift v0.18.1 한국어 시험판
 
-이 브랜치는 원작 **v0.18.1** 기반입니다. 한국어 사이트 탐색과 야x콘(ydc), 야x닷컴(yas), Hitomi 플러그인을 함께 사용합니다.
+[원작 v0.18.1](https://github.com/twobirdsfly/Hentai-Park/releases/tag/v0.18.1)을 기반으로 한국어 홈과 탐색, 즐겨찾는 사이트, 야x콘(ydc)·야x닷컴(yas)·Hitomi 플러그인을 옮긴 iPhone·iPad·Mac용 시험판입니다. 소스에서 직접 빌드할 수 있습니다.
 
-[기존 Flutter판 설치 안내](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source) · [기존 Park Swift 안내](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift)
+[시험판 설치](#install-swift) · [기존 Park Swift 설치](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift) · [기존 Flutter판 설치](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source)
+
+## 야x콘(ydc) 0.1.9 업데이트
+
+- 기본 사이트 주소를 `yadongcon18.com`으로 갱신했습니다.
+- 재생할 때마다 영상 상세 페이지가 공개하는 `YDAPI_HOST`로 플레이어 서버를 선택합니다. 주소가 생략된 경우에는 `ydplay3`를 사용합니다.
+- 실제 요청으로 목록·상세·검색과 영상 두 편의 HLS 재생 목록을 확인했습니다. 다음 번호의 플레이어 서버로 바뀌는 경우는 모의 테스트했고, 0.1.9의 iPhone 실기기 재생은 아직 확인 전입니다.
+
+<a id="install-swift"></a>
+
+## iPhone·iPad·Mac에 설치하기
+
+Mac에 Xcode, Python 3, Rust, Node.js 24.22.3 및 pnpm 10.33.2를 준비한 뒤 아래 명령을 실행하세요.
+
+```sh
+git clone --branch test/ko-native-v0.18.1 --single-branch https://github.com/starrysccandy/Hentai-Park.git Hentai-Park-Swift-Test
+cd Hentai-Park-Swift-Test
+pnpm --dir clients/web install --frozen-lockfile
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-apple-darwin x86_64-apple-darwin
+python3 tools/build_apple_core.py
+open clients/apple/Park.xcodeproj
+```
+
+- **iPhone·iPad**에서는 Xcode에서 연결된 기기를 선택하세요. `HentaiPark` 타깃의 **Signing & Capabilities**에 본인의 Team과 Bundle Identifier를 지정한 뒤 **Product → Run**(⌘R)을 누릅니다. 기존 앱과 함께 설치하려면 시험판에 별도 Bundle Identifier를 지정하세요.
+- **Mac**에서는 실행 대상을 **My Mac**으로 선택한 뒤 **Product → Run**(⌘R)을 누릅니다.
+- **IPA·Mac ZIP**이 필요하면 기본 Bundle Identifier로 코어를 빌드한 뒤 `bash tools/package_apple.sh`를 실행하세요. 파일은 `test/distribution/`에 생성됩니다. iPhone·iPad용 IPA는 설치 전에 별도 서명이 필요합니다.
+
+이미 이 시험판을 사용 중이라면 새 빌드를 설치한 뒤 **야x콘(ydc) → 사이트 설정**에서 플러그인 버전을 확인하세요. 예전 버전이 표시되면 **기본 제공 버전으로 되돌리기**를 선택하고 변경 내용을 확인하면 앱에 포함된 0.1.9를 적용할 수 있습니다.
+
+---
+
+## 원작 프로젝트 안내
 
 <p align="center"><img src="docs/images/banner.svg" alt="HentaiPark · 18+" width="100%"></p>
 
