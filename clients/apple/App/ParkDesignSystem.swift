@@ -1243,6 +1243,7 @@ extension ParkPageHeader where Trailing == EmptyView {
     let totalLoaded: Int
     var hiddenCount: Int = 0
     let tr: (String) -> String
+    var autoLoad = true
     let loadMore: () -> Void
     @Environment(\.colorScheme) private var scheme
 
@@ -1279,7 +1280,7 @@ extension ParkPageHeader where Trailing == EmptyView {
                 } else {
                     ProgressView()
                         .padding(.vertical, ParkGap.s)
-                        .onAppear { loadMore() }
+                        .onAppear { if autoLoad { loadMore() } }
                 }
             } else if totalLoaded > 0 {
                 let base = tr("{value0} 部作品").replacingOccurrences(of: "{value0}", with: String(totalLoaded))

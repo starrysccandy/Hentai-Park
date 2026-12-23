@@ -117,6 +117,28 @@ public struct InstalledSite: Identifiable, Sendable {
   public struct Feed: Sendable {
     public let key: String
     fileprivate let defaults: Data
+
+    fileprivate init?(_ row: [String: Any]?) throws {
+      guard let row, let key = row["key"] as? String else { return nil }
+      self.key = key
+      var values: [String: Any] = [:]
+      for option in row["options"] as? [[String: Any]] ?? [] {
+        if let key = option["key"] as? String { values[key] = option["default"] }
+      }
+      defaults = try JSONSerialization.data(withJSONObject: values)
+    }
+
+    fileprivate static func latestVideo(source: String, manifest: String) throws -> Feed? {
+      let object = try JSONSerialization.jsonObject(with: Data(manifest.utf8)) as? [String: Any]
+      let feeds = object?["feeds"] as? [[String: Any]] ?? []
+      let keys = (source == "yas" ? ["index"] : []) + ["latest", "recent", "newest", "update", "new"]
+      for key in keys {
+        if let row = feeds.first(where: { $0["key"] as? String == key }) {
+          return try Feed(row)
+        }
+      }
+      return nil
+    }
   }
   public let key: String
   public let name: String?
@@ -132,6 +154,7 @@ public struct InstalledSite: Identifiable, Sendable {
   public let serviceDescription: String?
   public let vpnHint: Bool
   public let entryFeed: Feed?
+  public let latestVideoFeed: Feed?
   public let search: Bool?
   public let searchSuggestions: Bool
   let searchEnabled: Bool
@@ -170,7 +193,7 @@ public struct InstalledSite: Identifiable, Sendable {
   let reverseOnly: Bool?
   public var id: String { key }
 
-  fileprivate init(_ site: [String: Any]) throws {
+  fileprivate init(_ site: [String: Any], latestVideoFeed: Feed? = nil) throws {
     guard let id = site["key"] as? String, !id.isEmpty else { throw SiteReadError.malformed }
     key = id
     name = site["name"] as? String
@@ -215,15 +238,8 @@ public struct InstalledSite: Identifiable, Sendable {
     metadata = site["metadata"] as? Bool
     rankingCategories = site["rankingCategories"] as? [String] ?? []
     reverseOnly = site["reverseOnly"] as? Bool
-    if let feed = site["entryFeed"] as? [String: Any], let key = feed["key"] as? String {
-      var defaults: [String: Any] = [:]
-      for option in feed["options"] as? [[String: Any]] ?? [] {
-        if let key = option["key"] as? String { defaults[key] = option["default"] }
-      }
-      entryFeed = Feed(key: key, defaults: try JSONSerialization.data(withJSONObject: defaults))
-    } else {
-      entryFeed = nil
-    }
+    entryFeed = try Feed(site["entryFeed"] as? [String: Any])
+    self.latestVideoFeed = latestVideoFeed
   }
 }
 
@@ -983,14 +999,23 @@ extension ProgressSession {
     }
   }
 
-  public func installedSites(_ library: SourceLibrary) async throws -> [InstalledSite] {
+  public func installedSites(_ library: SourceLibrary, includeLatestVideoFeeds: Bool = false) async throws -> [InstalledSite] {
     let root = directory
     return try await run { _, request in
       let service = try library.service(directory: root, request: request)
       let value = try service.discoverySources(request: request)
       guard let rows = try JSONSerialization.jsonObject(with: Data(value.utf8)) as? [[String: Any]]
       else { throw SiteReadError.malformed }
-      return try rows.map(InstalledSite.init)
+      return try rows.map { row in
+        var latest: InstalledSite.Feed?
+        if includeLatestVideoFeeds, row["type"] as? String == "video",
+           row["category"] as? String != "live", row["enabled"] as? Bool != false,
+           row["restricted"] as? Bool != true, let key = row["key"] as? String,
+           let manifest = try? service.sourceManifest(source: key, request: request) {
+          latest = try? InstalledSite.Feed.latestVideo(source: key, manifest: manifest)
+        }
+        return try InstalledSite(row, latestVideoFeed: latest)
+      }
     }
   }
 
@@ -1172,7 +1197,7 @@ extension ProgressSession {
       method = .search
     } else if let key = feedKey ?? site.entryFeed?.key {
       if let options { request["options"] = options }
-      else if let feed = site.entryFeed, feed.key == key {
+      else if let feed = [site.entryFeed, site.latestVideoFeed].compactMap({ $0 }).first(where: { $0.key == key }) {
         request["options"] = try JSONSerialization.jsonObject(with: feed.defaults)
       }
       args = [key, request]

@@ -2136,10 +2136,20 @@ private struct HomeShelfHeight: EnvironmentKey {
     static let defaultValue: CGFloat = 0
 }
 
+private struct HomeScrollHeight: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+private enum HomeScrollSpace: Hashable { case viewport }
+
 private extension EnvironmentValues {
     var homeShelfHeight: CGFloat {
         get { self[HomeShelfHeight.self] }
         set { self[HomeShelfHeight.self] = newValue }
+    }
+    var homeScrollHeight: CGFloat {
+        get { self[HomeScrollHeight.self] }
+        set { self[HomeScrollHeight.self] = newValue }
     }
 }
 
@@ -2150,6 +2160,8 @@ private struct HomeShelfViewport: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.homeShelfHeight, size.width > size.height ? size.height : 0)
+            .environment(\.homeScrollHeight, size.height)
+            .coordinateSpace(name: HomeScrollSpace.viewport)
             .background(GeometryReader { area in
                 Color.clear.onAppear { size = area.size }
                     .onChange(of: area.size) { size = $0 }
@@ -2489,7 +2501,7 @@ struct HomeGenre: Identifiable {
                 let signposter = OSSignposter(subsystem: "com.hentaipark", category: "Discovery")
                 let interval = signposter.beginInterval("Site catalog load", id: signposter.makeSignpostID())
                 defer { signposter.endInterval("Site catalog load", interval) }
-                let values = try await session.installedSites(library)
+                let values = try await session.installedSites(library, includeLatestVideoFeeds: !classic)
                 let settings = try await session.privacySettings()
                 try Task.checkCancellation()
                 await displayOrder.loadScope(settings.discoveryContentScope, session: session)
@@ -2735,7 +2747,7 @@ struct HomeGenre: Identifiable {
                 }
             })
             .id(HomeVideoFeedID(genre: active, locale: locale, incognito: incognito, revision: feedRevision,
-                                sources: videos.map { $0.key + "|" + ($0.entryFeed?.key ?? "") }))
+                                sources: videos.map { $0.key + "|" + ($0.latestVideoFeed?.key ?? "") }))
         }
     }
 
@@ -2825,7 +2837,9 @@ private struct HomeVideoQueue {
 
         mutating func receive(_ result: SiteWorkPage) {
             let items = result.items + result.sections.flatMap(\.items)
-            buffer = items.filter { seen.insert($0.id).inserted }[...]
+            buffer = items.filter {
+                !$0.id.isEmpty && ($0.mediaKind == nil || $0.mediaKind == "video") && seen.insert($0.id).inserted
+            }[...]
             emptyPages = buffer.isEmpty ? emptyPages + 1 : 0
             cursor = result.cursor
             more = result.hasNext && emptyPages < 3
@@ -2837,14 +2851,12 @@ private struct HomeVideoQueue {
     static func sources(_ sections: DirectoryPolicy.Sections, dataSaver: Bool, hidden: Set<String>) -> [InstalledSite] {
         guard !dataSaver else { return [] }
         let eligible = (sections.favorites + sections.others).filter { site in
-            site.mediaType == "video" && site.detail &&
+            site.latestVideoFeed != nil && site.detail &&
                 ParkAspect.defaultAspect(mediaType: site.mediaType, category: site.category) == ParkAspect.landscape &&
                 DirectoryPolicy.previews(site, dataSaver: dataSaver, hidden: hidden)
         }
-        // Start the overview with regular videos, then bring in recordings and live streams.
-        let broadcast: Set<String> = ["recording", "live"]
-        return eligible.filter { !broadcast.contains($0.category ?? "") } +
-               eligible.filter { broadcast.contains($0.category ?? "") }
+        return eligible.filter { $0.category != "recording" } +
+               eligible.filter { $0.category == "recording" }
     }
 
     var pending: [Source] = []
@@ -2881,6 +2893,7 @@ private struct HomeVideoQueue {
     @ViewBuilder let recent: () -> Recent
     @ViewBuilder let section: (Int) -> Section
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.homeScrollHeight) private var viewportHeight
     @StateObject private var prompt = SitePrompt()
     @State private var selected: HomeVideoQueue.Card?
     @State private var queue = HomeVideoQueue()
@@ -2893,6 +2906,9 @@ private struct HomeVideoQueue {
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: ParkGap.l) {
+            Text(tr("最近更新")).font(.headline).accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("explore-latest-videos")
+                .accessibilityValue(tr("{value0} 部作品").replacingOccurrences(of: "{value0}", with: String(cards.count)))
             ForEach(Array(cards.enumerated()), id: \.element.id) { index, item in
                 card(item)
                 if index == 1 { recent() }
@@ -2915,9 +2931,18 @@ private struct HomeVideoQueue {
             }
             if completed != request || !queue.pending.isEmpty {
                 ParkAutoLoadFooter(hasNext: !queue.pending.isEmpty, loading: completed != request,
-                                   paused: queue.paused, error: nil, totalLoaded: cards.count, tr: tr) {
-                    if completed == request { request += 1 }
+                                   paused: queue.paused, error: nil, totalLoaded: cards.count, tr: tr,
+                                   autoLoad: false) {
+                    loadNext()
                 }
+                .background(GeometryReader { geometry in
+                    let frame = geometry.frame(in: .named(HomeScrollSpace.viewport))
+                    let visible = viewportHeight > 0 && frame.minY < viewportHeight && frame.maxY > 0
+                    let ready = visible && completed == request && !queue.paused && !queue.pending.isEmpty
+                    Color.clear
+                        .onAppear { if ready { loadNext() } }
+                        .onChange(of: ready) { if $0 { loadNext() } }
+                })
             } else if cards.isEmpty && queue.failed.isEmpty {
                 Text(tr("暂无内容")).foregroundStyle(.secondary)
             }
@@ -2945,7 +2970,11 @@ private struct HomeVideoQueue {
     }
 
     private func identity(_ site: InstalledSite) -> String {
-        "\(site.key)|\(site.entryFeed?.key ?? "")|\(locale)"
+        "\(site.key)|latest:\(site.latestVideoFeed?.key ?? "")|\(locale)"
+    }
+
+    private func loadNext() {
+        if completed == request { request += 1 }
     }
 
     private func load(_ token: Int) async {
@@ -2970,7 +2999,7 @@ private struct HomeVideoQueue {
         var cache: [String: [SiteWork]] = [:]
         if !incognito {
             for source in batch where source.page == 1 {
-                cache[source.site.key] = HomePreviewCache.load(site: source.site.key, identity: identity(source.site))
+                cache[source.site.key] = HomePreviewCache.load(site: source.site.key, identity: identity(source.site), latest: true)
             }
         }
         if completed < 0 {
@@ -2983,7 +3012,8 @@ private struct HomeVideoQueue {
         if retry != nil, let source = reads.first {
             pages[source.site.key] = try? await prompt.perform { ticket in
                 try await session.sitePage(library, site: source.site, keyword: "", page: source.page,
-                                           cursor: source.cursor, confirmation: ticket)
+                                           cursor: source.cursor, feedKey: source.site.latestVideoFeed?.key,
+                                           confirmation: ticket)
             }
         } else {
             await withTaskGroup(of: (String, SiteWorkPage?).self) { group in
@@ -2991,7 +3021,8 @@ private struct HomeVideoQueue {
                     group.addTask { [session, library] in
                         guard !Task.isCancelled else { return (source.site.key, nil) }
                         let page = try? await session.sitePage(library, site: source.site, keyword: "",
-                                                              page: source.page, cursor: source.cursor)
+                                                              page: source.page, cursor: source.cursor,
+                                                              feedKey: source.site.latestVideoFeed?.key)
                         return (source.site.key, page)
                     }
                 }
@@ -2999,7 +3030,7 @@ private struct HomeVideoQueue {
                     guard !Task.isCancelled else { group.cancelAll(); return }
                     pages[key] = page
                     if completed < 0, initial.isEmpty, let first = batch.first, first.site.key == key,
-                       let work = page?.items.first {
+                       let work = page?.items.first(where: { $0.mediaKind == nil || $0.mediaKind == "video" }) {
                         initial = [HomeVideoQueue.Card(site: first.site, work: work)]
                     }
                 }
@@ -3014,7 +3045,7 @@ private struct HomeVideoQueue {
             } else if let page = pages[site.key] {
                 source.receive(page)
                 if !incognito, source.page == 2, !source.buffer.isEmpty {
-                    HomePreviewCache.save(works: Array(source.buffer.prefix(40)), site: site.key, identity: identity(site))
+                    HomePreviewCache.save(works: Array(source.buffer.prefix(40)), site: site.key, identity: identity(site), latest: true)
                 }
                 ready.append(source)
             } else {
@@ -3027,6 +3058,7 @@ private struct HomeVideoQueue {
             }
         }
         next.append(ready)
+        if ready.isEmpty && !next.pending.isEmpty { next.paused = false }
         queue = next
         initial = []
         retry = nil
@@ -3219,14 +3251,17 @@ private struct HomePreviewCacheRecord: Codable {
 private enum HomePreviewCache {
     private static let prefix = "hentai-park.home-preview."
 
-    private static func key(_ site: String) -> String {
-        prefix + site.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!
+    private static func key(_ site: String, latest: Bool = false) -> String {
+        prefix + (latest ? "latest." : "") + site.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!
     }
 
-    static func clear(site: String) { UserDefaults.standard.removeObject(forKey: key(site)) }
+    static func clear(site: String) {
+        UserDefaults.standard.removeObject(forKey: key(site))
+        UserDefaults.standard.removeObject(forKey: key(site, latest: true))
+    }
 
-    static func load(site: String, identity: String) -> [SiteWork]? {
-        guard let data = UserDefaults.standard.data(forKey: key(site)),
+    static func load(site: String, identity: String, latest: Bool = false) -> [SiteWork]? {
+        guard let data = UserDefaults.standard.data(forKey: key(site, latest: latest)),
               let record = try? JSONDecoder().decode(HomePreviewCacheRecord.self, from: data),
               record.identity == identity,
               Date().timeIntervalSince(record.savedAt) <= 15 * 60 else { return nil }
@@ -3247,7 +3282,7 @@ private enum HomePreviewCache {
         }
     }
 
-    static func save(works: [SiteWork], site: String, identity: String) {
+    static func save(works: [SiteWork], site: String, identity: String, latest: Bool = false) {
         let items = works.prefix(40).map {
             HomePreviewCacheEntry(id: $0.id, title: $0.title, cover: $0.cover,
                 coverAspect: $0.coverAspect, coverBlurred: $0.coverBlurred, duration: $0.duration,
@@ -3255,7 +3290,7 @@ private enum HomePreviewCache {
                 badgeColor: $0.badgeColor, uploaded: $0.uploaded)
         }
         guard let data = try? JSONEncoder().encode(HomePreviewCacheRecord(savedAt: Date(), identity: identity, items: items)) else { return }
-        UserDefaults.standard.set(data, forKey: key(site))
+        UserDefaults.standard.set(data, forKey: key(site, latest: latest))
     }
 }
 
