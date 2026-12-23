@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="#choose-version">버전 선택</a> · <a href="https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift">Swift 설치</a> · <a href="#install-source">기존 버전 설치</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">원본 다운로드</a> · <a href="#screenshots">제품 소개</a> · <a href="#features">기능</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/starrysccandy/Hentai-Park/issues">문제 제보</a></p>
+<p align="center"><a href="#choose-version">버전 선택</a> · <a href="#swift-test-v0181">Swift v0.18.1 시험판</a> · <a href="#install-source">기존 버전 설치</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">원본 다운로드</a> · <a href="#screenshots">제품 소개</a> · <a href="#features">기능</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/starrysccandy/Hentai-Park/issues">문제 제보</a></p>
 
 > **18+** 현지 법률이 허용하는 성인만 이용할 수 있습니다. 콘텐츠는 외부 사이트에서 제공하며 HentaiPark는 원본 콘텐츠를 호스팅하지 않습니다.
 
@@ -20,20 +20,29 @@
 
 ## 설치할 버전 고르기
 
-iPhone·iPad에서는 **Swift**와 **기존 Flutter** 중 원하는 쪽을 선택하세요. Mac에서는 Swift 앱을 설치하거나 브라우저로 웹 버전을 사용할 수 있습니다.
+iPhone·iPad에서는 **Swift 시험판**, **기존 Swift**, **Flutter** 중 원하는 버전을 선택하세요. Mac에서는 Swift 앱을 설치하거나 브라우저로 웹 버전을 사용할 수 있습니다.
 
 | 버전 | 소스 브랜치 | 이런 분께 권합니다 | 설치 안내 |
 | --- | --- | --- | --- |
+| **Park Swift 시험판** · v0.18.1 기반 | [`test/ko-native-v0.18.1`](https://github.com/starrysccandy/Hentai-Park/tree/test/ko-native-v0.18.1) | 최신 Swift 기반과 야x콘(ydc) 플레이어 주소 자동 확인을 써보고 싶다면 | [iPhone·iPad·Mac 시험판 빌드](https://github.com/starrysccandy/Hentai-Park/blob/test/ko-native-v0.18.1/README.md#install-swift) |
 | **Park Swift** · 0.17.1 기반 | [`preview/ko-native`](https://github.com/starrysccandy/Hentai-Park/tree/preview/ko-native) | 홈에서 사이트 순서를 직접 바꾸고, 탐색에서 여러 사이트의 영상을 카드로 넘겨 보고 싶다면 | [iPhone·iPad와 Mac에 Swift 설치](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift) |
 | **기존 HentaiPark** · Flutter 0.15.6 기반 | [`main`](https://github.com/starrysccandy/Hentai-Park/tree/main) | 기존 화면과 사용 방식을 유지하거나 Android에서 이용하려면 | [Flutter 소스 받기](#install-source) · [iOS 빌드 92](#build-ios) · [Android APK](#build-android) |
 
-두 버전은 표에 표시된 브랜치에서 각각 관리합니다. Park Swift의 **야x닷컴(yas) 재생 수정**은 `preview/ko-native`에 반영됐으며, iPhone에서 빌드 107로 재생을 확인했습니다. [수정 커밋 `9b967e0`](https://github.com/starrysccandy/Hentai-Park/commit/9b967e002541f58bd3ab642f159c65b8ad6261f5)
+기존 Park Swift의 **야x닷컴(yas) 재생 수정**은 `preview/ko-native`에 반영됐으며, iPhone에서 빌드 107로 재생을 확인했습니다. [수정 커밋 `9b967e0`](https://github.com/starrysccandy/Hentai-Park/commit/9b967e002541f58bd3ab642f159c65b8ad6261f5)
 
 **다른 환경** · [Mac에서 웹으로 실행](#build-macos) · [Windows 설치](#build-windows)
 
-두 수정판은 소스에서 직접 빌드합니다. 이 페이지의 **원본 다운로드**는 [원작자 배포 페이지](https://github.com/twobirdsfly/Hentai-Park/releases/latest)로 연결됩니다.
+수정판은 소스에서 직접 빌드합니다. 이 페이지의 **원본 다운로드**는 [원작자 배포 페이지](https://github.com/twobirdsfly/Hentai-Park/releases/latest)로 연결됩니다.
 
 > **두 앱을 함께 쓰려면** iPhone·iPad에 Swift 앱을 설치하기 전에 [서명 설정](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#swift-ios)에서 기존 Flutter 앱과 다른 Bundle Identifier를 지정하세요. 두 앱의 데이터는 따로 저장됩니다.
+
+<a id="swift-test-v0181"></a>
+
+### Park Swift v0.18.1 시험판 · 야x콘(ydc) 0.1.9
+
+한국어 홈과 탐색, 즐겨찾는 사이트, 야x콘(ydc)·야x닷컴(yas)·Hitomi 플러그인을 [원작 v0.18.1](https://github.com/twobirdsfly/Hentai-Park/releases/tag/v0.18.1)에 옮겼습니다. **야x콘(ydc)**의 기본 사이트 주소를 18번 도메인으로 갱신했고, 영상 상세 페이지에 공개된 플레이어 주소를 재생할 때마다 확인하도록 변경했습니다. 실제 영상 두 편에서 HLS 재생 목록을 확인했습니다.
+
+[시험판 변경 내용 및 설치 방법](https://github.com/starrysccandy/Hentai-Park/blob/test/ko-native-v0.18.1/README.md)
 
 <a id="swift-preview"></a>
 
