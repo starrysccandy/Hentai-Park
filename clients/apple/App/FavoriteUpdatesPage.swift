@@ -38,13 +38,11 @@ import SwiftUI
         }
       } else {
         VStack(alignment: .leading) {
-          HStack {
-            Button(tr("返回"), action: back)
-            Text(tr("书库更新")).font(.headline)
-            Spacer()
-            Button(tr("筛选")) { showFilters.toggle() }
-          }.padding(.horizontal)
-          List {
+          ParkPageHeader(title: tr("书库更新"), tr: tr, back: back) {
+            Button { showFilters.toggle() } label: { Label(tr("筛选"), systemImage: "line.3.horizontal.decrease.circle") }
+              .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+          }
+          ParkList {
             if let data {
               Picker(tr("分类"), selection: $category) {
                 Text(tr("全部")).tag(nil as Int64?)

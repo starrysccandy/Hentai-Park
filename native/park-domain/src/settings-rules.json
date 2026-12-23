@@ -35,6 +35,8 @@
   "homeCategories": "strings",
   "homeDimension": {"choices": ["all", "twoD", "threeD"]},
   "homeExpandedDomains": "strings",
+  "discoveryContentScope": {"choices": ["all", "ko"]},
+  "favoriteSites": "strings",
   "homeHiddenSources": "strings",
   "homeMedia": {"choices": ["all", "image", "video", "voice", "other"]},
   "imageConcurrency": {"range": [2, 12], "integer": true},

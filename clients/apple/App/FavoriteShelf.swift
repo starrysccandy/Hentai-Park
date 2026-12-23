@@ -26,19 +26,18 @@ private extension View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            HStack {
-                Button(tr("返回"), action: back)
-                Text(tr("管理分类")).font(.headline)
-                Spacer()
-                Button(tr("新建分类")) { edit(nil) }.disabled(rows == nil)
-            }.padding()
+            ParkPageHeader(title: tr("管理分类"), tr: tr, back: back) {
+                Button { edit(nil) } label: {
+                    Image(systemName: "plus").frame(width: 44, height: 44)
+                }.disabled(rows == nil).accessibilityLabel(tr("新建分类"))
+            }
             if let message { Text(tr(message)).padding(.horizontal) }
             if let rows {
                 if rows.isEmpty {
                     Text(tr("还没有分类")).padding()
                     Text(tr("分类用于整理收藏和下载；一部作品可以同时属于多个分类")).padding(.horizontal)
                 }
-                List {
+                ParkList {
                     ForEach(rows, id: \.id) { row in
                         HStack {
                             VStack(alignment: .leading) {
@@ -69,14 +68,11 @@ private extension View {
             } catch { if !Task.isCancelled { message = "加载失败"; rows = nil } }
         }
         .onReceive(NotificationCenter.default.publisher(for: .parkFavoritesChanged)) { _ in revision += 1 }
-        .sheet(isPresented: $editing) {
+        .parkSheet(isPresented: $editing) {
             VStack(alignment: .leading, spacing: 16) {
-                Text(tr(target == nil ? "新建分类" : "重命名分类")).font(.headline)
+                ParkPageHeader(title: tr(target == nil ? "新建分类" : "重命名分类"), tr: tr, back: { editing = false }).keyboardShortcut(.cancelAction)
                 TextField(tr("分类"), text: $draft).textFieldStyle(.roundedBorder).onSubmit(save)
-                HStack {
-                    Button(tr("取消"), role: .cancel) { editing = false }
-                    Button(tr("确定"), action: save).keyboardShortcut(.defaultAction)
-                }
+                Button(tr("确定"), action: save).buttonStyle(ParkPrimaryButtonStyle()).keyboardShortcut(.defaultAction)
             }.padding()
         }
         .alert(tr("删除分类「{value0}」？").replacingOccurrences(of: "{value0}", with: target?.name ?? ""), isPresented: $deleting) {
@@ -137,7 +133,11 @@ private extension View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            Text(tr("迁移到其他站点")).font(.headline)
+            ParkPageHeader(title: tr("迁移到其他站点"), tr: tr, back: {
+                if choice != nil { choice = nil; failed = false }
+                else if site != nil { site = nil; results = nil; failed = false }
+                else { cancel() }
+            })
             Text(work.title)
             if let site, let choice {
                 Text(site.name ?? site.key)
@@ -150,7 +150,6 @@ private extension View {
                     Button(tr("复制")) { apply(site, choice, remove: false) }
                     Button(tr("迁移")) { apply(site, choice, remove: true) }
                 }
-                Button(tr("返回")) { self.choice = nil; failed = false }
             } else if let site {
                 Text(site.name ?? site.key)
                 HStack {
@@ -172,10 +171,9 @@ private extension View {
                         }.buttonStyle(.plain)
                     }.parkPageSurface()
                 }
-                Button(tr("返回")) { self.site = nil; results = nil; failed = false }
             } else if let sites {
                 if sites.isEmpty { Text(tr("没有找到")) }
-                List(sites) { target in Button(target.name ?? target.key) {
+                ParkList(sites) { target in Button(target.name ?? target.key) {
                     site = target; term = work.title; request += 1
                 } }
             }
@@ -184,7 +182,7 @@ private extension View {
                 Text(tr("加载失败"))
                 if choice == nil { Button(tr("重试")) { request += 1 } }
             }
-            Button(tr("取消"), action: cancel)
+            if site != nil { Button(tr("取消"), action: cancel) }
         }
         .padding().shelfSheetSize().disabled(busy).interactiveDismissDisabled(busy)
         .siteConfirmation(prompt, tr: tr)
@@ -451,7 +449,7 @@ private extension View {
                             .frame(width: 46, height: 64)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(work.title)
-                                    .font(.system(.body, design: .serif).weight(.medium))
+                                    .font(.body.weight(.semibold))
                                     .foregroundColor(ParkPalette.onSurface(scheme))
                                     .lineLimit(textSize.isAccessibilityCategory ? nil : 2)
                                     .multilineTextAlignment(.leading)
@@ -756,28 +754,8 @@ enum DownloadTileAction: Equatable {
                     .padding(.horizontal, ParkGap.page)
                 }
             } else {
-                HStack(spacing: ParkGap.s) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.footnote)
-                            .foregroundColor(ParkPalette.onSurfaceVariant(scheme))
-                        TextField(tr("搜索"), text: $options.term)
-                            .textFieldStyle(.plain)
-                            .accessibilityIdentifier("shelf-search")
-                        if !options.term.isEmpty {
-                            Button {
-                                options.term = ""
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundColor(ParkPalette.onSurfaceVariant(scheme))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(tr("清空"))
-                        }
-                    }
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 36)
-                    .background(Capsule().fill(ParkPalette.surfaceHigh(scheme)))
+                HStack(spacing: 3) {
+                    ParkSearchBox(title: tr("搜索"), tr: tr, text: $options.term, identifier: "shelf-search")
 
                     Button {
                         let next = !options.grid
@@ -790,10 +768,9 @@ enum DownloadTileAction: Equatable {
                         }
                     } label: {
                         Image(systemName: options.grid ? "list.bullet" : "square.grid.2x2")
-                            .font(.subheadline)
+                            .font(.title3)
                             .foregroundColor(ParkPalette.onSurface(scheme))
-                            .frame(width: 36, height: 36)
-                            .background(Circle().fill(ParkPalette.surfaceHigh(scheme)))
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(tr(options.grid ? "切换为列表" : "切换为网格"))
@@ -803,13 +780,13 @@ enum DownloadTileAction: Equatable {
                         failed = false; panel = .filters
                     } label: {
                         Image(systemName: hasActiveFilters ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                            .font(.subheadline)
+                            .font(.title3)
                             .foregroundColor(hasActiveFilters ? .accentColor : ParkPalette.onSurface(scheme))
                             .frame(width: 36, height: 36)
                             .background(Circle().fill(hasActiveFilters ? Color.accentColor.opacity(0.15) : ParkPalette.surfaceHigh(scheme)))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(tr("筛选与排序"))
+                    .accessibilityLabel(tr("筛选与排序")).accessibilityIdentifier("shelf-filters")
 
                     Menu {
                         Button { options.selecting = true } label: {
@@ -835,11 +812,10 @@ enum DownloadTileAction: Equatable {
                             }
                         }
                     } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .font(.subheadline)
+                        Image(systemName: "ellipsis").rotationEffect(.degrees(90))
+                            .font(.title3)
                             .foregroundColor(ParkPalette.onSurface(scheme))
-                            .frame(width: 36, height: 36)
-                            .background(Circle().fill(ParkPalette.surfaceHigh(scheme)))
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .accessibilityLabel(tr("更多"))
                 }
@@ -882,7 +858,7 @@ enum DownloadTileAction: Equatable {
             }
         }
         .disabled(working)
-        .sheet(item: $panel) { sheet in
+        .parkSheet(item: $panel) { sheet in
             switch sheet {
             case .filters: filterPanel
             case .categories: categoryPanel
@@ -902,8 +878,9 @@ enum DownloadTileAction: Equatable {
     }
 
     private var filterPanel: some View {
-        VStack {
-            Form {
+        VStack(spacing: 0) {
+            ParkPageHeader(title: tr("筛选与排序"), tr: tr, back: { panel = nil })
+            ParkForm {
                 TextField(tr("搜索"), text: $searchDraft)
                 Picker(tr("分类"), selection: $categoryDraft) {
                     Text(tr("全部分类")).tag(nil as Int64?)
@@ -940,7 +917,6 @@ enum DownloadTileAction: Equatable {
             }
             if failed { Text(tr("保存失败，请重试")) }
             HStack {
-                Button(tr("取消")) { panel = nil }
                 Button(tr("完成")) {
                     working = true
                     Task {
@@ -951,13 +927,14 @@ enum DownloadTileAction: Equatable {
                             failed = false; panel = nil
                         } catch { failed = true }
                     }
-                }
-            }
-        }.padding().shelfSheetSize().disabled(working).interactiveDismissDisabled()
+                }.buttonStyle(ParkPrimaryButtonStyle())
+            }.padding(ParkGap.page)
+        }.padding(.top, 6).shelfSheetSize().disabled(working).interactiveDismissDisabled()
     }
     private var categoryPanel: some View {
         VStack {
-            List(options.categories, id: \.id) { row in
+            ParkPageHeader(title: tr("分类"), tr: tr, back: { panel = nil })
+            ParkList(options.categories, id: \.id) { row in
                 Button(row.name) { apply(.addCategory(id: row.id)) }
             }
             TextField(tr("新建分类"), text: $name)
@@ -970,7 +947,6 @@ enum DownloadTileAction: Equatable {
                 }
             }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             if failed { Text(tr("保存失败，请重试")) }
-            Button(tr("取消")) { panel = nil }
         }.padding().shelfSheetSize().disabled(working)
     }
 

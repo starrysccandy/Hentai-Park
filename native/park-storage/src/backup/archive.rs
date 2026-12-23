@@ -139,7 +139,11 @@ pub fn set_home_membership(
     entry: String,
     enabled: bool,
 ) -> Result<Vec<String>> {
-    if !matches!(name, "homeHiddenSources" | "homeExpandedDomains") || entry.is_empty() {
+    if !matches!(
+        name,
+        "homeHiddenSources" | "homeExpandedDomains" | "favoriteSites"
+    ) || entry.is_empty()
+    {
         return Err(Error::Invalid);
     }
     set_membership(root, name, entry, enabled)
@@ -442,4 +446,69 @@ pub(super) fn automatic_with_snapshot(
     store_json(root, "settings.json", &settings.into())?;
     fs::remove_file(root.join(pending))?;
     Ok(path.file_name().and_then(|p| p.to_str()).map(str::to_owned))
+}
+
+#[cfg(test)]
+mod directory_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn directory_preferences_round_trip() {
+        crate::privacy::install(vec![7; 32]).unwrap();
+        let source = tempfile::tempdir().unwrap();
+        let dest = tempfile::tempdir().unwrap();
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE restore_checkpoints(id INTEGER PRIMARY KEY, token TEXT)")
+            .unwrap();
+        assert!(park_domain::settings::valid(
+            "favoriteSites",
+            &json!(["two", "one"])
+        ));
+        assert!(park_domain::settings::valid(
+            "discoveryContentScope",
+            &json!("all")
+        ));
+        assert!(!park_domain::settings::valid(
+            "discoveryContentScope",
+            &json!("unknown")
+        ));
+        for key in ["two", "one", "two"] {
+            set_home_membership(source.path(), "favoriteSites", key.into(), true).unwrap();
+        }
+        set_preferences(
+            source.path(),
+            [("discoveryContentScope".into(), json!("all"))],
+        )
+        .unwrap();
+        let mut bytes = Vec::new();
+        super::super::write(
+            &db,
+            source.path(),
+            &mut bytes,
+            Scope::Manual,
+            false,
+            true,
+            false,
+            || false,
+        )
+        .unwrap();
+        let imported =
+            super::super::Import::read(dest.path(), bytes.as_slice(), |_, _| unreachable!())
+                .unwrap();
+        recovery::apply(
+            dest.path(),
+            &mut db,
+            imported.files,
+            imported.cookies,
+            None,
+            |_| Ok(()),
+        )
+        .unwrap();
+        let restored = read_json(&dest.path().join("settings.json"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(restored["favoriteSites"], json!(["two", "one"]));
+        assert_eq!(restored["discoveryContentScope"], "all");
+    }
 }

@@ -309,6 +309,7 @@ impl NativeHost {
                     }
                 }
             })?;
+        self.transport.observe_plugin_status(&self.owner, &response.url, response.status.as_u16());
         let body = if args["responseType"].as_str() == Some("base64") {
             BASE64_STANDARD.encode(response.body)
         } else {
@@ -558,6 +559,7 @@ impl NativeHost {
         if let Some(scope) = call.read_scope.as_ref().filter(|_| final_url != url) {
             scope.browser_read(&final_url, &method, body.is_some(), &self.session)?;
         }
+        self.transport.observe_plugin_status(&self.owner, &final_url, status as u16);
         let encoded = response["bodyBase64"].as_str().ok_or(Error::Network)?;
         if encoded.len() > 22_369_624 {
             return Err(Error::Limit);

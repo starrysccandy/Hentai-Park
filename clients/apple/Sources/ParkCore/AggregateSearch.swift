@@ -3,6 +3,7 @@ import CoreFoundation
 
 public struct SiteQuerySuggestion: Sendable {
   public let keyword, label, subtitle: String
+  public let appendable: Bool
 }
 
 extension SiteWork {
@@ -62,7 +63,7 @@ extension ProgressSession {
     var seen=Set<String>(),found=[SiteQuerySuggestion]()
     for row in rows {
       guard let k=row["keyword"] as? String,!k.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,seen.insert(k).inserted else{continue}
-      found.append(SiteQuerySuggestion(keyword:k,label:row["label"] as? String ?? k,subtitle:row["subtitle"] as? String ?? ""))
+      found.append(SiteQuerySuggestion(keyword:k,label:row["label"] as? String ?? k,subtitle:row["subtitle"] as? String ?? "",appendable:row["appendable"] as? Bool == true))
       if found.count==20 {break}
     }
     return found

@@ -73,9 +73,8 @@ import UIKit
   }
   var body: some View {
     VStack(alignment: .leading) {
-      Button(tr("返回"), action: back)
-      List {
-        Text(work.title).font(.headline)
+      ParkPageHeader(title: work.title, tr: tr, back: back)
+      ParkList {
         if let list {
           if list.entries.isEmpty { Text(tr("暂无游戏资源")) }
           ForEach(list.entries) { resource in
@@ -302,7 +301,7 @@ import UIKit
   @State private var sharing = false
   var body: some View {
     Button(label) { sharing = true }
-      .sheet(isPresented: $sharing) { FileActivityView(url: url) { sharing = false } }
+      .parkSheet(isPresented: $sharing) { FileActivityView(url: url) { sharing = false } }
   }
 }
 private struct FileActivityView: UIViewControllerRepresentable {
@@ -328,7 +327,7 @@ private struct FileActivityView: UIViewControllerRepresentable {
   var body: some View {
     Button(label) { export(url) }.disabled(busy)
       #if os(iOS)
-      .sheet(isPresented: $exporting) { GameExportPicker(url: url) }
+      .parkSheet(isPresented: $exporting) { GameExportPicker(url: url) }
       #endif
     if failed { Text(tr("操作失败，请重试")) }
   }

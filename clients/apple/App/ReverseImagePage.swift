@@ -272,7 +272,7 @@ private struct ReverseCropView:View {
       catch{if !Task.isCancelled {initializationFailed=true}}
     }
     #if os(iOS)
-    .sheet(isPresented:$choosing) { ReversePhotoPicker { result in
+    .parkSheet(isPresented:$choosing) { ReversePhotoPicker { result in
       choosing=false;guard let result else{return}
       switch result {case .success(let p): replace(p);case .failure:note="图片无法处理"}
     }}
@@ -282,15 +282,15 @@ private struct ReverseCropView:View {
       do {replace(try SearchInputPicture.from(url))} catch {note="图片无法处理"}
     }
     #endif
-    .sheet(isPresented:$cropping) {if let input {ReverseCropView(input:input,tr:tr,cancel:{cropping=false}){img in
+    .parkSheet(isPresented:$cropping) {if let input {ReverseCropView(input:input,tr:tr,cancel:{cropping=false}){img in
       do {replace(try SearchInputPicture.encode(img));cropping=false}catch{note="图片无法处理";cropping=false}
     }}}
     .alert(tr("图片反搜上传"),isPresented:Binding(get:{!targets.isEmpty},set:{if !$0 {targets=[]}}),presenting:targets){ ids in
       Button(tr("取消"),role:.cancel){}
       Button(tr("开始反搜")) { submit(ids) }.accessibilityIdentifier("reverse-confirm")
     } message:{ids in Text(tr("点击搜索后，图片会上传至所选服务；请勿上传私人或敏感图片")+"\n"+ids.compactMap{key in engines.first(where:{$0.key==key}).map{$0.name ?? key}}.joined(separator:"、"))}
-    .sheet(isPresented:$showHistory){historyView}
-    .sheet(item:$detail){item in matchView(item.row)}
+    .parkSheet(isPresented:$showHistory){historyView}
+    .parkSheet(item:$detail){item in matchView(item.row)}
     .onChange(of:incognito){_ in clearInFlight()}
     .onDisappear{clearInFlight()}
   }
@@ -370,29 +370,30 @@ private struct ReverseCropView:View {
     }
   }
   private func matchView(_ row:AppleReverseResult)->some View {
-    List {
-      Button(tr("返回")){detail=nil}
-      Text(row.title).font(.headline)
-      if let d=row.description {Text(d)}
-      if row.uncertain==true {Text(tr("服务标记为低可信候选，请核对"))}
-      if let rank=row.similarity {Text(tr("相似度 {score}%").replacingOccurrences(of:"{score}",with:String(rank)))}
-      if let episode=row.episode {Text(tr("第 {episode} 集").replacingOccurrences(of:"{episode}",with:episode))}
-      if let start=row.from {Text(verbatim: row.to.map { String(format:"%.1f s – %.1f s",start,$0) } ?? String(format:"%.1f s",start))}
-      ForEach(row.details.keys.sorted(),id:\.self) {key in
-        if let value=row.details[key] {VStack(alignment:.leading){Text(key).font(.caption);Text(value).textSelection(.enabled)}}
+    VStack(spacing: 0) {
+      ParkPageHeader(title: row.title, tr: tr, back: { detail = nil })
+      ParkList {
+        if let d=row.description {Text(d)}
+        if row.uncertain==true {Text(tr("服务标记为低可信候选，请核对"))}
+        if let rank=row.similarity {Text(tr("相似度 {score}%").replacingOccurrences(of:"{score}",with:String(rank)))}
+        if let episode=row.episode {Text(tr("第 {episode} 集").replacingOccurrences(of:"{episode}",with:episode))}
+        if let start=row.from {Text(verbatim: row.to.map { String(format:"%.1f s – %.1f s",start,$0) } ?? String(format:"%.1f s",start))}
+        ForEach(row.details.keys.sorted(),id:\.self) {key in
+          if let value=row.details[key] {VStack(alignment:.leading){Text(key).font(.caption);Text(value).textSelection(.enabled)}}
+        }
+        if let target=row.url.flatMap(URL.init(string:)),["http","https"].contains(target.scheme?.lowercased() ?? ""),target.host != nil,target.user==nil,target.password==nil {
+          Button(tr("打开原站")) {openURL(target){if !$0 {note="无法打开原站"}}}
+        }
+        if let word=row.keyword,!word.isEmpty {Button(tr("搜索资源")){detail=nil;keyword=word}}
+        ForEach(Array(row.images.enumerated()),id:\.offset) {_,image in Button(image.label ?? tr("查看图片")){picture = .init(url:image.url)}}
       }
-      if let target=row.url.flatMap(URL.init(string:)),["http","https"].contains(target.scheme?.lowercased() ?? ""),target.host != nil,target.user==nil,target.password==nil {
-        Button(tr("打开原站")) {openURL(target){if !$0 {note="无法打开原站"}}}
-      }
-      if let word=row.keyword,!word.isEmpty {Button(tr("搜索资源")){detail=nil;keyword=word}}
-      ForEach(Array(row.images.enumerated()),id:\.offset) {_,image in Button(image.label ?? tr("查看图片")){picture = .init(url:image.url)}}
-    }.sheet(item:$picture){item in ReversePreview(address:item.url,tr:tr,close:{picture=nil})}
+    }.parkSheet(item:$picture){item in ReversePreview(address:item.url,tr:tr,close:{picture=nil})}
   }
   private var historyView:some View {
     VStack {
-      HStack{Button(tr("返回")){showHistory=false};Text(tr("反搜历史")).font(.headline);Spacer()
+      ParkPageHeader(title: tr("反搜历史"), tr: tr, back: { showHistory = false }) {
         Button(tr("清空反搜历史"),role:.destructive){erase=history.map(\.id)}.disabled(history.isEmpty)}
-      List{
+      ParkList{
         if historyProblem {Button(tr("重试")) {Task{await readHistory()}}}
         else if history.isEmpty {Text(tr("暂无反搜历史"))}
         ForEach(history,id:\.id){entry in
@@ -427,7 +428,7 @@ private struct ReversePreview:View {
   @State private var attempt=0
   var body:some View {
     VStack {
-      Button(tr("返回"),action:close)
+      ParkBackButton(tr: tr, action: close)
       if let image {
         GeometryReader { proxy in
           let size=proxy.size

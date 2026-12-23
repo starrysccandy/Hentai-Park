@@ -41,12 +41,9 @@ import SwiftUI
 
     var body: some View {
         VStack(alignment: .leading) {
-            HStack {
-                Button(tr("返回"), action: close).keyboardShortcut(.cancelAction)
-                Text((site.name ?? site.key) + " · " + tr("相册")).font(.headline)
-                Spacer()
+            ParkPageHeader(title: (site.name ?? site.key) + " · " + tr("相册"), tr: tr, back: close) {
                 Button(tr("刷新")) { fetch(reset: true) }.keyboardShortcut("r", modifiers: .command)
-            }
+            }.keyboardShortcut(.cancelAction)
             HStack {
                 Picker(tr("媒体类型"), selection: $media) {
                     Text(tr("全部")).tag("all"); Text(tr("照片")).tag("image"); Text(tr("视频")).tag("video")
@@ -123,10 +120,10 @@ import SwiftUI
         }
         .onChange(of: dates) { _ in fillEmptyFilter() }.onChange(of: media) { _ in fillEmptyFilter() }
         .siteConfirmation(prompt, tr: tr)
-        .sheet(isPresented: $pickingDates) {
+        .parkSheet(isPresented: $pickingDates) {
             AlbumDates(dates: dates, tr: tr) { dates = $0; pickingDates = false }
         }
-        .sheet(item: $selected) { entry in
+        .parkSheet(item: $selected) { entry in
             AlbumDestination(session: session, library: library, site: site, entry: entry, locale: locale,
                              incognito: incognito, tr: tr, close: { selected = nil })
         }
@@ -155,14 +152,11 @@ import SwiftUI
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(tr("日期范围")).font(.headline)
+            ParkPageHeader(title: tr("日期范围"), tr: tr, back: { dismiss() }).keyboardShortcut(.cancelAction)
             DatePicker(tr("开始日期"), selection: $start, displayedComponents: .date)
             DatePicker(tr("结束日期"), selection: $end, displayedComponents: .date)
-            HStack {
-                Button(tr("取消")) { dismiss() }.keyboardShortcut(.cancelAction)
-                Spacer()
-                Button(tr("确定")) { apply(start...end) }.disabled(start > end).keyboardShortcut(.defaultAction)
-            }
+            Button(tr("确定")) { apply(start...end) }.buttonStyle(ParkPrimaryButtonStyle())
+                .disabled(start > end).keyboardShortcut(.defaultAction)
         }.padding()
     }
 }

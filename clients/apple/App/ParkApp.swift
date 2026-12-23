@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import ParkCore
+import os
 import ImageIO
 import LocalAuthentication
 #if os(iOS)
@@ -408,7 +409,7 @@ private struct ScreenCapture: UIViewRepresentable {
 }
 #endif
 
-private let librarySections = ["发现", "收藏", "下载", "我的"]
+private let librarySections = ["主页", "收藏", "下载", "我的", "发现"]
 
 @MainActor
 private final class LibraryModel: ObservableObject {
@@ -472,7 +473,9 @@ private enum LibraryDestination {
     case tavernHistory(String)
     case sites, manageSites, localTavern, search, subscriptions, updates(Int64?), rankings, recordings, categories
     case settings(AppleSettingsSection)
-    case site(InstalledSite)
+    case site(InstalledSite), siteSearch(InstalledSite)
+    case scopedRankings(String?, String?)
+    case arrangeFavorites
     case domainSearch(String)
     case references(String, [InstalledSite])
     case work(LibraryWork), chapter(ChapterKey)
@@ -503,7 +506,14 @@ private enum LibraryDestination {
     @State private var showingComicExports = false
     @State private var scheduledBackupFailed = false
     private let labels = librarySections
-    private let symbols = ["safari", "heart", "arrow.down.circle", "person.crop.circle"]
+    private let symbols = ["house", "heart", "arrow.down.circle", "person.crop.circle", "safari"]
+    private let sectionOrder = [0, 4, 1, 2, 3]
+    @State private var homeGenre = "all"
+    @State private var exploreGenre = "all"
+    @State private var homeFilters = false
+    @State private var exploreFilters = false
+    @StateObject private var homeTranslation = TranslationPage()
+    @StateObject private var exploreTranslation = TranslationPage()
     @Environment(\.sizeCategory) private var textSize
     @Environment(\.scenePhase) private var phase
     #if os(iOS)
@@ -534,7 +544,7 @@ private enum LibraryDestination {
                 HStack(spacing: 0) {
                     if hasSidebar {
                         List {
-                            ForEach(labels.indices, id: \.self) { index in
+                            ForEach(sectionOrder, id: \.self) { index in
                                 Button { choose(index) } label: { rootLabel(index) }
                                     .accessibilityAddTraits(group == index ? [.isSelected] : [])
                             }
@@ -631,7 +641,7 @@ private enum LibraryDestination {
 
     private var sectionPicker: some View {
         Picker(access.tr("书库"), selection: selection) {
-            ForEach(labels.indices, id: \.self) { index in Text(access.tr(labels[index])).tag(index) }
+            ForEach(sectionOrder, id: \.self) { index in Text(access.tr(labels[index])).tag(index) }
         }.pickerStyle(.segmented).labelsHidden().padding()
     }
 
@@ -651,7 +661,7 @@ private enum LibraryDestination {
                 } label: { EmptyView() }
                 .accessibilityHidden(true)
                 TabView(selection: selection) {
-                    ForEach(labels.indices, id: \.self) { index in
+                    ForEach(sectionOrder, id: \.self) { index in
                         // Keep one tab per section even when the loading state changes its child views.
                         VStack(spacing: 0) { section(index) }
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -883,7 +893,7 @@ private enum LibraryDestination {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .parkPageSurface()
-        } else if index == 0, let rows = model.works {
+        } else if (index == 0 || index == 4), let rows = model.works {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     discoveryHeader
@@ -901,7 +911,14 @@ private enum LibraryDestination {
                         }
                     }
                     if let session = model.session, let library = InstalledSources.library {
-                        HomeSiteGroups(session: session, library: library, interests: access.privacy?.homeCategories ?? [],
+                        HomeSiteGroups(classic: index == 0, translation: index == 0 ? homeTranslation : exploreTranslation,
+                            revealBlocked: false, genre: index == 0 ? $homeGenre : $exploreGenre,
+                            showingFilters: index == 0 ? $homeFilters : $exploreFilters,
+                            subscriptions: { destination = .subscriptions }, allSites: { destination = .sites },
+                            manage: { destination = $0 ? .arrangeFavorites : .manageSites },
+                            searchSite: { destination = .siteSearch($0) }, rankings: { destination = .scopedRankings($0, $1) },
+                            scopeChanged: { _ in }, recent: { EmptyView() },
+                            session: session, library: library, interests: access.privacy?.homeCategories ?? [],
                             locale: access.locale, incognito: access.privacy?.incognito == true, revision: homeRefresh, tr: access.tr,
                             history: { presentedHistory = .domain($0) }, search: { destination = .domainSearch($0) },
                             references: { destination = .references($0, $1) },
@@ -1129,6 +1146,14 @@ private enum LibraryDestination {
                                 tr: access.tr, back: back, category: scope).id(scope)
         } else if case .subscriptions? = route.wrappedValue, let session = model.session {
             SubscriptionPage(session: session, locale: access.locale, incognito: access.privacy?.incognito == true, tr: access.tr, back: back)
+        } else if case .scopedRankings(let category, let key)? = route.wrappedValue, let session = model.session {
+            ChartPage(session: session, locale: access.locale, incognito: access.privacy?.incognito == true,
+                tr: access.tr, back: back, initialCategory: category, initialSource: key)
+        } else if case .siteSearch(let site)? = route.wrappedValue, let session = model.session, let library = InstalledSources.library {
+            SourceResults(session: session, library: library, site: site, locale: access.locale,
+                incognito: access.privacy?.incognito == true, tr: access.tr, startInSearch: true, close: back).id(site.id)
+        } else if case .arrangeFavorites? = route.wrappedValue, let session = model.session, let library = InstalledSources.library {
+            SiteOrderView(session: session, library: library, locale: access.locale, tr: access.tr, back: back, startInFavorites: true)
         } else if case .rankings? = route.wrappedValue, let session = model.session {
             ChartPage(session: session, locale: access.locale, incognito: access.privacy?.incognito == true, tr: access.tr, back: back)
         } else if case .domainSearch(let domain)? = route.wrappedValue, let session = model.session {
@@ -2068,6 +2093,22 @@ func thumbnail(at url: URL, maxSize: Int) throws -> CGImage {
 struct AppleCategoryOption: Identifiable {
     let id: String
     let label: String
+
+    var homeSymbol: String {
+        switch id {
+        case "doujin", "novel": return "book"
+        case "shortvideo": return "play.rectangle.on.rectangle"
+        case "recording": return "video"
+        case "live": return "dot.radiowaves.left.and.right"
+        case "gallery", "illustration": return "photo.on.rectangle"
+        case "aiDrama": return "sparkles"
+        case "anime", "jav", "adult": return "film"
+        case "game", "onlineGame": return "gamecontroller"
+        case "asmr": return "headphones"
+        case "tavern": return "person.text.rectangle"
+        default: return "newspaper"
+        }
+    }
 }
 
 let appleCategoryOptions: [AppleCategoryOption] = [
@@ -2116,7 +2157,50 @@ private struct HomeShelfViewport: ViewModifier {
     }
 }
 
-@MainActor private struct HomeSiteGroups: View {
+struct HomeGenre: Identifiable {
+    let id: String
+    let label: String
+    let domains: Set<String>
+
+    static func choices(_ options: [AppleCategoryOption], locale: String, tr: (String) -> String) -> [HomeGenre] {
+        let allowed = Set(options.map(\.id))
+        let korean = DirectoryPolicy.koreanOnly("", locale: locale)
+        let groups: [HomeGenre] = [
+            HomeGenre(id: "video", label: tr("视频"), domains: ["jav", "adult", "anime", "aiDrama"]),
+            HomeGenre(id: "comic", label: tr("漫画"), domains: ["doujin"]),
+            HomeGenre(id: "bj", label: korean ? "BJ" : tr("直播") + " · " + tr("录播"), domains: ["live", "recording"]),
+            HomeGenre(id: "shortvideo", label: tr("短视频"), domains: ["shortvideo"])
+        ]
+        var choices = [HomeGenre(id: "all", label: tr("全部"), domains: allowed)]
+        var remaining = allowed
+        for group in groups {
+            let matched = remaining.intersection(group.domains)
+            if matched.isEmpty { continue }
+            choices.append(HomeGenre(id: group.id, label: group.label, domains: matched))
+            remaining.subtract(matched)
+        }
+        for option in options where remaining.contains(option.id) {
+            choices.append(HomeGenre(id: option.id, label: tr(option.label), domains: [option.id]))
+        }
+        return choices
+    }
+}
+
+@MainActor private struct HomeSiteGroups<Recent: View>: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.sizeCategory) private var textSize
+    let classic: Bool
+    @ObservedObject var translation: TranslationPage
+    let revealBlocked: Bool
+    @Binding var genre: String
+    @Binding var showingFilters: Bool
+    let subscriptions: () -> Void
+    let allSites: () -> Void
+    let manage: (Bool) -> Void
+    let searchSite: (InstalledSite) -> Void
+    let rankings: (String?, String?) -> Void
+    let scopeChanged: (Set<String>) -> Void
+    @ViewBuilder let recent: () -> Recent
     @EnvironmentObject private var displayOrder: SiteDisplayOrder
     let session: ProgressSession
     let library: SourceLibrary
@@ -2137,44 +2221,21 @@ private struct HomeShelfViewport: ViewModifier {
     @State private var media = "all"
     @State private var order: [String] = []
     @State private var saving = false
-    @Environment(\.sizeCategory) private var textSize
-    @State private var expandedDomains = Set<String>()
+    @State private var expanded = Set<String>()
+    @State private var favoriteKeys: [String] = []
+    @State private var loaded = false
     @State private var hidden = Set<String>()
-    @State private var selectedDomain: AppleCategoryOption?
     @Environment(\.dataSavingMode) private var savingMode
     private var dataSaver: Bool { !savingMode.showsHomeFeeds }
     @State private var feedRevision = 0
     @State private var optionsSite: InstalledSite?
-    @StateObject private var translation = TranslationPage()
-
-    private var catalogUnavailable: Bool {
-        !sites.isEmpty && sites.allSatisfy { $0.unavailable == true }
-    }
-
-    @ViewBuilder private var scopeMenus: some View {
-        if dimension != "all" || media != "all" {
-            Button(tr("重置")) { save(dimension: "all", media: "all") }
-                .buttonStyle(ParkGlassPillButtonStyle()).disabled(saving)
-        }
-        Menu {
-            Button(tr("全部")) { save(dimension: "all", media: media) }
-            Button(tr("二次元")) { save(dimension: "twoD", media: media) }
-            Button(tr("三次元")) { save(dimension: "threeD", media: media) }
-        } label: {
-            Label(tr(dimension == "twoD" ? "二次元" : dimension == "threeD" ? "三次元" : "全部内容"), systemImage: "line.3.horizontal.decrease")
-                .font(.caption.weight(.medium))
-        }.buttonStyle(ParkGlassPillButtonStyle()).disabled(saving)
-        Menu {
-            Button(tr("全部")) { save(dimension: dimension, media: "all") }
-            Button(tr("图片")) { save(dimension: dimension, media: "image") }
-            Button(tr("视频")) { save(dimension: dimension, media: "video") }
-            Button(tr("音频")) { save(dimension: dimension, media: "voice") }
-            Button(tr("其他")) { save(dimension: dimension, media: "other") }
-        } label: {
-            Label(tr(["image":"图片","video":"视频","voice":"音频","other":"其他"][media] ?? "全部类型"), systemImage: "square.stack")
-                .font(.caption.weight(.medium))
-        }.buttonStyle(ParkGlassPillButtonStyle()).disabled(saving)
-    }
+    @State private var album: AlbumRequest?
+    @State private var random: RandomRequest?
+    @State private var workingSite: String?
+    @State private var actionError: String?
+    @StateObject private var manual = SitePrompt()
+    private struct AlbumRequest: Identifiable { let site: InstalledSite; let scope: Data; var id: String { site.key } }
+    private struct RandomRequest: Identifiable { let site: InstalledSite; let id: String }
 
     private var categories: [AppleCategoryOption] {
         discoveryDomains(order: order, dimension: dimension, media: media).compactMap { id in
@@ -2196,252 +2257,526 @@ private struct HomeShelfViewport: ViewModifier {
         }
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if dataSaver {
-                Text(tr(savingMode.searchOnlySources
-                    ? "主页和域页仅显示站点入口；站点页不自动加载作品，只响应搜索"
-                    : "主页和域页仅显示站点入口，进入站点后再加载作品"))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            if textSize.isAccessibilityCategory {
-                VStack(alignment: .leading, spacing: ParkGap.s) {
-                    TranslationControls(page: translation, tr: tr)
-                    scopeMenus
+    @State private var starSaveFailure: String?
+    @State private var dragToken = UUID().uuidString
+
+    private func toggleStar(_ site: InstalledSite, starred: Bool) {
+        guard !saving else { return }
+        saving = true
+        starSaveFailure = nil
+        Task {
+            defer { saving = false }
+            do {
+                favoriteKeys = try await session.setFavoriteSite(site.key, selected: !starred)
+                NotificationCenter.default.post(name: .parkFavoriteSitesChanged, object: nil)
+            } catch { starSaveFailure = site.key }
+        }
+    }
+
+    @ViewBuilder private func siteRow(_ site: InstalledSite, starred: Bool) -> some View {
+        DirectorySiteRow(site: site, session: session, library: library, starred: starred, saving: saving,
+                         tr: tr, open: { open(site) }, toggle: { toggleStar(site, starred: starred) }, settings: { optionsSite = site })
+    }
+
+    private func filter(_ title: String, value: String, choices: [(String, String)],
+                        select: @escaping (String) -> Void) -> some View {
+        Menu {
+            ForEach(choices, id: \.0) { item in
+                Button { select(item.0) } label: {
+                    if value == item.0 { Label(tr(item.1), systemImage: "checkmark") }
+                    else { Text(tr(item.1)) }
                 }
-            } else {
-                HStack(spacing: 10) {
-                    TranslationControls(page: translation, tr: tr)
-                    Spacer(minLength: 0)
-                    scopeMenus
-                }
             }
-            if failed || catalogUnavailable {
-                Button(tr("站点加载失败，请重试")) { attempt += 1 }.buttonStyle(ParkGlassPillButtonStyle())
+        } label: {
+            HStack(spacing: 6) {
+                Text(tr(title)).font(.caption).foregroundColor(ParkPalette.onSurfaceVariant(scheme))
+                Spacer(minLength: 0)
+                Text(tr(choices.first(where: { $0.0 == value })?.1 ?? "全部")).font(.subheadline.bold())
+                Image(systemName: "chevron.down").font(.caption2.weight(.bold)).accessibilityHidden(true)
             }
-            LazyVStack(alignment: .leading, spacing: 20) {
-                let visibleCategories = categories.filter { option in
-                    let rows = displayOrder.ordered(sites.filter { $0.isBrowsableSite && $0.category == option.id })
-                    let catalogs = displayOrder.ordered(sites.filter { $0.offersReference(in: option.id) })
-                    return (!rows.isEmpty || !catalogs.isEmpty) && (interests.isEmpty || interests.contains(option.id))
-                }
-                ForEach(visibleCategories) { option in
-                    let rows = displayOrder.ordered(sites.filter { $0.isBrowsableSite && $0.category == option.id })
-                    let isExpanded = expandedDomains.contains(option.id)
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack(spacing: 10) {
-                            Text(tr(option.label)).font(.title3.bold()).foregroundStyle(.primary)
-                            Spacer()
-                            if let first = rows.first, rows.count > 1 {
-                                Menu {
-                                    ForEach(rows) { site in
-                                        Button(site.name ?? site.key) {
-                                            guard site.key != first.key else { return }
-                                            update {
-                                                try await session.moveSite(library, key: site.key, anchor: first.key, after: false)
-                                                displayOrder.clear()
-                                                NotificationCenter.default.post(name: .parkSiteOrderChanged, object: nil)
-                                            }
-                                        }
-                                    }
-                                } label: {
-                                    Image(systemName: "slider.horizontal.3")
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
-                                }
+            .foregroundColor(ParkPalette.onSurface(scheme))
+            .padding(.horizontal, ParkGap.m).frame(minHeight: 38)
+            .background(ParkPalette.surfaceLow(scheme), in: RoundedRectangle(cornerRadius: ParkRadii.small))
+            .overlay(RoundedRectangle(cornerRadius: ParkRadii.small).stroke(ParkPalette.outlineVariant(scheme)))
+        }.disabled(saving).accessibilityIdentifier(title == "内容范围" ? "home-dimension" : "home-media")
+    }
+
+    private var filters: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8),
+                                 count: textSize.isAccessibilityCategory ? 1 : 2), spacing: 8) {
+            filter("内容范围", value: dimension, choices: [("all","全部"),("twoD","二次元"),("threeD","三次元")]) {
+                save(dimension: $0, media: media)
+            }
+            filter("媒体类型", value: media, choices: [("all","全部"),("image","图片"),("video","视频"),("voice","音频"),("other","其他")]) {
+                save(dimension: dimension, media: $0)
+            }
+        }
+    }
+
+    private func genreBar(_ choices: [HomeGenre], active: String) -> some View {
+        HStack(spacing: ParkGap.s) {
+            ScrollViewReader { scroll in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(choices) { choice in
+                            ParkFilterPill(label: choice.label, selected: choice.id == active) {
+                                genre = choice.id
                             }
-                            if rows.count > 1 {
-                                Button(tr(isExpanded ? "收起" : "展开")) {
-                                    ParkHaptics.selection()
-                                    update {
-                                        expandedDomains = Set(try await session.setHomeDomain(option.id, expanded: !isExpanded))
-                                    }
-                                }
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .buttonStyle(.plain)
-                            }
-                            Button(tr("进入域")) {
-                                ParkHaptics.light()
-                                selectedDomain = option
-                            }
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(.secondary)
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("domain-entry:" + option.id)
-                        }
-                        Divider().opacity(0.45)
-                        ForEach(rows.prefix(isExpanded ? rows.count : 1)) { site in
-                            let previewVisible = !dataSaver && !hidden.contains(site.key) && site.entryFeed != nil
-                            VStack(alignment: .leading, spacing: 10) {
-                                HStack(spacing: 10) {
-                                    Button { open(site) } label: {
-                                        HStack(spacing: 10) {
-                                            ParkSiteBadge(name: site.name ?? site.key, size: 24)
-                                            Text(site.name ?? site.key).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                                            Spacer()
-                                            Text(tr("进入")).font(.caption).foregroundStyle(.secondary)
-                                            Image(systemName: "chevron.forward").font(.caption2).foregroundStyle(.tertiary)
-                                        }.contentShape(Rectangle())
-                                    }
-                                    .buttonStyle(.plain)
-                                    .contextMenu {
-                                        Button(tr("站点设置")) { optionsSite = site }
-                                        visibilityButton(site)
-                                    }
-                                    if !dataSaver && site.entryFeed != nil {
-                                        Button {
-                                            update { hidden = Set(try await session.setHomeSite(site.key, visible: hidden.contains(site.key))) }
-                                        } label: {
-                                            Image(systemName: hidden.contains(site.key) ? "eye.slash" : "eye")
-                                                .font(.subheadline)
-                                                .foregroundStyle(.secondary)
-                                                .frame(width: 44, height: 44)
-                                        }
-                                        .buttonStyle(.plain)
-                                        .accessibilityLabel(Text(tr("显示该站点的作品并自动加载")))
-                                        .accessibilityAddTraits(hidden.contains(site.key) ? [] : [.isSelected])
-                                    }
-                                }
-                                if previewVisible {
-                                    HomeFeedPreview(session: session, library: library, site: site, locale: locale,
-                                                    incognito: incognito, tr: tr, translation: translation, revision: feedRevision)
-                                }
-                            }
+                            .id(choice.id)
+                            .accessibilityIdentifier("home-genre:" + choice.id)
                         }
                     }
                 }
+                .onAppear { scroll.scrollTo(active) }
+                .onChange(of: active) { scroll.scrollTo($0) }
             }
+            Button { showingFilters.toggle() } label: {
+                Image(systemName: showingFilters ? "slider.horizontal.3" : "line.3.horizontal.decrease")
+                    .font(.title3.weight(.medium))
+                    .foregroundColor(showingFilters || dimension != "all" || media != "all"
+                        ? .accentColor : ParkPalette.onSurface(scheme))
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityLabel(tr("筛选")).help(tr("筛选"))
+                .accessibilityAddTraits(showingFilters ? .isSelected : [])
+                .accessibilityIdentifier("home-filters")
+        }
+    }
+
+    private func shortcut(_ site: InstalledSite, starred: Bool) -> some View {
+        let name = site.directoryName(tr)
+        let kind = appleCategoryOptions.first { $0.id == site.category }
+        return Button { open(site) } label: {
+            ParkSiteAvatar(name: site.name ?? site.key, brandColor: site.brandColor, size: 48, circular: true)
+                .overlay(alignment: .topTrailing) {
+                    if let kind, ["live", "recording", "shortvideo"].contains(kind.id) {
+                        Image(systemName: kind.homeSymbol).font(.system(size: 10, weight: .bold))
+                            .foregroundColor(ParkPalette.onSurface(scheme)).frame(width: 19, height: 19)
+                            .background(ParkPalette.surface(scheme), in: Circle())
+                    }
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    if starred {
+                        Image(systemName: "star.fill").font(.system(size: 11, weight: .bold))
+                            .foregroundColor(.accentColor).frame(width: 19, height: 19)
+                            .background(ParkPalette.surface(scheme), in: Circle())
+                    }
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain).accessibilityLabel(name).help(name)
+        .accessibilityValue(starred ? tr("常用站点") : "")
+        .accessibilityIdentifier("home-site:" + site.key)
+        .contextMenu {
+            Button(name) { open(site) }
+            Button(tr(starred ? "移出常用站点" : "加入常用站点")) { toggleStar(site, starred: starred) }
+            Button(tr("站点设置")) { optionsSite = site }
+            visibilityButton(site)
+        }
+    }
+
+    private func shortcuts(_ sections: DirectoryPolicy.Sections, active: String) -> some View {
+        let rows = sections.favorites + sections.others
+        return VStack(alignment: .leading, spacing: ParkGap.s) {
+            HStack(spacing: ParkGap.s) {
+                if !rows.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(spacing: ParkGap.m) {
+                            ForEach(rows) { site in
+                                shortcut(site, starred: sections.starred.contains(site.key))
+                            }
+                        }.padding(.vertical, 2)
+                    }.id(active)
+                }
+                Button(action: allSites) {
+                    HStack {
+                        Image(systemName: "square.grid.2x2").font(.title3).frame(width: 44, height: 44)
+                        if rows.isEmpty { Text(tr("全部站点")) }
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel(tr("全部站点")).help(tr("全部站点"))
+                    .accessibilityIdentifier("home-directory")
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            if active == "all" && sections.hiddenFavoriteCount > 0 {
+                Text(tr("未显示的常用站点：{count}").replacingOccurrences(of: "{count}", with: String(sections.hiddenFavoriteCount)))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if starSaveFailure != nil { Text(tr("保存失败，请重试")).font(.subheadline) }
+        }
+    }
+
+    var body: some View {
+        let korean = DirectoryPolicy.koreanOnly(displayOrder.contentScope, locale: locale)
+        let visible = displayOrder.ordered(sites.filter { DirectoryPolicy.includes($0, korean: korean) })
+        let browsable = visible.filter(\.isBrowsableSite)
+        let populated = Set(browsable.compactMap(\.category))
+        let domains = categories.filter { option in
+            (classic || interests.isEmpty || interests.contains(option.id)) &&
+                (populated.contains(option.id) || visible.contains { $0.offersReference(in: option.id) })
+        }
+        let choices = classic ? classicChoices(domains) : HomeGenre.choices(domains, locale: locale, tr: tr)
+        let active = choices.first { $0.id == genre } ?? choices[0]
+        let inScope = browsable.filter { active.domains.contains($0.category ?? "") }
+        let sections = DirectoryPolicy.Sections(inScope, favoriteKeys: favoriteKeys)
+        let groups = Dictionary(grouping: sections.available, by: { $0.category ?? "" })
+        let available = domains.filter { domain in
+            active.domains.contains(domain.id) && (groups[domain.id] != nil || visible.contains { $0.offersReference(in: domain.id) })
+        }
+        LazyVStack(alignment: .leading, spacing: ParkGap.m) {
+            VStack(spacing: ParkGap.xs) {
+                if !classic { genreBar(choices, active: active.id) }
+                if classic || showingFilters { filters }
+                if showingFilters {
+                    DirectoryScopePicker(locale: locale, tr: tr, session: session)
+                    HStack {
+                        if !classic { TranslationControls(page: translation, tr: tr) }
+                        Spacer()
+                        Button {
+                            if !dataSaver { feedRevision += 1 }
+                            attempt += 1
+                        } label: { Label(tr("刷新"), systemImage: "arrow.clockwise").frame(minHeight: 44) }
+                    }.font(.subheadline)
+                }
+                if loaded || failed {
+                    if !classic { shortcuts(sections, active: active.id) }
+                } else { ProgressView() }
+                if dataSaver {
+                    Text(tr(savingMode.searchOnlySources
+                        ? "主页和域页仅显示站点入口；站点页不自动加载作品，只响应搜索"
+                        : "主页和域页仅显示站点入口，进入站点后再加载作品"))
+                        .font(.caption).foregroundColor(ParkPalette.onSurfaceVariant(scheme))
+                }
+            }
+            if classic && (loaded || failed) {
+                if revealBlocked {
+                    Label(tr("已显示屏蔽内容"), systemImage: "eye").font(.caption).foregroundStyle(.secondary)
+                }
+                if !dataSaver { recent() }
+                classicNavigation(domains, active: active.id, sections: sections)
+            }
+            if let actionError { Text(tr(actionError)).font(.subheadline).foregroundStyle(.secondary) }
+            if failed { Button(tr("站点加载失败，请重试")) { attempt += 1 } }
+            if loaded && !failed && available.isEmpty && sections.restricted.isEmpty {
+                Label(tr("没有符合条件的站点"), systemImage: "line.3.horizontal.decrease.circle")
+                if korean { Button(tr("显示全部站点")) { Task { await displayOrder.saveScope("all", session: session) } } }
+            }
+            timeline(sections: sections, groups: groups, domains: available, visible: visible, active: active.id)
+            if !sections.restricted.isEmpty {
+                Divider()
+                Text(tr("访问受限") + " · HTTP 451").font(.headline).accessibilityAddTraits(.isHeader)
+                ForEach(sections.restricted) { site in
+                    homeSite(site, starred: sections.starred.contains(site.key))
+                }
+            }
+        }.onAppear { scopeChanged(Set(categories.map(\.id))) }
+        .onChange(of: categories.map(\.id)) { scopeChanged(Set($0)) }
+        .onChange(of: loaded && active.id != genre) { invalid in
+            if invalid { genre = "all" }
         }.onChange(of: revision) { _ in
             if !dataSaver { feedRevision += 1 }
             attempt += 1
-        }.onReceive(NotificationCenter.default.publisher(for: .parkSiteOrderChanged)) { _ in
+        }.modifier(SiteAvailabilityUpdates(sites: sites) { attempt += 1 })
+        .onReceive(NotificationCenter.default.publisher(for: .parkDirectoryScopeChanged)) { _ in
+            Task { if let settings = try? await session.privacySettings() { await displayOrder.loadScope(settings.discoveryContentScope, session: session) } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .parkFavoriteSitesChanged)) { _ in
+            Task { if let settings = try? await session.privacySettings() { favoriteKeys = settings.favoriteSites ?? [] } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .parkSiteOrderChanged)) { _ in
             attempt += 1
         }.onReceive(NotificationCenter.default.publisher(for: .parkHomeSiteVisibilityChanged)) { _ in
             attempt += 1
         }.task(id: attempt) {
             do {
-                let settings = try await session.privacySettings()
+                let signposter = OSSignposter(subsystem: "com.hentaipark", category: "Discovery")
+                let interval = signposter.beginInterval("Site catalog load", id: signposter.makeSignpostID())
+                defer { signposter.endInterval("Site catalog load", interval) }
                 let values = try await session.installedSites(library)
+                let settings = try await session.privacySettings()
+                try Task.checkCancellation()
+                await displayOrder.loadScope(settings.discoveryContentScope, session: session)
                 try Task.checkCancellation()
                 dimension = settings.homeDimension ?? "all"
                 media = settings.homeMedia ?? "all"
                 order = settings.domainOrder ?? []
-                expandedDomains = Set(settings.homeExpandedDomains ?? [])
+                expanded = Set(settings.homeExpandedDomains ?? [])
                 hidden = Set(settings.homeHiddenSources ?? [])
+                favoriteKeys = settings.favoriteSites ?? []
+                loaded = true
                 sites = values
                 capabilities(values)
                 failed = false
             } catch { if !Task.isCancelled { failed = true } }
-        }.sheet(item: $optionsSite) { site in
+        }.siteConfirmation(manual, tr: tr)
+        .parkSheet(item: $album) { item in
+            SiteAlbumPage(session: session, library: library, site: item.site, scope: item.scope, locale: locale,
+                          incognito: incognito, tr: tr, close: { album = nil })
+        }
+        .parkSheet(item: $random) { item in
+            SiteDetails(session: session, library: library, site: item.site, workId: item.id, preview: nil,
+                        locale: locale, incognito: incognito, tr: tr, close: { random = nil })
+        }
+        .parkSheet(item: $optionsSite) { site in
             SiteSettingsPage(session: session, library: library, site: site, locale: locale, tr: tr,
-                             changed: { attempt += 1 }, signedIn: { optionsSite = nil })
+                             changed: { attempt += 1; feedRevision += 1 }, signedIn: { optionsSite = nil })
         }
-        #if os(iOS)
-        .fullScreenCover(item: $selectedDomain) { option in
-            domainPage(for: option)
-        }
-        #else
-        .sheet(item: $selectedDomain) { option in
-            domainPage(for: option).frame(minWidth: 520, minHeight: 460)
-        }
-        #endif
     }
 
-    @ViewBuilder private func domainPage(for option: AppleCategoryOption) -> some View {
-        let rows = displayOrder.ordered(sites.filter { $0.isBrowsableSite && $0.category == option.id })
-        let catalogs = displayOrder.ordered(sites.filter { $0.offersReference(in: option.id) })
-        VStack(alignment: .leading, spacing: 0) {
-            ParkSubpageHeader(title: tr(option.label), backLabel: tr("返回"), back: { selectedDomain = nil }) {
-                Button { if !dataSaver { feedRevision += 1 }; attempt += 1 } label: {
-                    Image(systemName: "arrow.clockwise")
-                }.buttonStyle(ParkCircleGlassButtonStyle())
-            }
+    private func classicChoices(_ domains: [AppleCategoryOption]) -> [HomeGenre] {
+        let preferred = domains.filter { interests.isEmpty || interests.contains($0.id) }
+        return [HomeGenre(id: "all", label: tr("全部"), domains: Set(preferred.map(\.id)))] +
+            domains.map { HomeGenre(id: $0.id, label: tr($0.label), domains: [$0.id]) }
+    }
+
+    @ViewBuilder private func classicNavigation(_ domains: [AppleCategoryOption], active: String,
+                                                sections: DirectoryPolicy.Sections) -> some View {
+        HStack(spacing: ParkGap.m) {
+            Text(tr("全部站点")).font(.system(.title2, design: .serif).weight(.bold))
+                .lineLimit(1).minimumScaleFactor(0.82).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            Button { manage(false) } label: {
+                Label(tr("站点管理"), systemImage: "line.3.horizontal").frame(minHeight: 44)
+            }.accessibilityIdentifier("home-manage-sites")
+            Button(action: allSites) {
+                HStack(spacing: 4) {
+                    Text(tr("查看全部"))
+                    Image(systemName: "chevron.forward").font(.caption.bold())
+                }.frame(minHeight: 44)
+            }.foregroundColor(.accentColor).accessibilityIdentifier("classic-directory")
+        }.font(.subheadline.weight(.medium)).buttonStyle(.plain)
+        ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    Button {
-                        selectedDomain = nil
-                        search(option.id)
-                    } label: { Label(tr("搜索"), systemImage: "magnifyingglass") }
-                    .buttonStyle(ParkGlassPillButtonStyle())
-                    .accessibilityIdentifier("domain-search:" + option.id)
-
-                    Button {
-                        selectedDomain = nil
-                        history(option.id)
-                    } label: { Label(tr("浏览历史"), systemImage: "clock") }
-                    .buttonStyle(ParkGlassPillButtonStyle())
-                    .accessibilityIdentifier("domain-history:" + option.id)
-
-                    if !catalogs.isEmpty {
-                        Button {
-                            selectedDomain = nil
-                            references(option.id, catalogs)
-                        } label: { Label(tr("搜索作品资料"), systemImage: "doc.text.magnifyingglass") }
-                        .buttonStyle(ParkGlassPillButtonStyle())
-                        .accessibilityIdentifier("domain-references:" + option.id)
+                HStack(spacing: 8) {
+                    if active != "all" {
+                        ParkFilterPill(label: tr("全部"), selected: false, icon: "house") { genre = "all" }
+                            .accessibilityIdentifier("classic-all")
                     }
-
-                    if let first = rows.first, rows.count > 1 {
-                        Menu {
-                            ForEach(rows) { site in
-                                Button(site.name ?? site.key) {
-                                    guard site.key != first.key else { return }
-                                    update {
-                                        try await session.moveSite(library, key: site.key, anchor: first.key, after: false)
-                                        displayOrder.clear()
-                                        NotificationCenter.default.post(name: .parkSiteOrderChanged, object: nil)
-                                    }
-                                }
-                                .accessibilityIdentifier("featured-site:" + site.key)
-                            }
-                        } label: {
-                            Label(tr("选择展示站点"), systemImage: "slider.horizontal.3")
-                        }
-                        .buttonStyle(ParkGlassPillButtonStyle())
-                        .accessibilityIdentifier("choose-featured-site:" + option.id)
+                    ParkFilterPill(label: tr("订阅"), selected: false, icon: "bell", action: subscriptions)
+                        .id("subscriptions")
+                    ForEach(domains) { option in
+                        ParkFilterPill(label: tr(option.label), selected: active == option.id, icon: option.homeSymbol) {
+                            genre = active == option.id ? "all" : option.id
+                        }.id(option.id).accessibilityIdentifier("classic-domain:" + option.id)
                     }
                 }
-                .padding(.horizontal)
-                .padding(.bottom, 10)
+            }.onChange(of: active) { value in
+                proxy.scrollTo(value == "all" ? "subscriptions" : value)
             }
-            Divider()
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    ForEach(rows) { site in
-                        VStack(alignment: .leading, spacing: 10) {
-                            Button {
-                                selectedDomain = nil
-                                open(site)
-                            } label: {
-                                HStack(spacing: 10) {
-                                    ParkSiteBadge(name: site.name ?? site.key, size: 26)
-                                    Text(site.name ?? site.key).font(.headline).foregroundStyle(.primary)
-                                    Spacer()
-                                    Text(tr("进入")).font(.caption).foregroundStyle(.secondary)
-                                    Image(systemName: "chevron.forward").font(.caption).foregroundStyle(.tertiary)
-                                }.contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .contextMenu {
-                                Button(tr("站点设置")) { optionsSite = site }
-                                visibilityButton(site)
-                            }
-                            if !dataSaver && !hidden.contains(site.key) && site.entryFeed != nil {
-                                HomeFeedPreview(session: session, library: library, site: site, locale: locale,
-                                                incognito: incognito, tr: tr, translation: translation, revision: feedRevision)
-                            }
-                        }
-                        .padding(14)
-                        .parkSurfaceCard(cornerRadius: 16)
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-            }
-            .modifier(HomeShelfViewport())
         }
-        .parkPageSurface()
+        if active == "all" {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Image(systemName: "star.fill").foregroundColor(.accentColor)
+                    Text(tr("常用站点")).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    if !sections.favorites.isEmpty {
+                        Button { manage(true) } label: {
+                            Label(tr("编辑"), systemImage: "line.3.horizontal").font(.subheadline).frame(minHeight: 44)
+                        }.buttonStyle(.plain).accessibilityIdentifier("home-order-favorites")
+                    }
+                    Button(action: allSites) {
+                        Image(systemName: "plus").frame(width: 44, height: 44)
+                    }.accessibilityLabel(tr("加入常用站点"))
+                }
+                if sections.favorites.isEmpty {
+                    Button(action: allSites) {
+                        Label(tr("加入常用站点"), systemImage: "star").font(.subheadline)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }.buttonStyle(.plain).foregroundStyle(.secondary)
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(sections.favorites) { site in
+                            HStack(spacing: 0) {
+                                Button { open(site) } label: {
+                                    HStack(spacing: 6) {
+                                        ParkSiteAvatar(name: site.name ?? site.key, brandColor: site.brandColor, size: 24, circular: true)
+                                        Text(site.directoryName(tr)).font(.subheadline.weight(.medium)).lineLimit(1)
+                                    }.padding(.leading, 10).frame(minHeight: 44)
+                                }.accessibilityIdentifier("classic-site:" + site.key)
+                                Button { toggleStar(site, starred: true) } label: {
+                                    Image(systemName: "xmark").font(.caption).frame(width: 44, height: 44)
+                                }.disabled(saving).accessibilityLabel(tr("移出常用站点") + " " + site.directoryName(tr))
+                            }.buttonStyle(.plain)
+                                .background(ParkPalette.surfaceHigh(scheme), in: RoundedRectangle(cornerRadius: 13))
+                                .modifier(HomeSiteDrag(token: dragToken, key: site.key, group: "favorites", enabled: !saving && sections.favorites.count > 1) { key in
+                                    moveSite(key, onto: site.key, in: sections.favorites, favorite: true)
+                                })
+                        }
+                    }
+                }
+                if sections.hiddenFavoriteCount > 0 {
+                    Text(tr("未显示的常用站点：{count}").replacingOccurrences(of: "{count}", with: String(sections.hiddenFavoriteCount)))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        if starSaveFailure != nil { Text(tr("保存失败，请重试")).font(.subheadline) }
+    }
+
+    private func moveSite(_ key: String, onto anchor: String, in rows: [InstalledSite], favorite: Bool) {
+        guard key != anchor, let from = rows.firstIndex(where: { $0.key == key }),
+              let to = rows.firstIndex(where: { $0.key == anchor }) else { return }
+        update {
+            if favorite {
+                favoriteKeys = try await session.moveFavoriteSite(key, anchor: anchor, after: to > from)
+                NotificationCenter.default.post(name: .parkFavoriteSitesChanged, object: nil)
+            } else {
+                try await session.moveSite(library, key: key, anchor: anchor, after: to > from)
+                displayOrder.clear()
+                NotificationCenter.default.post(name: .parkSiteOrderChanged, object: nil)
+            }
+        }
+    }
+
+    private func domainControls(_ option: AppleCategoryOption, rows: [InstalledSite], visible: [InstalledSite]) -> some View {
+        let catalogs = visible.filter { $0.offersReference(in: option.id) }
+        let isExpanded = expanded.contains(option.id)
+        let canExpand = rows.count > 1 && (!classic || genre == "all")
+        return HStack(spacing: 2) {
+            Button {
+                if canExpand {
+                    update { expanded = Set(try await session.setHomeDomain(option.id, expanded: !isExpanded)) }
+                } else if classic { genre = genre == option.id ? "all" : option.id }
+                else { search(option.id) }
+            } label: {
+                HStack(spacing: 6) {
+                    Label(tr(option.label), systemImage: option.homeSymbol).font(.headline)
+                    if canExpand {
+                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down").font(.caption.bold())
+                        Text(tr(isExpanded ? "收起" : "展开")).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                }.frame(minHeight: 44).contentShape(Rectangle())
+            }.accessibilityIdentifier("domain-toggle:" + option.id)
+            if !catalogs.isEmpty {
+                Button { references(option.id, catalogs) } label: { Image(systemName: "doc.text.magnifyingglass").frame(width: 40,height: 44) }
+                    .accessibilityLabel(tr("搜索作品资料")).accessibilityIdentifier("domain-references:" + option.id)
+            }
+            Button { search(option.id) } label: { Image(systemName: "magnifyingglass").frame(width: 40,height: 44) }
+                .accessibilityLabel(tr("搜索")).accessibilityIdentifier("domain-search:" + option.id)
+            Button { history(option.id) } label: { Image(systemName: "clock").frame(width: 40,height: 44) }
+                .accessibilityLabel(tr("浏览历史")).accessibilityIdentifier("domain-history:" + option.id)
+            if let first = rows.first, rows.count > 1 {
+                Menu {
+                    Section(header: Text(tr("选择展示站点"))) {
+                        ForEach(rows) { site in
+                            Button { moveSite(site.key, onto: first.key, in: rows, favorite: false) } label: {
+                                if site.key == first.key { Label(site.directoryName(tr), systemImage: "checkmark") }
+                                else { Text(site.directoryName(tr)) }
+                            }.accessibilityIdentifier("featured-site:" + site.key)
+                        }
+                    }
+                } label: { Image(systemName: "arrow.up.arrow.down").frame(width: 40,height: 44) }
+                .accessibilityLabel(tr("选择展示站点")).accessibilityIdentifier("choose-featured-site:" + option.id)
+            }
+        }.buttonStyle(.plain).foregroundColor(ParkPalette.onSurface(scheme))
+    }
+
+    private func runSiteAction(_ site: InstalledSite, albumMode: Bool) {
+        guard workingSite == nil else { return }
+        workingSite = site.key; actionError = nil
+        Task {
+            defer { workingSite = nil }
+            do {
+                if albumMode {
+                    album = AlbumRequest(site: site, scope: try await session.homeAlbumScope(library, site: site))
+                } else {
+                    let ref = try await manual.perform { try await session.randomReference(library, site: site, confirmation: $0) }
+                    let id = try await manual.perform { try await session.resolveWorkReference(library, site: site, reference: ref, confirmation: $0) }
+                    random = RandomRequest(site: site, id: id)
+                }
+            } catch { actionError = siteMessage(error) }
+        }
+    }
+
+    @ViewBuilder private func timeline(sections: DirectoryPolicy.Sections, groups: [String: [InstalledSite]],
+                                      domains: [AppleCategoryOption], visible: [InstalledSite], active: String) -> some View {
+        let videos = classic ? [] : HomeVideoQueue.sources(sections, dataSaver: dataSaver, hidden: hidden)
+        let keys = Set(videos.map(\.key))
+        let other = domains.filter { option in
+            guard let rows = groups[option.id], !rows.isEmpty else { return true }
+            return rows.contains { !keys.contains($0.key) }
+        }
+        if videos.isEmpty {
+            if !classic && active == "all" { recent() }
+            ForEach(domains) { option in
+                let rows = groups[option.id] ?? []
+                if classic { Divider().background(ParkPalette.outlineVariant(scheme)) }
+                domainControls(option, rows: rows, visible: visible)
+                ForEach(rows.prefix(active != "all" || expanded.contains(option.id) ? rows.count : 1)) { site in
+                    homeSite(site, starred: sections.starred.contains(site.key), siblings: rows)
+                }
+            }
+        } else {
+            if showingFilters {
+                ForEach(domains) { option in
+                    domainControls(option, rows: groups[option.id] ?? [], visible: visible)
+                }
+            }
+            HomeVideoFeed(session: session, library: library, sites: videos,
+                          locale: locale, incognito: incognito, tr: tr, translation: translation,
+                          open: open, sectionCount: other.count, actions: { site in
+                let starred = sections.starred.contains(site.key)
+                Button { open(site) } label: {
+                    Label(site.directoryName(tr), systemImage: "arrow.up.forward.square")
+                }
+                Button { toggleStar(site, starred: starred) } label: {
+                    Label(tr(starred ? "移出常用站点" : "加入常用站点"), systemImage: starred ? "star.slash" : "star")
+                }.disabled(saving)
+                Button { optionsSite = site } label: { Label(tr("站点设置"), systemImage: "gearshape") }
+                visibilityButton(site)
+            }, recent: {
+                if active == "all" { recent() }
+            }, section: { index in
+                let option = other[index]
+                let rows = (groups[option.id] ?? []).filter { !keys.contains($0.key) }
+                if !showingFilters { domainControls(option, rows: groups[option.id] ?? [], visible: visible) }
+                ForEach(rows.prefix(active != "all" || expanded.contains(option.id) ? rows.count : 1)) { site in
+                    homeSite(site, starred: sections.starred.contains(site.key), siblings: rows)
+                }
+            })
+            .id(HomeVideoFeedID(genre: active, locale: locale, incognito: incognito, revision: feedRevision,
+                                sources: videos.map { $0.key + "|" + ($0.entryFeed?.key ?? "") }))
+        }
+    }
+
+    private func homeSite(_ site: InstalledSite, starred: Bool, siblings: [InstalledSite] = []) -> some View {
+        let preview = DirectoryPolicy.previews(site, dataSaver: dataSaver, hidden: hidden)
+        let below = !classic && preview && site.mediaType == "video"
+        let row = HStack(spacing: 0) {
+            siteRow(site, starred: starred)
+            if workingSite == site.key { ProgressView().frame(width: 40) }
+            else {
+                Menu {
+                    if site.search == true {
+                        Button { searchSite(site) } label: { Label(tr("在此站点搜索"), systemImage: "magnifyingglass") }
+                    }
+                    if site.rankings {
+                        Button { rankings(site.category, site.key) } label: { Label(tr("排行"), systemImage: "chart.bar") }
+                    }
+                    if site.random {
+                        Button { runSiteAction(site, albumMode: false) } label: { Label(tr("随机一部"), systemImage: "shuffle") }
+                    }
+                    if site.album && site.entryFeed != nil {
+                        Button { runSiteAction(site, albumMode: true) } label: { Label(tr("相册"), systemImage: "photo") }
+                    }
+                    visibilityButton(site)
+                    Button { optionsSite = site } label: { Label(tr("站点设置"), systemImage: "gearshape") }
+                } label: { ParkMoreIcon() }
+                .accessibilityLabel(tr("更多") + " " + site.directoryName(tr)).accessibilityIdentifier("home-site-tools:" + site.key)
+            }
+        }.modifier(HomeSiteDrag(token: dragToken, key: site.key, group: site.category ?? "", enabled: classic && !saving && siblings.count > 1 &&
+                                 (genre != "all" || expanded.contains(site.category ?? ""))) { key in
+            moveSite(key, onto: site.key, in: siblings, favorite: false)
+        })
+        return VStack(alignment: .leading, spacing: ParkGap.xs) {
+            if !below { row }
+            if preview {
+                HomeFeedPreview(session: session, library: library, site: site, locale: locale,
+                                incognito: incognito, tr: tr, translation: translation, revision: feedRevision, revealBlocked: revealBlocked)
+                    .id(site.key + (revealBlocked ? "-all" : "-filtered"))
+            }
+            if below { row }
+        }.buttonStyle(.borderless)
     }
 
     private func visibilityButton(_ site: InstalledSite) -> some View {
@@ -2460,6 +2795,245 @@ private struct HomeShelfViewport: ViewModifier {
     }
 }
 
+private struct HomeVideoFeedID: Hashable {
+    let genre: String
+    let locale: String
+    let incognito: Bool
+    let revision: Int
+    let sources: [String]
+}
+
+// Load a small set of sites at a time. Keep each site's cursor and published
+// order independent. A late response cannot reshuffle cards already on screen.
+private struct HomeVideoQueue {
+    struct Card: Identifiable {
+        struct Key: Hashable { let source: String; let work: String }
+        let site: InstalledSite
+        let work: SiteWork
+        var id: Key { Key(source: site.key, work: work.id) }
+    }
+
+    struct Source: Sendable {
+        let site: InstalledSite
+        var page = 1
+        var cursor: String?
+        var more = true
+        var buffer: ArraySlice<SiteWork> = []
+        var seen = Set<String>()
+        var cursors = Set<String>()
+        var emptyPages = 0
+
+        mutating func receive(_ result: SiteWorkPage) {
+            let items = result.items + result.sections.flatMap(\.items)
+            buffer = items.filter { seen.insert($0.id).inserted }[...]
+            emptyPages = buffer.isEmpty ? emptyPages + 1 : 0
+            cursor = result.cursor
+            more = result.hasNext && emptyPages < 3
+            if let cursor, !cursors.insert(cursor).inserted { more = false }
+            page += 1
+        }
+    }
+
+    static func sources(_ sections: DirectoryPolicy.Sections, dataSaver: Bool, hidden: Set<String>) -> [InstalledSite] {
+        guard !dataSaver else { return [] }
+        let eligible = (sections.favorites + sections.others).filter { site in
+            site.mediaType == "video" && site.detail &&
+                ParkAspect.defaultAspect(mediaType: site.mediaType, category: site.category) == ParkAspect.landscape &&
+                DirectoryPolicy.previews(site, dataSaver: dataSaver, hidden: hidden)
+        }
+        // Start the overview with regular videos, then bring in recordings and live streams.
+        let broadcast: Set<String> = ["recording", "live"]
+        return eligible.filter { !broadcast.contains($0.category ?? "") } +
+               eligible.filter { broadcast.contains($0.category ?? "") }
+    }
+
+    var pending: [Source] = []
+    var cards: [Card] = []
+    var failed: [Source] = []
+    var paused = false
+
+    mutating func append(_ batch: [Source]) {
+        var sources = batch
+        let previous = cards.count
+        for _ in 0..<2 {
+            for index in sources.indices {
+                if let work = sources[index].buffer.popFirst() {
+                    cards.append(Card(site: sources[index].site, work: work))
+                }
+            }
+        }
+        pending += sources.filter { !$0.buffer.isEmpty || $0.more }
+        paused = cards.count == previous
+    }
+}
+
+@MainActor private struct HomeVideoFeed<Actions: View, Recent: View, Section: View>: View {
+    let session: ProgressSession
+    let library: SourceLibrary
+    let sites: [InstalledSite]
+    let locale: String
+    let incognito: Bool
+    let tr: (String) -> String
+    @ObservedObject var translation: TranslationPage
+    let open: (InstalledSite) -> Void
+    let sectionCount: Int
+    @ViewBuilder let actions: (InstalledSite) -> Actions
+    @ViewBuilder let recent: () -> Recent
+    @ViewBuilder let section: (Int) -> Section
+    @Environment(\.colorScheme) private var scheme
+    @StateObject private var prompt = SitePrompt()
+    @State private var selected: HomeVideoQueue.Card?
+    @State private var queue = HomeVideoQueue()
+    @State private var initial: [HomeVideoQueue.Card] = []
+    @State private var request = 0
+    @State private var completed = -1
+    @State private var retry: String?
+
+    private var cards: [HomeVideoQueue.Card] { completed < 0 ? initial : queue.cards }
+
+    var body: some View {
+        LazyVStack(alignment: .leading, spacing: ParkGap.l) {
+            ForEach(Array(cards.enumerated()), id: \.element.id) { index, item in
+                card(item)
+                if index == 1 { recent() }
+                if index % 3 == 2 && index / 3 < sectionCount { section(index / 3) }
+            }
+            if completed >= 0 {
+                if cards.count < 2 { recent() }
+                ForEach(min(cards.count / 3, sectionCount)..<sectionCount, id: \.self) { index in
+                    section(index)
+                }
+                ForEach(queue.failed, id: \.site.key) { source in
+                    HStack {
+                        Button(source.site.directoryName(tr)) { open(source.site) }
+                        Text(tr("加载失败")).font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        Button(tr("重试")) { retry = source.site.key; request += 1 }
+                            .disabled(completed != request)
+                    }.frame(minHeight: 44)
+                }
+            }
+            if completed != request || !queue.pending.isEmpty {
+                ParkAutoLoadFooter(hasNext: !queue.pending.isEmpty, loading: completed != request,
+                                   paused: queue.paused, error: nil, totalLoaded: cards.count, tr: tr) {
+                    if completed == request { request += 1 }
+                }
+            } else if cards.isEmpty && queue.failed.isEmpty {
+                Text(tr("暂无内容")).foregroundStyle(.secondary)
+            }
+        }
+        .task(id: request) { await load(request) }
+        .siteConfirmation(prompt, tr: tr)
+        .parkSheet(item: $selected) { item in
+            SiteDetails(session: session, library: library, site: item.site, workId: item.work.id,
+                        preview: item.work.listingPreview(for: item.site.key), locale: locale, incognito: incognito,
+                        tr: tr, close: { selected = nil })
+            #if os(macOS)
+            .frame(minWidth: 440, minHeight: 360)
+            #endif
+        }
+    }
+
+    private func card(_ item: HomeVideoQueue.Card) -> some View {
+        ParkVideoCard(session: session, library: library, site: item.site, work: item.work,
+                      locale: locale, tr: tr, translation: translation,
+                      open: { open(item.site) }, select: { selected = item }) {
+            Menu { actions(item.site) } label: { ParkMoreIcon() }
+                .accessibilityLabel(tr("更多") + " · " + item.site.directoryName(tr))
+                .accessibilityIdentifier("home-more:" + item.site.key)
+        }
+    }
+
+    private func identity(_ site: InstalledSite) -> String {
+        "\(site.key)|\(site.entryFeed?.key ?? "")|\(locale)"
+    }
+
+    private func load(_ token: Int) async {
+        guard completed != token else { return }
+        var next = queue
+        if completed < 0 {
+            next.pending = sites.map { HomeVideoQueue.Source(site: $0) }
+            if incognito { sites.forEach { HomePreviewCache.clear(site: $0.key) } }
+        }
+        var batch: [HomeVideoQueue.Source]
+        if let retry, let index = next.failed.firstIndex(where: { $0.site.key == retry }) {
+            var source = next.failed.remove(at: index)
+            // A failed first page may have displayed a snapshot. Preserve the cards
+            // already read and replace any unseen cached tail with fresh results.
+            next.pending.removeAll { $0.site.key == retry }
+            source.seen.formUnion(next.cards.lazy.filter { $0.site.key == retry }.map { $0.work.id })
+            batch = [source]
+        } else {
+            batch = Array(next.pending.prefix(3))
+            next.pending.removeFirst(batch.count)
+        }
+        var cache: [String: [SiteWork]] = [:]
+        if !incognito {
+            for source in batch where source.page == 1 {
+                cache[source.site.key] = HomePreviewCache.load(site: source.site.key, identity: identity(source.site))
+            }
+        }
+        if completed < 0 {
+            initial = batch.compactMap { source in
+                cache[source.site.key]?.first.map { HomeVideoQueue.Card(site: source.site, work: $0) }
+            }
+        }
+        var pages: [String: SiteWorkPage] = [:]
+        let reads = batch.filter { $0.buffer.isEmpty && $0.more }
+        if retry != nil, let source = reads.first {
+            pages[source.site.key] = try? await prompt.perform { ticket in
+                try await session.sitePage(library, site: source.site, keyword: "", page: source.page,
+                                           cursor: source.cursor, confirmation: ticket)
+            }
+        } else {
+            await withTaskGroup(of: (String, SiteWorkPage?).self) { group in
+                for source in reads {
+                    group.addTask { [session, library] in
+                        guard !Task.isCancelled else { return (source.site.key, nil) }
+                        let page = try? await session.sitePage(library, site: source.site, keyword: "",
+                                                              page: source.page, cursor: source.cursor)
+                        return (source.site.key, page)
+                    }
+                }
+                for await (key, page) in group {
+                    guard !Task.isCancelled else { group.cancelAll(); return }
+                    pages[key] = page
+                    if completed < 0, initial.isEmpty, let first = batch.first, first.site.key == key,
+                       let work = page?.items.first {
+                        initial = [HomeVideoQueue.Card(site: first.site, work: work)]
+                    }
+                }
+            }
+        }
+        guard !Task.isCancelled, token == request else { return }
+        var ready: [HomeVideoQueue.Source] = []
+        for var source in batch {
+            let site = source.site
+            if !source.buffer.isEmpty {
+                ready.append(source)
+            } else if let page = pages[site.key] {
+                source.receive(page)
+                if !incognito, source.page == 2, !source.buffer.isEmpty {
+                    HomePreviewCache.save(works: Array(source.buffer.prefix(40)), site: site.key, identity: identity(site))
+                }
+                ready.append(source)
+            } else {
+                next.failed.append(source)
+                if let cached = cache[site.key], !cached.isEmpty {
+                    source.buffer = cached.filter { !source.seen.contains($0.id) }[...]
+                    source.more = false
+                    ready.append(source)
+                }
+            }
+        }
+        next.append(ready)
+        queue = next
+        initial = []
+        retry = nil
+        completed = token
+    }
+}
+
 @MainActor private struct HomeFeedPreview: View {
     let session: ProgressSession
     let library: SourceLibrary
@@ -2469,6 +3043,7 @@ private struct HomeShelfViewport: ViewModifier {
     let tr: (String) -> String
     @ObservedObject var translation: TranslationPage
     let revision: Int
+    let revealBlocked: Bool
     @StateObject private var prompt = SitePrompt()
     @State private var works: [SiteWork] = []
     @State private var selected: SiteWork?
@@ -2481,53 +3056,37 @@ private struct HomeShelfViewport: ViewModifier {
     @State private var cursor: String?
     @State private var pageNumber = 1
     @State private var appendRevision = 0
-    @State private var showingSnapshot = false
-    @State private var loadedScope: String?
+    @State private var loadedRevision: Int?
     @State private var seenIDs = Set<String>()
     @State private var emptyPages = 0
     @State private var paused = false
     @State private var cursorHistory = Set<String>()
     @Environment(\.sizeCategory) private var textSize
-    @Environment(\.homeShelfHeight) private var viewportHeight
-    @Environment(\.blurCovers) private var blurCovers
-    @ScaledMetric(relativeTo: .subheadline) private var titleLine: CGFloat = 19
 
-    private func shelfWidth(aspect: CGFloat) -> CGFloat {
-        if textSize.isAccessibilityCategory { return 192 }
-        let regular: CGFloat = aspect > 1 ? 184 : 112
-        guard viewportHeight > 0 else { return regular }
-        let textCovers = site.mediaType == "novel" && !blurCovers &&
-            works.allSatisfy { ($0.cover ?? "").isEmpty && $0.coverBlurred != true }
-        let lines: CGFloat = site.category == "live" || textCovers ? 0 : (site.mediaType == "game" ? 5 : 4)
-        // Site header, surrounding margins and the caption below the image.
-        let height = viewportHeight - 84 - lines * titleLine
-        let minimum: CGFloat = aspect > 1 ? 144 : (textCovers ? 104 : 96)
-        return min(regular, max(minimum, floor(height * aspect)))
+    private func preview(_ work: SiteWork) -> some View {
+        let aspect = ParkAspect.itemAspect(for: work, mediaType: site.mediaType, category: site.category)
+        let wide = aspect >= 1.15
+        let width: CGFloat = wide ? 268 : (textSize.isAccessibilityCategory ? 174 : 112)
+        return Button { selected = work } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                ParkCoverImage(session: session, source: site.key, address: work.cover ?? "", aspect: aspect,
+                    placeholder: ParkAspect.placeholderSymbol(mediaType: work.mediaKind ?? site.mediaType, category: site.category),
+                    coverBlurred: work.coverBlurred == true, duration: work.duration, liveMode: site.category == "live",
+                    fillsFrame: work.coverAspect == nil)
+                RemoteText(original: work.title, dictionary: nil, session: session, library: library, locale: locale, page: translation)
+                    .font(.subheadline.weight(.medium)).lineLimit(3).multilineTextAlignment(.leading)
+            }.frame(width: width, alignment: .leading).contentShape(Rectangle())
+        }.buttonStyle(.plain).disabled(!site.detail)
+            .accessibilityIdentifier("home-preview:" + site.key + ":" + work.id)
     }
 
     var body: some View {
-        let aspect = ParkAspect.batchAspect(for: works, mediaType: site.mediaType, category: site.category)
-        let width = shelfWidth(aspect: aspect)
-        return VStack(alignment: .leading, spacing: ParkGap.s) {
-            if loading && works.isEmpty {
-                ParkShelfSkeleton(aspect: aspect, cardWidth: width)
-                    .padding(.horizontal, -ParkGap.page)
-                    .accessibilityHidden(true)
-            }
+        VStack(alignment: .leading, spacing: 8) {
+            if loading { ProgressView() }
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: ParkGap.m) {
+                LazyHStack(alignment: .top, spacing: 12) {
                     ForEach(works) { work in
-                        let compact = (work.mediaKind ?? site.mediaType) == "voice" && (work.cover ?? "").isEmpty
-                        Button { selected = work } label: {
-                            ParkTileLabel(session: session, site: site, work: work, aspect: aspect, tr: tr,
-                                          compactAudio: compact) {
-                                RemoteText(original: work.title, dictionary: nil, session: session,
-                                           library: library, locale: locale, page: translation,
-                                           bookTitle: (work.mediaKind ?? site.mediaType) == "novel" && (work.cover ?? "").isEmpty)
-                            }
-                            .frame(width: compact ? (textSize.isAccessibilityCategory ? 300 : 252) : width,
-                                   alignment: .leading)
-                        }.buttonStyle(.plain).disabled(!site.detail)
+                        preview(work)
                     }
                     // Keep the continuation trigger at the end of the horizontal
                     // shelf.  An onAppear outside this scroll view fires while the
@@ -2542,9 +3101,6 @@ private struct HomeShelfViewport: ViewModifier {
                     }
                 }
             }
-            if !loading && !failed && works.isEmpty && !hasNext {
-                Text(tr("暂无内容")).font(.subheadline).foregroundStyle(.secondary)
-            }
             if failed {
                 Text(tr("加载失败"))
                 Button(tr("重试")) {
@@ -2553,10 +3109,12 @@ private struct HomeShelfViewport: ViewModifier {
                     retry += 1
                 }
             }
-        }.task(id: "\(revision)/\(retry)/\(appendRevision)/\(incognito)/\(locale)/\(site.entryFeed?.key ?? "")") {
+        }.task(id: "\(revision)/\(retry)/\(appendRevision)") {
+            let signposter = OSSignposter(subsystem: "com.hentaipark", category: "Discovery")
+            let interval = signposter.beginInterval("Home preview page", id: signposter.makeSignpostID())
+            defer { signposter.endInterval("Home preview page", interval) }
+            let append = appendRevision > 0 && loadedRevision == revision
             let identity = "\(site.key)|\(site.entryFeed?.key ?? "")|\(locale)"
-            let scope = "\(identity)|\(incognito)|\(revision)"
-            let append = appendRevision > 0 && loadedScope == scope
             if incognito { HomePreviewCache.clear(site: site.key) }
             if append {
                 guard hasNext, !loadingMore else { return }
@@ -2564,12 +3122,14 @@ private struct HomeShelfViewport: ViewModifier {
             } else {
                 failed = false
                 loading = true
-                loadingMore = false
-                // Cached rows are placeholders, not a previous page of the new response.
-                works = incognito ? [] : (HomePreviewCache.load(site: site.key, identity: identity) ?? [])
-                showingSnapshot = !works.isEmpty
+                // The cached preview is display-only until a fresh first page supplies a cursor.
                 seenIDs.removeAll()
-                loadedScope = scope
+                if !incognito, !revealBlocked, let cached = HomePreviewCache.load(site: site.key, identity: identity) {
+                    works = cached
+                } else {
+                    works = []
+                }
+                loadedRevision = revision
                 pageNumber = 1
                 cursor = nil
                 hasNext = false
@@ -2585,7 +3145,7 @@ private struct HomeShelfViewport: ViewModifier {
             }
             do {
                 func fetch(_ ticket: ManualRead?) async throws -> SiteWorkPage {
-                    try await session.sitePage(library, site: site, keyword: "", page: append ? pageNumber + 1 : 1, cursor: append ? cursor : nil, confirmation: ticket)
+                    try await session.homePage(library, site: site, page: append ? pageNumber + 1 : 1, cursor: append ? cursor : nil, confirmation: ticket, revealBlocked: revealBlocked)
                 }
                 // Automatic previews should not open verification sheets while scrolling.
                 let page: SiteWorkPage
@@ -2596,6 +3156,7 @@ private struct HomeShelfViewport: ViewModifier {
                     page = try await fetch(nil)
                 }
                 try Task.checkCancellation()
+
                 let incoming = (page.items + page.sections.flatMap(\.items))
                     .filter { seenIDs.insert($0.id).inserted }
                 if append {
@@ -2603,8 +3164,6 @@ private struct HomeShelfViewport: ViewModifier {
                     pageNumber += 1
                 } else {
                     works = incoming
-                    showingSnapshot = false
-                    if works.isEmpty && !incognito { HomePreviewCache.clear(site: site.key) }
                     pageNumber = 1
                 }
                 if let nextCursor = page.cursor, cursorHistory.contains(nextCursor) {
@@ -2616,7 +3175,7 @@ private struct HomeShelfViewport: ViewModifier {
                     paused = emptyPages >= 3
                     cursor = page.cursor
                     hasNext = page.hasNext && !paused
-                    if !incognito, !works.isEmpty {
+                    if !incognito, !revealBlocked, !works.isEmpty {
                         HomePreviewCache.save(works: Array(works.prefix(40)), site: site.key, identity: identity)
                     }
                 }
@@ -2627,8 +3186,9 @@ private struct HomeShelfViewport: ViewModifier {
                 }
             }
         }.siteConfirmation(prompt, tr: tr)
-        .sheet(item: $selected) { work in
-            SiteDetails(session: session, library: library, site: site, workId: work.id, preview: showingSnapshot ? nil : work, locale: locale,
+        .parkSheet(item: $selected) { work in
+            SiteDetails(session: session, library: library, site: site, workId: work.id,
+                        preview: work.listingPreview(for: site.key), locale: locale,
                         incognito: incognito, tr: tr, close: { selected = nil })
             #if os(macOS)
             .frame(minWidth: 440, minHeight: 360)
@@ -2641,9 +3201,9 @@ private struct HomePreviewCacheEntry: Codable {
     let id: String
     let title: String
     let cover: String?
-    let coverBlurred: Bool
     let coverAspect: Double?
-    let authors: [String]?
+    let coverBlurred: Bool?
+    let duration: String?
     let mediaKind: String?
     let badge: String?
     let badgeColor: String?
@@ -2673,9 +3233,9 @@ private enum HomePreviewCache {
         return record.items.prefix(40).compactMap { entry in
             var object: [String: Any] = ["id": entry.id, "title": entry.title]
             if let cover = entry.cover { object["cover"] = cover }
-            object["coverBlurred"] = entry.coverBlurred
             if let aspect = entry.coverAspect { object["coverAspect"] = aspect }
-            if let authors = entry.authors { object["authors"] = authors }
+            if let blurred = entry.coverBlurred { object["coverBlurred"] = blurred }
+            if let duration = entry.duration { object["duration"] = duration }
             if let media = entry.mediaKind { object["mediaKind"] = media }
             if let badge = entry.badge { object["badge"] = badge }
             if let color = entry.badgeColor { object["badgeColor"] = color }
@@ -2690,7 +3250,7 @@ private enum HomePreviewCache {
     static func save(works: [SiteWork], site: String, identity: String) {
         let items = works.prefix(40).map {
             HomePreviewCacheEntry(id: $0.id, title: $0.title, cover: $0.cover,
-                coverBlurred: $0.coverBlurred == true, coverAspect: $0.coverAspect, authors: $0.authors,
+                coverAspect: $0.coverAspect, coverBlurred: $0.coverBlurred, duration: $0.duration,
                 mediaKind: $0.mediaKind, badge: $0.badge,
                 badgeColor: $0.badgeColor, uploaded: $0.uploaded)
         }
@@ -3941,5 +4501,42 @@ private struct AppleSettingsForm<Content: View>: View {
                 }
             }
         }
+    }
+}
+
+private struct HomeSiteDrag: ViewModifier {
+    let token: String
+    let key: String
+    let group: String
+    let enabled: Bool
+    let move: (String) -> Void
+    @State private var targeted = false
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if enabled {
+            content.contentShape(Rectangle())
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.accentColor, lineWidth: targeted ? 2 : 0)
+                    .allowsHitTesting(false))
+                .onDrag {
+                    let provider = NSItemProvider()
+                    let data = Data((token + "|" + group + "|" + key).utf8)
+                    provider.registerDataRepresentation(forTypeIdentifier: UTType.utf8PlainText.identifier, visibility: .ownProcess) { done in
+                        done(data, nil)
+                        return nil
+                    }
+                    return provider
+                }
+                .onDrop(of: [UTType.text], isTargeted: $targeted) { providers in
+                    guard let item = providers.first else { return false }
+                    let prefix = token + "|" + group + "|"
+                    item.loadDataRepresentation(forTypeIdentifier: UTType.utf8PlainText.identifier) { data, _ in
+                        guard let data, data.count < 1024, let payload = String(data: data, encoding: .utf8),
+                              payload.hasPrefix(prefix) else { return }
+                        let source = String(payload.dropFirst(prefix.count))
+                        if source != key { DispatchQueue.main.async { move(source) } }
+                    }
+                    return true
+                }
+        } else { content }
     }
 }

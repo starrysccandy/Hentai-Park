@@ -54,6 +54,7 @@ pub struct Transport {
     site_dns_fallback: std::sync::atomic::AtomicBool,
     pub(crate) tls: Arc<ClientConfig>,
     proxy: Option<ProxyResolver>,
+    restricted_hosts: Mutex<HashMap<String, (String, Instant)>>,
     pool: Arc<Mutex<ConnectionPool>>,
 }
 #[derive(Clone)]
@@ -298,6 +299,45 @@ impl Transport {
             .store(enabled, std::sync::atomic::Ordering::Release);
     }
 
+    // Scope observations to this service and network configuration. Keep no
+    // request URLs, account identifiers, response bodies or durable denylist.
+    pub fn observe_plugin_status(&self, owner: &str, url: &Url, status: u16) {
+        let Some(host) = url.host_str() else { return };
+        let mut rows = self
+            .restricted_hosts
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if status == 451 {
+            rows.insert(owner.to_owned(), (host.to_owned(), Instant::now()));
+        } else if (200..300).contains(&status) && rows.get(owner).is_some_and(|r| r.0 == host) {
+            rows.remove(owner);
+        }
+    }
+
+    pub fn plugin_restricted(&self, owner: &str) -> bool {
+        !self.plugin_restriction_remaining(owner).is_zero()
+    }
+
+    pub fn plugin_restriction_remaining(&self, owner: &str) -> Duration {
+        self.restriction_remaining_at(owner, Instant::now())
+    }
+
+    fn restriction_remaining_at(&self, owner: &str, now: Instant) -> Duration {
+        let mut rows = self
+            .restricted_hosts
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let Some((_, since)) = rows.get(owner) else {
+            return Duration::ZERO;
+        };
+        let remaining =
+            Duration::from_secs(600).saturating_sub(now.saturating_duration_since(*since));
+        if remaining.is_zero() {
+            rows.remove(owner);
+        }
+        remaining
+    }
+
     pub fn new(proxy: Option<ProxyResolver>, roots: RootCertStore) -> Result<Self, Error> {
         let tls = Self::tls_builder()?
             .with_root_certificates(roots)
@@ -333,6 +373,7 @@ impl Transport {
             site_dns_fallback: false.into(),
             proxy,
             tls: Arc::new(tls),
+            restricted_hosts: Mutex::default(),
             pool: Arc::new(Mutex::new(ConnectionPool::default())),
         })
     }
@@ -1010,6 +1051,38 @@ fn decode(mut bytes: Vec<u8>, encodings: &str, limit: usize) -> Result<Vec<u8>, 
 mod tests {
     use super::*;
     use crate::{Purpose, Sessions};
+
+    #[test]
+    fn site_restriction_tracks_only_observed_451() {
+        let t = Transport::new(None, Transport::public_roots()).unwrap();
+        let site = Url::parse("https://catalog.example/").unwrap();
+        let cdn = Url::parse("https://media.example/").unwrap();
+        t.observe_plugin_status("one", &site, 503);
+        assert!(!t.plugin_restricted("one"));
+        t.observe_plugin_status("one", &site, 451);
+        t.observe_plugin_status("one", &cdn, 200);
+        t.observe_plugin_status("one", &site, 403);
+        assert!(t.plugin_restricted("one"));
+        assert!(!t.plugin_restricted("two"));
+        t.observe_plugin_status("one", &site, 204);
+        assert!(!t.plugin_restricted("one"));
+    }
+
+    #[test]
+    fn site_restriction_expires_without_a_followup_request() {
+        let t = Transport::new(None, Transport::public_roots()).unwrap();
+        let site = Url::parse("https://catalog.example/").unwrap();
+        t.observe_plugin_status("one", &site, 451);
+        let observed = t.restricted_hosts.lock().unwrap()["one"].1;
+        assert_eq!(
+            t.restriction_remaining_at("one", observed + Duration::from_secs(599)),
+            Duration::from_secs(1)
+        );
+        assert!(t
+            .restriction_remaining_at("one", observed + Duration::from_secs(600))
+            .is_zero());
+        assert!(!t.plugin_restricted("one"));
+    }
 
     #[test]
     fn transport_configures_http2_alpn_and_http1_helper_uses_http1() {

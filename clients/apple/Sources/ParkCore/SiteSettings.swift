@@ -65,7 +65,7 @@ public struct SiteLoginForm: Decodable, Sendable {
     public let optional, secret: Bool?
     public var id: String { key }
   }
-  public let title, hint, type: String?
+  public let title, hint, type, loginUrl: String?
   public let fields: [Field]?
   public let managedAccount: Bool?
 
@@ -86,14 +86,21 @@ public struct SiteSettings: Sendable {
   public let name: String
   public let login: SiteLoginForm?
   public let options: [PluginOption]
-  public let account: SiteAccount?
+  public let homepage: URL?
+  public let supportsDomainChange: Bool
+  public let canReadAccount: Bool
+  public let plugin: SitePluginInfo
   public let state: SiteOptionState
   private let copy: CopyCatalog
   public func localized(_ key: String) -> String { copy.text(key: key, params: [:]) }
 
-  fileprivate init(manifest raw: String, locale: String, state: SiteOptionState, account: SiteAccount?, management: Bool) throws {
+  fileprivate init(manifest raw: String, locale: String, state: SiteOptionState, plugin: SitePluginInfo, management: Bool) throws {
     struct Manifest: Decodable {
+      struct Capabilities: Decodable { let status: Bool? }
       let name: String
+      let homepage: String?
+      let domains: [String]?
+      let capabilities: Capabilities?
       let account: SiteLoginForm?
       let settings: [PluginOption]?
     }
@@ -103,7 +110,17 @@ public struct SiteSettings: Sendable {
     let words = try fields["i18n"].map { String(decoding: try JSONSerialization.data(withJSONObject: $0), as: UTF8.self) }
     copy = try CopyCatalog(locale: locale, pluginJson: words)
     name = manifest.name; login = management ? nil : manifest.account; options = manifest.settings ?? []
-    self.state = state; self.account = account
+    self.state = state
+    self.plugin = plugin
+    canReadAccount = !management && manifest.capabilities?.status == true
+    let url = manifest.homepage.flatMap { URL(string: $0) }
+    if let url, url.scheme?.lowercased() == "https", url.port == nil || url.port == 443,
+       url.user == nil, url.password == nil, let host = url.host?.lowercased() {
+      homepage = url
+      supportsDomainChange = manifest.domains?.contains(where: { $0.lowercased() == host }) == true
+    } else {
+      homepage = nil; supportsDomainChange = false
+    }
   }
 }
 
@@ -125,10 +142,29 @@ extension ProgressSession {
       let manifest = try management ? service.pluginManifest(key: source, request: request) : service.sourceManifest(source: source, request: request)
       let options = try management ? service.pluginOptions(source: source, request: request) : service.sourceOptions(source: source, request: request)
       let state = try JSONDecoder().decode(SiteOptionState.self, from: Data(options.utf8))
-      struct Status: Decodable { struct Features: Decodable { let status: Bool? }; let capabilities: Features? }
-      let capabilities = try JSONDecoder().decode(Status.self, from: Data(manifest.utf8))
-      let account = !management && capabilities.capabilities?.status == true ? try service.siteAccount(source: source, request: request) : nil
-      return try SiteSettings(manifest: manifest, locale: locale, state: state, account: account, management: management)
+      let registry = try service.pluginRegistry(request: request)
+      let plugin = try SitePluginInfo(registry: registry, key: source, library: library)
+      return try SiteSettings(manifest: manifest, locale: locale, state: state, plugin: plugin, management: management)
+    }
+  }
+
+  // A broken domain must never prevent the user from opening its repair controls.
+  public func readSiteAccount(_ library: SourceLibrary, source: String) async throws -> SiteAccount {
+    let root = directory
+    return try await run { _, request in
+      try library.service(directory: root, request: request).siteAccount(source: source, request: request)
+    }
+  }
+
+  public func openSiteWindow(_ library: SourceLibrary, source: String, loginAddress: String?) async throws -> PlaybackConfirmation {
+    let root = directory
+    return try await run { _, request in
+      let service = try library.service(directory: root, request: request)
+      if let address = loginAddress {
+        let session = try service.siteDocument(source: source, address: address, login: true, request: request)
+        return PlaybackConfirmation(url: address, session: session)
+      }
+      return try service.siteConfirmation(source: source, request: request)
     }
   }
 
@@ -157,5 +193,30 @@ extension ProgressSession {
       try library.service(directory: root, request: request).signOut(source: source, request: request)
     }
     await MainActor.run { NotificationCenter.default.post(name: .parkSiteAccountChanged, object: source) }
+  }
+}
+
+public struct SitePluginInfo: Sendable {
+  public let key, version, origin: String
+  public let defaultHost, customHost: String?
+  public let canCheck, canRestore: Bool
+  let record: String
+
+  init(registry: String, key: String, library: SourceLibrary) throws {
+    guard let root = try JSONSerialization.jsonObject(with: Data(registry.utf8)) as? [String: Any],
+          let entries = root["sources"] as? [[String: Any]],
+          let row = entries.first(where: { $0["key"] as? String == key }),
+          let version = row["version"] as? String else { throw SiteReadError.malformed }
+    self.key = key
+    self.version = version
+    origin = row["origin"] as? String ?? "builtin"
+    let managed = origin == "official" || origin == "builtin"
+    let bundled = try library.bundledSites()
+    canRestore = managed && bundled.contains { $0.0 == key }
+    canCheck = managed || (row["url"] as? String)?.isEmpty == false
+    let override = row["domainOverride"] as? [String: String]
+    defaultHost = override?["base"]
+    customHost = override?["host"]
+    record = String(decoding: try JSONSerialization.data(withJSONObject: row), as: UTF8.self)
   }
 }

@@ -598,6 +598,67 @@ impl SourceService {
             origin: if official { "official" } else { "url" }.into(),
         }))
     }
+    /// A local operation. The caller must show the new host and confirm sign-out.
+    pub fn preview_site_domain(
+        &self,
+        expected: String,
+        host: String,
+        app: String,
+        request: Arc<Request>,
+    ) -> Result<Arc<PluginOffer>> {
+        let old: Value = serde_json::from_str(&expected).map_err(|_| SourceFailure::Unsupported)?;
+        let p = self
+            .catalog
+            .preview_domain(&old, &host, api(), &app, budget(&request))?;
+        Ok(Arc::new(PluginOffer {
+            preview: Some(p),
+            removed: None,
+            origin: "domain".into(),
+        }))
+    }
+
+    /// A per-site check must not contact unrelated third-party repositories.
+    pub fn check_site_update(
+        &self,
+        expected: String,
+        app: String,
+        request: Arc<Request>,
+    ) -> Result<Option<Arc<PluginChange>>> {
+        let old: Value = serde_json::from_str(&expected).map_err(|_| SourceFailure::Unsupported)?;
+        let registry = self.catalog.management(&budget(&request))?;
+        if !registry["sources"]
+            .as_array()
+            .is_some_and(|rows| rows.contains(&old))
+        {
+            return Err(SourceFailure::Unsupported);
+        }
+        if park_storage::plugins::is_official(&old) {
+            let updates = self.check_plugin_updates(request)?;
+            if let Some(change) = updates.items().into_iter().find(|change| change.old == old) {
+                return if change.entry.is_some() {
+                    Ok(Some(change))
+                } else {
+                    Err(SourceFailure::Unavailable)
+                };
+            }
+            return if updates.incomplete() {
+                Err(SourceFailure::Unavailable)
+            } else {
+                Ok(None)
+            };
+        }
+        let entry = match old["repositoryUrl"].as_str() {
+            Some(address) => repository_update(&old, &self.repository_entries(address, &request)?)?,
+            None => self.direct_update(&old, &app, &request)?,
+        };
+        Ok(entry.map(|entry| {
+            Arc::new(PluginChange {
+                old,
+                entry: Some(entry),
+            })
+        }))
+    }
+
     pub fn preview_installed_plugin(
         &self,
         expected: String,

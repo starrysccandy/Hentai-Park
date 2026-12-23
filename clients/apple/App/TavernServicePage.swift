@@ -43,9 +43,9 @@ import SwiftUI
     }
     var body:some View {
         VStack(alignment:.leading) {
-            HStack { Text(tr("AI 服务设置")).font(.headline);Spacer();Button(tr("返回")) {job?.cancel();dismiss()} }
+            ParkPageHeader(title: tr("AI 服务设置"), tr: tr, back: { job?.cancel(); dismiss() })
             if ready {
-                Form {
+                ParkForm {
                     Text(tr("酒馆需要自行配置兼容 OpenAI 的 AI 服务；对话内容会发送到所选服务。"))
                     TextField(tr("接口地址"),text:$form.endpoint)
                     TextField(tr("模型名称"),text:$form.model)
@@ -53,19 +53,28 @@ import SwiftUI
                     Text(tr("留空保留已保存的密钥；更换服务地址时需重新填写。")).font(.caption)
                     if form.hasKey {Toggle(tr("清除已保存的密钥"),isOn:$clear)}
                     TextField(tr("系统 Prompt"),text:$form.prompt)
-                    TextField(tr("温度"),text:$temperature)
-                    TextField(tr("最大输出 Token 数"),text:$maxTokens)
-                    TextField(tr("上下文 Token 数"),text:$contextTokens)
+                    HStack {
+                        Text(tr("温度"))
+                        TextField(tr("温度"),text:$temperature).multilineTextAlignment(.trailing)
+                    }
+                    HStack {
+                        Text(tr("最大输出 Token 数"))
+                        TextField(tr("最大输出 Token 数"),text:$maxTokens).multilineTextAlignment(.trailing)
+                    }
+                    HStack {
+                        Text(tr("上下文 Token 数"))
+                        TextField(tr("上下文 Token 数"),text:$contextTokens).multilineTextAlignment(.trailing)
+                    }
                     Button(tr("获取模型")) {models()}.disabled(form.endpoint.isEmpty || library == nil)
                     if !choices.isEmpty { Menu(tr("选择模型")) {
                         ForEach(choices,id:\.self) {name in Button(name) {form.model=name;choices=[]} }
                     } }
-                    Button(tr("保存")) {Task {await save()}}
+                    Button(tr("保存")) { Task { await save() } }.buttonStyle(ParkPrimaryButtonStyle())
                 }.disabled(saving || job != nil)
             } else { Button(tr("重试")) {Task {await load()}} }
             if job != nil {HStack {ProgressView();Button(tr("取消")) {job?.cancel()}}}
             if let notice {Text(tr(notice)).font(.caption)}
-        }.padding().task {await load()}.onDisappear {job?.cancel();key=""}
+        }.task {await load()}.onDisappear {job?.cancel();key=""}
         .onChange(of:form.endpoint) {_ in choices=[];notice=nil}
         .onChange(of:key) {_ in choices=[]}
         .onChange(of:clear) {_ in choices=[]}
@@ -98,7 +107,7 @@ import SwiftUI
     }
     var body:some View {
         VStack(alignment:.leading){
-            HStack{Text(tr("AI 创作")).font(.headline);Spacer();Button(tr("返回")){task?.cancel();dismiss()}}
+            ParkPageHeader(title: tr("AI 创作"), tr: tr, back: { task?.cancel(); dismiss() })
             if !endpoint.isEmpty {
                 Text(tr("接口地址")+": "+endpoint).lineLimit(2)
                 Text(tr("酒馆需要自行配置兼容 OpenAI 的 AI 服务；对话内容会发送到所选服务。")).font(.caption)
@@ -148,8 +157,8 @@ import SwiftUI
     private func reset(){proposal=nil;rows=[];omitted=[]}
     var body:some View {
         VStack(alignment:.leading){
-            HStack{Text(tr("AI 创作酒馆资源")).font(.headline);Spacer();Button(tr("返回")){job?.cancel();dismiss()}}
-            Form{
+            ParkPageHeader(title: tr("AI 创作酒馆资源"), tr: tr, back: { job?.cancel(); dismiss() })
+            ParkForm{
                 Text(tr("酒馆需要自行配置兼容 OpenAI 的 AI 服务；对话内容会发送到所选服务。"))
                 Text(tr("接口地址")+": "+endpoint)
                 DisclosureGroup(tr("内容")){Text(original).font(.caption).textSelection(.enabled)}

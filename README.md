@@ -1,5 +1,11 @@
 [简体中文](README.md) · [繁體中文](docs/i18n/zh-Hant/README.md) · [日本語](docs/i18n/ja/README.md) · [한국어](docs/i18n/ko/README.md) · [English](docs/i18n/en/README.md) · [Español](docs/i18n/es/README.md) · [Русский](docs/i18n/ru/README.md) · [العربية](docs/i18n/ar/README.md)
 
+## Park Swift 한국어 테스트 브랜치
+
+이 브랜치는 원작 **v0.18.1** 기반입니다. 한국어 사이트 탐색과 야x콘(ydc), 야x닷컴(yas), Hitomi 플러그인을 함께 사용합니다.
+
+[기존 Flutter판 설치 안내](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source) · [기존 Park Swift 안내](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift)
+
 <p align="center"><img src="docs/images/banner.svg" alt="HentaiPark · 18+" width="100%"></p>
 
 <p align="center"><strong>成人内容聚合客户端。发现、阅读、观看与收藏，一站完成。</strong></p>

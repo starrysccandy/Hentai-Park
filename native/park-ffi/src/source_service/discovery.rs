@@ -10,6 +10,49 @@ pub enum SitePreference {
     Rating { stars: f64 },
     FavoriteIn { folder: String },
 }
+fn korean_content(manifest: &Value) -> bool {
+    let korean = |s: &str| {
+        matches!(s.to_ascii_lowercase().as_str(), "ko" | "kor" | "korean")
+            || s.to_ascii_lowercase().starts_with("ko-")
+    };
+    if manifest["language"].as_str().is_some_and(korean) {
+        return true;
+    }
+    let options = |v: &Value| {
+        v.as_array().into_iter().flatten().any(|option| {
+            option["key"] == "language"
+                && option["values"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|row| row["value"].as_str().is_some_and(korean))
+        })
+    };
+    options(&manifest["searchFilters"])
+        || manifest["feeds"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|feed| options(&feed["options"]))
+}
+
+#[cfg(test)]
+mod language_tests {
+    use super::*;
+    #[test]
+    fn korean_content_requires_a_content_language_or_filter() {
+        assert!(korean_content(&json!({"language":"ko-KR"})));
+        let filter = json!({"key":"language","values":[{"value":"Korean"}]});
+        assert!(korean_content(
+            &json!({"feeds":[{"options":[filter.clone()]}]})
+        ));
+        assert!(korean_content(&json!({"searchFilters":[filter]})));
+        assert!(!korean_content(
+            &json!({"language":"multi","i18n":{"ko":{}}})
+        ));
+    }
+}
+
 fn valid_stars(n: f64) -> bool {
     n.is_finite() && (0.5..=5.0).contains(&n) && (2.0 * n).fract() == 0.0
 }
@@ -193,6 +236,9 @@ impl SourceService {
         }
         Ok(data.to_string())
     }
+    pub fn site_restricted(&self, source: String) -> bool {
+        self.routes.transport.plugin_restricted(&source)
+    }
     pub fn discovery_sources(&self, request: Arc<Request>) -> Result<String> {
         let mut result = Vec::new();
         for entry in self.catalog.installed()? {
@@ -238,13 +284,19 @@ impl SourceService {
                         "metadata":manifest["metadataOnly"], "reverse":manifest["capabilities"]["reverseSearch"],
                         "reverseCategory":manifest["reverseSearchCategory"], "vpnHint":manifest["network"]["vpnHint"]
                     });
+                    site["koreanContent"] = json!(korean_content(&manifest));
+                    let remaining = self.routes.transport.plugin_restriction_remaining(&entry.key);
+                    site["restricted"] = json!(!remaining.is_zero());
+                    if !remaining.is_zero() {
+                        site["restrictionRemainingMs"] = json!(remaining.as_millis().max(1));
+                    }
                     for key in ["favorites", "favoriteFolders", "favoriteTarget"] {
                         site[key] = manifest["capabilities"][key].clone();
                     }
                     result.push(site);
                 }
                 Err(park_runtime::Error::Cancelled) => return Err(SourceFailure::Cancelled),
-                Err(_) => result.push(json!({"key":entry.key,"unavailable":true})),
+                Err(_) => result.push(json!({"key":entry.key,"enabled":entry.enabled!=Some(false),"unavailable":true})),
             }
         }
         Ok(Value::Array(result).to_string())

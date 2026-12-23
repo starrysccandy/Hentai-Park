@@ -54,7 +54,7 @@ private struct TurnTarget:Identifiable{
     }
     var body:some View{
         VStack(alignment:.leading){
-            Text(tr(action)).font(.headline)
+            ParkPageHeader(title: tr(action), tr: tr, back: { dismiss() }).disabled(job != nil || pending != nil)
             Text(tr("接口地址")+": "+endpoint);Text(tr("模型名称")+": "+model)
             Text(tr("消息和角色设定会发送到你配置的 AI 服务。")).font(.caption)
             if target.mode == .reply{Text(target.snapshot.inputDraft ?? "").lineLimit(4)}
@@ -66,7 +66,6 @@ private struct TurnTarget:Identifiable{
             if job != nil {HStack{ProgressView();Button(tr("停止生成")){job?.cancel()}}}
             else if let pending,let live=turn{Button(tr("重试")){job=Task{await finish(live,pending);job=nil}}}
             else if !complete{Button(tr(action)){generate()}.disabled(endpoint.isEmpty || model.isEmpty)}
-            if job==nil && pending==nil{Button(tr("返回")){dismiss()}}
         }.padding().interactiveDismissDisabled(job != nil || pending != nil)
         .task{
             do{let s=try await app.tavernServiceSettings();endpoint=s.endpoint;model=s.model
@@ -91,7 +90,7 @@ private struct SummaryTarget:Identifiable {let id=UUID(),handle:LocalTavernSessi
     @State private var job:Task<Void,Never>?
     var body:some View{
         VStack(alignment:.leading){
-            Text(tr("生成会话摘要")).font(.headline)
+            ParkPageHeader(title: tr("生成会话摘要"), tr: tr, back: { job?.cancel(); dismiss() })
             Text(tr("接口地址")+": "+endpoint)
             Text(tr("酒馆需要自行配置兼容 OpenAI 的 AI 服务；对话内容会发送到所选服务。")).font(.caption)
             ScrollView{Text(target.snapshot.summaryInput).frame(maxWidth:.infinity,alignment:.leading)}.frame(maxHeight:160)
@@ -117,7 +116,6 @@ private struct SummaryTarget:Identifiable {let id=UUID(),handle:LocalTavernSessi
                     }.disabled((preview ?? "").trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                 }
             }
-            Button(tr("返回")){job?.cancel();dismiss()}
         }.padding().task{
             do{endpoint=try await app.tavernServiceSettings().endpoint;if endpoint.isEmpty{error="请先在酒馆设置中配置 AI 服务"}}
             catch{if !Task.isCancelled{self.error="加载失败"}}
@@ -247,7 +245,7 @@ private struct SessionFile: FileDocument {
     var body: some View {
         VStack(alignment: .leading) {
             HStack {
-                Button(tr("返回")) {
+                ParkBackButton(tr: tr) {
                     if selected == nil { close() }
                     else { perform { try await save();if initialSessionID != nil{close();return};try await reload();selected=nil;doc=nil } }
                 }
@@ -271,7 +269,7 @@ private struct SessionFile: FileDocument {
                 if !busy && !model.messages.isEmpty && visibleMessage != last {
                     Button(tr("回到底部")){withAnimation{proxy.scrollTo(last,anchor:.bottom)}}
                 }
-                List {
+                ParkList {
                     Section(header: Text(model.title)) {
                         ForEach(Array(model.messages.enumerated()),id:\.offset) { i,msg in
                             let isUser = msg.role == "user"
@@ -352,7 +350,7 @@ private struct SessionFile: FileDocument {
                 }
                 }
             } else if let entries {
-                List {
+                ParkList {
                     Section(header:Text(tr("继续对话"))) {
                         Toggle(tr("分支会话"),isOn:$tree)
                         ForEach(orderedTavernSessions(entries,tree:tree)) { branch in
@@ -370,9 +368,9 @@ private struct SessionFile: FileDocument {
             } else if failure == nil { ParkPageLoading() }
         }
         .disabled(busy).interactiveDismissDisabled(busy || dirty)
-        .sheet(item:$messageTarget) { editPanel($0) }
-        .sheet(item:$summaryTarget){target in SessionSummarySheet(app:session,target:target,tr:tr,accepted:apply)}
-        .sheet(item:$turnTarget){target in SessionTurnSheet(app:session,target:target,tr:tr){updated,plan in
+        .parkSheet(item:$messageTarget) { editPanel($0) }
+        .parkSheet(item:$summaryTarget){target in SessionSummarySheet(app:session,target:target,tr:tr,accepted:apply)}
+        .parkSheet(item:$turnTarget){target in SessionTurnSheet(app:session,target:target,tr:tr){updated,plan in
             if updated.id==doc?.id{apply(updated);lastPlan=plan}
         }}
         .fileImporter(isPresented:$importing,allowedContentTypes:[.json]) { result in

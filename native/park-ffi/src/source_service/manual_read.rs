@@ -99,6 +99,28 @@ impl SourceService {
 
 #[uniffi::export]
 impl SourceService {
+    /// User-initiated verification always opens the site's homepage, not the player CDN.
+    pub fn site_confirmation(
+        &self,
+        source: String,
+        request: Arc<Request>,
+    ) -> Result<PlaybackConfirmation> {
+        let budget = plugins::budget(&request);
+        let (manifest, digest) = self.catalog.manifest_with_digest(&source, budget.clone())?;
+        let page = confirmation_page(&manifest, &manifest["homepage"])
+            .ok_or(SourceFailure::Configuration)?;
+        let window = self
+            .catalog
+            .manual_read_window(&source, &digest, &page, &budget)?;
+        Ok(PlaybackConfirmation {
+            url: page.to_string(),
+            session: Arc::new(SiteDocumentSession::verification(
+                window,
+                &manifest["network"]["confirmation"],
+            )),
+        })
+    }
+
     pub fn playback_confirmation(
         &self,
         source: String,

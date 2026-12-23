@@ -32,9 +32,9 @@ import SwiftUI
                 Button(tr("移除记录"), role: .destructive) { run { try await session.removeHistory([work]) } }
             } message: { Text(work.title + "\n" + tr("从继续阅读与历史中移除，章节的已读状态会保留。")) }
             .alert(tr("操作失败，请重试"), isPresented: $failed) { Button(tr("确定")) {} }
-            .sheet(isPresented: $categories) { DownloadCategorySheet(work: work, session: session, tr: tr, favoriteOnly: true) }
-            .sheet(isPresented: $authors) { HistoryAuthors(work: work,session: session,tr: tr) }
-            .sheet(isPresented: $interactions) {
+            .parkSheet(isPresented: $categories) { DownloadCategorySheet(work: work, session: session, tr: tr, favoriteOnly: true) }
+            .parkSheet(isPresented: $authors) { HistoryAuthors(work: work,session: session,tr: tr) }
+            .parkSheet(isPresented: $interactions) {
                 if let library = InstalledSources.library { HistorySiteInteractions(work: work,session: session,library: library,tr: tr) }
             }
         } else { content }
@@ -122,7 +122,7 @@ import SwiftUI
     @State private var reload = 0
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(tr("原站互动")).font(.headline); Text(work.title)
+            ParkPageHeader(title: tr("原站互动"), tr: tr, back: { dismiss() }).keyboardShortcut(.cancelAction); Text(work.title)
             if let interactions {
                 ForEach(interactions) { item in
                     if item.type == "rating" {
@@ -168,7 +168,6 @@ import SwiftUI
                 Text(tr(error))
                 if error != "本站未提供原站互动" { Button(tr("重试")) { reload += 1 } }
             }
-            Button(tr("完成")) { dismiss() }.keyboardShortcut(.cancelAction)
         }.padding().disabled(busy).interactiveDismissDisabled(busy)
         .task(id: reload) { await perform(nil) }
         .siteConfirmation(prompt, tr: tr)
@@ -219,14 +218,14 @@ import SwiftUI
             } else if !loaded {
                 ProgressView()
             } else if !sites.isEmpty {
-                Menu(tr("站点收藏")) {
+                Menu {
                     ForEach(sites) { site in
                         Button(site.name ?? site.key) { selected = site }
                     }
-                }
+                } label: { ParkMenuPill(title: tr("站点收藏")) }
             } else { EmptyView() }
         }
-        .sheet(item: $selected) { site in
+        .parkSheet(item: $selected) { site in
             SiteFavoritesSheet(session: session, library: library, site: site,
                                locale: locale, incognito: incognito, tr: tr)
         }
@@ -275,14 +274,11 @@ import SwiftUI
 
     var body: some View {
         VStack {
-            HStack {
-                Button(tr("返回")) { dismiss() }
-                Text(site.name ?? site.key).font(.headline)
-                Spacer()
+            ParkPageHeader(title: site.name ?? site.key, tr: tr, back: { dismiss() }) {
                 Button { request() } label: { Label(tr("刷新"), systemImage: "arrow.clockwise") }
-                    .disabled(loading)
-            }.padding(.horizontal)
-            List {
+                    .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44).disabled(loading)
+            }
+            ParkList {
                 Picker(tr("站点收藏"), selection: $folder) {
                     Text(tr("全部收藏")).tag(String?.none)
                     ForEach(folders) { Text($0.name).tag(Optional($0.id)) }
@@ -312,11 +308,11 @@ import SwiftUI
             clearPage()
             request()
         }
-        .sheet(item: $selected) { work in
+        .parkSheet(item: $selected) { work in
             SiteDetails(session: session, library: library, site: site, workId: work.id, preview: work,
                         locale: locale, incognito: incognito, tr: tr, close: { selected = nil })
         }
-        .sheet(isPresented: $login) {
+        .parkSheet(isPresented: $login) {
             SiteSettingsPage(session: session, library: library, site: site, locale: locale,
                              tr: tr, signedIn: { login = false })
         }
@@ -540,7 +536,7 @@ enum HistoryVisible {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: textSize.isAccessibilityCategory ? 220 : 140), alignment: .topLeading)], alignment: .leading, spacing: 14) {
                                 ForEach(visible, id: \.libraryID) { work in row(work) }
                             }
-                        }
+                        }.padding(.horizontal, ParkGap.page)
                     } else {
                         List(visible, id: \.libraryID) { work in row(work) }
                             .parkPageSurface()

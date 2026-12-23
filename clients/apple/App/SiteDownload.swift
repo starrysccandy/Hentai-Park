@@ -29,12 +29,12 @@ import SwiftUI
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text(pickingLine ? tr("选择下载线路") :
-        tr("选择要下载的章节（{count}）").replacingOccurrences(of: "{count}", with: String(chapters.count)))
-        .font(.headline)
+      ParkPageHeader(title: pickingLine ? tr("选择下载线路") :
+        tr("选择要下载的章节（{count}）").replacingOccurrences(of: "{count}", with: String(chapters.count)),
+        tr: tr, back: { dismiss() })
       if pickingLine {
         if grant == nil && message == nil { ProgressView() }
-        List(Array(options.enumerated()), id: \.offset) { index, line in
+        ParkList(Array(options.enumerated()), id: \.offset) { index, line in
           Button(line.label) { save(index: UInt32(index)) }
         }
         if options.isEmpty && message != nil {
@@ -46,21 +46,17 @@ import SwiftUI
         Button(tr(selected.count == work.chapters.count ? "取消全选" : "全选")) {
           selected = selected.count == work.chapters.count ? [] : Set(work.chapters.map(\.id))
         }
-        List(work.chapters, id: \.id) { row in
+        ParkList(work.chapters, id: \.id) { row in
           Toggle(row.title, isOn: Binding(get: { selected.contains(row.id) }, set: { checked in
             if checked { selected.insert(row.id) } else { selected.remove(row.id) }
           }))
         }
       }
       if let message { Text(tr(message)) }
-      HStack {
-        Button(tr("取消")) { dismiss() }
-        Spacer()
-        if !pickingLine {
-          Button(tr(work.media == "video" ? "选择下载线路" : "开始下载")) {
-            if work.media == "video" { pickingLine = true } else { save(index: nil) }
-          }.disabled(chapters.isEmpty)
-        }
+      if !pickingLine {
+        Button(tr(work.media == "video" ? "选择下载线路" : "开始下载")) {
+          if work.media == "video" { pickingLine = true } else { save(index: nil) }
+        }.buttonStyle(ParkPrimaryButtonStyle()).disabled(chapters.isEmpty)
       }
     }
     .padding().disabled(saving).interactiveDismissDisabled(saving)
@@ -169,17 +165,14 @@ import SwiftUI
           readIDs = saved; loadFailed = false
         } catch { if !Task.isCancelled { loadFailed = true } }
       }
-      .sheet(isPresented: $editing) {
+      .parkSheet(isPresented: $editing) {
         VStack(alignment: .leading, spacing: 12) {
-          HStack {
-            Text(tr("已选 {count}").replacingOccurrences(of: "{count}", with: String(selected.count))).font(.headline)
-            Spacer()
-            Button(tr("取消")) { editing = false }
-          }
+          ParkPageHeader(title: tr("已选 {count}").replacingOccurrences(of: "{count}", with: String(selected.count)),
+                         tr: tr, back: { editing = false })
           Button(tr(selected.count == rows.count ? "取消全选" : "全选")) {
             selected = selected.count == rows.count ? [] : Set(rows.map(\.id))
           }
-          List(rows, id: \.id) { row in
+          ParkList(rows, id: \.id) { row in
             Toggle(row.title, isOn: Binding(get: { selected.contains(row.id) }, set: { checked in
               if checked { selected.insert(row.id) } else { selected.remove(row.id) }
             }))
@@ -206,7 +199,7 @@ import SwiftUI
         .frame(minWidth: 320, minHeight: 300)
         #endif
         .disabled(saving).interactiveDismissDisabled(saving)
-        .sheet(isPresented: $downloading) {
+        .parkSheet(isPresented: $downloading) {
           SiteDownload(session: session, library: library, detail: detail, work: work, tr: tr, initialSelection: selected)
         }
       }

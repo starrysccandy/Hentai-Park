@@ -4,6 +4,37 @@
   "retiredStoreFields": {"pica": [["credentials", "password"], ["credentials", "email"], ["name"]]},
   "sources": [
     {
+      "key": "hitomi",
+      "name": "Hitomi.la",
+      "version": "0.1.1",
+      "type": "comic",
+      "category": "doujin",
+      "file": "hitomi.js",
+      "description": "支持热门榜、最新作品、关键词搜索和语言筛选",
+      "minAppVersion": "0.15.6"
+    },
+    {
+      "key": "ydc",
+      "name": "YDC",
+      "version": "0.1.7",
+      "minAppVersion": "0.10.0",
+      "type": "video",
+      "category": "jav",
+      "file": "ydc.js",
+      "description": "韩国视频，支持分类浏览与播放"
+    },
+    {
+      "key": "yas",
+      "replacesBuiltinSha256": "d102c479d4479a866bc4e59d2e58982d885363508dc8d1f7f83c0dad6249e134",
+      "name": "YAS",
+      "version": "0.1.10",
+      "minAppVersion": "0.10.0",
+      "type": "video",
+      "category": "jav",
+      "file": "yas.js",
+      "description": "支持多条件筛选和应用内网页播放"
+    },
+    {
       "key": "chub",
       "name": "Chub AI",
       "version": "0.0.4",

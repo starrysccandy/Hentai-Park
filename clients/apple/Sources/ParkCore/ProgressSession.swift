@@ -100,6 +100,8 @@ public struct LibraryPrivacy: Decodable, Sendable {
     public let homeCategories: [String]?
     public let homeDimension: String?
     public let homeMedia: String?
+    public let discoveryContentScope: String?
+    public let favoriteSites: [String]?
     public let homeExpandedDomains, homeHiddenSources: [String]?
     public let dataSavingMode: String?
     public var savingMode: DataSavingMode { DataSavingMode(rawValue: dataSavingMode ?? "") ?? .off }
@@ -581,6 +583,30 @@ public actor ProgressSession {
 
     public func setHomeDomain(_ domain: String, expanded: Bool) async throws -> [String] {
         try await run { store, _ in try store.setHomeMembership(name: "homeExpandedDomains", entry: domain, enabled: expanded) }
+    }
+
+    public func setFavoriteSite(_ key: String, selected: Bool) async throws -> [String] {
+        try await run { store, _ in
+            try store.setHomeMembership(name: "favoriteSites", entry: key, enabled: selected)
+        }
+    }
+
+    /// Move the saved ID, even when language or availability hides other favorites.
+    public func moveFavoriteSite(_ key: String, anchor: String, after: Bool) async throws -> [String] {
+        let file = directory.appendingPathComponent("park/settings.json")
+        return try await run { store, _ in
+            let settings = try JSONDecoder().decode(LibraryPrivacy.self, from: Data(contentsOf: file))
+            var keys = settings.favoriteSites ?? []
+            guard key != anchor, let source = keys.firstIndex(of: key), keys.contains(anchor) else {
+                throw CocoaError(.coderInvalidValue)
+            }
+            keys.remove(at: source)
+            guard let target = keys.firstIndex(of: anchor) else { throw CocoaError(.coderInvalidValue) }
+            keys.insert(key, at: target + (after ? 1 : 0))
+            let json = String(decoding: try JSONEncoder().encode(keys), as: UTF8.self)
+            try store.savePreference(name: "favoriteSites", json: json)
+            return keys
+        }
     }
 
     public func setHomeSite(_ source: String, visible: Bool) async throws -> [String] {

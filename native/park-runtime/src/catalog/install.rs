@@ -1,4 +1,5 @@
 use super::*;
+mod domain;
 use park_net::Purpose;
 use park_storage::{
     plugins::{registry, InstallJournal},
@@ -93,6 +94,8 @@ pub struct PluginPreview {
     pub repository_url: Option<String>,
     pub existing: Option<Value>,
     code: String,
+    // Only the local domain editor can set this. Never accept it from a repository.
+    domain_change: Option<Value>,
 }
 
 impl PluginPreview {
@@ -462,6 +465,7 @@ impl SourceCatalog {
             sha256,
             url,
             repository_url: None,
+            domain_change: None,
             existing,
             code,
         })
@@ -481,7 +485,13 @@ impl SourceCatalog {
         if snapshot.source != preview.existing {
             return Err(Error::Config);
         }
-        preview.validate_origin(origin)?;
+        if preview.domain_change.is_some() {
+            if snapshot.source.is_none() || origin != "domain" {
+                return Err(Error::Config);
+            }
+        } else {
+            preview.validate_origin(origin)?;
+        }
         let tmp = loop {
             call.check()?;
             if let Some(stage) =
@@ -493,9 +503,22 @@ impl SourceCatalog {
         };
         let reset = preview.resets_private_state(origin);
         let mut scope = domains(&preview.manifest);
-        // The candidate must never see the previous owner's files, even in init().
-        // Keep the original journal untouched for optimistic commit and rollback.
-        let mut state = if reset {
+        // Never transfer a private session to another host. Installation is journaled,
+        // so an invalid script or failed browser sync leaves the original site intact.
+        let switching = preview.domain_change.is_some()
+            || snapshot
+                .source
+                .as_ref()
+                .is_some_and(|s| s["domainOverride"].is_object());
+        let mut state = if switching {
+            domain::stage_public_options(
+                tmp.path(),
+                key,
+                &snapshot.state,
+                &preview.manifest,
+                &call,
+            )?
+        } else if reset {
             json!({"data": {}, "settings": {}})
         } else {
             snapshot.stage(tmp.path()).map_err(|_| Error::Storage)?;
@@ -538,7 +561,7 @@ impl SourceCatalog {
         }
         engine.close(call.clone())?;
         let _lock = self.lock(true, &call)?;
-        if reset {
+        if reset || switching {
             // Include dropped domains only in browser cleanup, never in plugin permissions.
             let digest = snapshot
                 .source
@@ -561,12 +584,21 @@ impl SourceCatalog {
             }
         }
         row["version"] = preview.manifest["version"].clone();
-        row["origin"] = json!(origin);
-        row["url"] = json!(preview.url);
-        if let Some(repository) = &preview.repository_url {
-            row["repositoryUrl"] = json!(repository);
-        } else if let Some(object) = row.as_object_mut() {
-            object.remove("repositoryUrl");
+        row.as_object_mut()
+            .ok_or(Error::Config)?
+            .remove("domainOverride");
+        if let Some(change) = &preview.domain_change {
+            if !change.is_null() {
+                row["domainOverride"] = change.clone();
+            }
+        } else {
+            row["origin"] = json!(origin);
+            row["url"] = json!(preview.url);
+            if let Some(repository) = &preview.repository_url {
+                row["repositoryUrl"] = json!(repository);
+            } else if let Some(object) = row.as_object_mut() {
+                object.remove("repositoryUrl");
+            }
         }
         row["sha256"] = json!(preview.sha256);
         let mut generation = [0u8; 16];

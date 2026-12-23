@@ -54,15 +54,12 @@ import SwiftUI
         }.id(opened.event.key)
       } else {
         VStack(alignment: .leading) {
-          HStack {
-            Button(tr("返回")) {
+          ParkPageHeader(title: tr(showsEvents ? "订阅更新" : "订阅"), tr: tr, back: {
               if fromSettings && showingRecords {
                 showingRecords = false
                 if !pageStarts.isEmpty { run(page: []) {} }
               } else { back() }
-            }
-            Text(tr(showsEvents ? "订阅更新" : "订阅")).font(.headline)
-            Spacer()
+          }) {
             if showsEvents, let data, !data.events.isEmpty {
               Menu(tr("管理")) {
                 Button(tr("全部标为已读")) { run { try await session.readAllSubscriptionEvents() } }
@@ -71,7 +68,7 @@ import SwiftUI
               .accessibilityLabel(tr("管理") + " · " + tr("订阅更新"))
               .disabled(operation != nil)
             }
-          }.padding(.horizontal)
+          }
           if showsEvents, let data, !pageStarts.isEmpty || data.events.count > 100 {
             HStack {
               if !pageStarts.isEmpty {
@@ -83,7 +80,7 @@ import SwiftUI
               }
             }.disabled(operation != nil).padding(.horizontal)
           }
-          List {
+          ParkList {
             if let status { Text(tr(status)) }
             if let data {
               if fromSettings && !showingRecords {
@@ -201,7 +198,7 @@ import SwiftUI
         #endif
         data = try await session.subscriptionUpdates(after: pageStarts.last)
       } catch { if !Task.isCancelled { status = "加载失败" } }
-    }.sheet(item: $editor) { draft in
+    }.parkSheet(item: $editor) { draft in
       SubscriptionEditor(session: session, original: draft.original, locale: locale, tr: tr) {
         editor = nil
         retry += 1
@@ -309,19 +306,24 @@ import SwiftUI
       if let target,let selected{
         SubscriptionContentDestination(session:session,library:library,source:selected.id,dimension:"posts",value:target.id,label:target.label ?? target.id,locale:locale,incognito:incognito,tr:tr,close:{self.target=nil})
       }else{
-        List{
-          Button(tr("返回")){if selected==nil{close()}else{selected=nil;reset()}}
-          if let selected{
-            Text(selected.name).font(.headline)
-            if selected.communities{Toggle(tr("已加入频道"),isOn:Binding(get:{communities},set:{communities=$0;reset()}))}
-            TextField(tr("搜索"),text:$input).onSubmit{search()}
-            Button(tr("搜索")){search()}
-            ForEach(rows){r in Button(r.label ?? r.id){target=r}}
-            if let next,!loading,error==nil{Button(tr("加载更多")){cursor=next;revision+=1}}
-            if !loading,error==nil,rows.isEmpty{Text(tr("暂无内容"))}
-          }else if let sources{
-            ForEach(sources){s in Button(s.name){selected=s;communities=false;input="";query="";reset()}}
-            if sources.isEmpty{Text(tr("暂无内容"))}
+        VStack(spacing: 0) {
+          ParkPageHeader(title: selected?.name ?? tr("订阅"), tr: tr, back: {
+            if selected == nil { close() } else { selected = nil; reset() }
+          })
+          ParkList {
+            if let selected{
+              if selected.communities{Toggle(tr("已加入频道"),isOn:Binding(get:{communities},set:{communities=$0;reset()}))}
+              TextField(tr("搜索"),text:$input).onSubmit{search()}
+              Button(tr("搜索")){search()}
+              ForEach(rows){r in Button(r.label ?? r.id){target=r}}
+              if let next,!loading,error==nil{Button(tr("加载更多")){cursor=next;revision+=1}}
+              if !loading,error==nil,rows.isEmpty{Text(tr("暂无内容"))}
+            }else if let sources{
+              ForEach(sources){s in Button(s.name){selected=s;communities=false;input="";query="";reset()}}
+              if sources.isEmpty{Text(tr("暂无内容"))}
+            }
+            if let error{Text(tr(error));Button(tr("重试")){revision+=1}}
+            if loading{ProgressView()}
           }
           if let error{Text(tr(error));Button(tr("重试")){revision+=1}}
           if loading && !rows.isEmpty { ProgressView().frame(maxWidth: .infinity) }
@@ -419,7 +421,7 @@ import SwiftUI
       }else if shorts{
         VStack{
           HStack{
-            Button(tr("返回")){shorts=false}
+            ParkBackButton(tr: tr) {shorts=false}
             Spacer()
             Button(tr("上一页")){clipIndex-=1}.disabled(clipIndex==0)
             Button(tr("下一页")){clipIndex+=1}.disabled(clipIndex+1>=clips.count)
@@ -522,8 +524,8 @@ private struct SubscriptionDraft: Identifiable {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text(tr(original == nil ? "添加订阅" : "编辑订阅")).font(.headline)
-      Form {
+      ParkPageHeader(title: tr(original == nil ? "添加订阅" : "编辑订阅"), tr: tr, back: { dismiss() })
+      ParkForm {
         if original == nil {
           if let sites {
             if sites.isEmpty { Text(tr("不支持此订阅维度")) }
@@ -547,12 +549,8 @@ private struct SubscriptionDraft: Identifiable {
         TextField(tr("备注名称（可选）"), text: $label)
         if let error { Text(tr(error)) }
       }
-      HStack {
-        Button(tr("取消")) { dismiss() }
-        Spacer()
-        Button(tr("保存"), action: save)
-          .disabled(source.isEmpty || dimension.isEmpty || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-      }
+      Button(tr("保存"), action: save).buttonStyle(ParkPrimaryButtonStyle())
+        .disabled(source.isEmpty || dimension.isEmpty || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
     .padding().disabled(busy).interactiveDismissDisabled(busy)
     .task(id: attempt) {

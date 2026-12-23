@@ -15,13 +15,15 @@ public extension Notification.Name {
 @MainActor public final class PlaybackFocus {
   public static let shared = PlaybackFocus()
   private weak var owner: (any PlaybackOwner)?
+  private var managesAudioSession = false
   private init() {}
 
   public func claim(_ next: any PlaybackOwner, spoken: Bool) throws {
-    if owner === next { return }
+    guard owner !== next else { return }
     let previous = owner
     owner = next
     previous?.interrupt()
+    managesAudioSession = true
     #if os(iOS)
       let session = AVAudioSession.sharedInstance()
       do {
@@ -35,9 +37,24 @@ public extension Notification.Name {
     if owner === next { NotificationCenter.default.post(name:.parkPlaybackFocusClaimed,object:next) }
   }
 
+  public func claimWeb(_ next: any PlaybackOwner) {
+    guard owner !== next else { return }
+    let previous = owner
+    owner = next
+    previous?.interrupt()
+    endAudioSession()
+    if owner === next { NotificationCenter.default.post(name:.parkPlaybackFocusClaimed,object:next) }
+  }
+
   public func release(_ current: any PlaybackOwner) {
     guard owner === current else { return }
     owner = nil
+    endAudioSession()
+  }
+
+  private func endAudioSession() {
+    guard managesAudioSession else { return }
+    managesAudioSession = false
     #if os(iOS)
       try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     #endif

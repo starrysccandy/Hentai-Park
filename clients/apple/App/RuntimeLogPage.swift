@@ -31,7 +31,7 @@ private struct RuntimeText: FileDocument {
     }
     var body: some View {
         VStack(alignment:.leading) {
-            HStack { Text(tr("运行日志")).font(.headline); Spacer(); Button(tr("关闭")) { dismiss() } }
+            ParkPageHeader(title: tr("运行日志"), tr: tr, back: { dismiss() })
             if let r=report {
                 Text(tr(r.active ? "已开启，仅本次运行有效" : (r.scheduled ? "将在下次启动时开启" : "已关闭")))
                 Toggle(tr("脱敏模式"),isOn:Binding(get:{r.redacted},set:{enabled in

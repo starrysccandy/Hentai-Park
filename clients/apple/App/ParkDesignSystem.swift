@@ -1,4 +1,5 @@
 import ImageIO
+import os
 import ParkCore
 import SwiftUI
 #if os(iOS)
@@ -429,6 +430,7 @@ enum ParkAspect {
 
     var bookPaper: String? = nil
     var maxDecodeSize: Int = 440
+    var fillsFrame = false
     var cornerRadius: CGFloat = ParkRadii.small
 
     @Environment(\.blurCovers) private var globalBlur
@@ -543,6 +545,9 @@ enum ParkAspect {
             .task(id: source + "|" + address) {
                 appeared = false
                 guard !address.isEmpty else { pixels = nil; return }
+                let signposter = OSSignposter(subsystem: "com.hentaipark", category: "Discovery")
+                let interval = signposter.beginInterval("Cover image", id: signposter.makeSignpostID())
+                defer { signposter.endInterval("Cover image", interval) }
                 if let cached = ParkCoverCache.shared.image(source: source, address: address) {
                     fromCache = true
                     pixels = cached
@@ -660,6 +665,496 @@ struct ParkCoverSelection: View {
     }
 }
 
+@MainActor struct ParkSiteAvatar: View {
+    let name: String
+    let brandColor: String?
+    var size: CGFloat = 26
+    var circular = false
+
+    private var glyph: String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let prefix = trimmed.prefix(2)
+        if prefix.count == 2 && prefix.allSatisfy({ $0.isASCII && ($0.isUppercase || $0.isNumber) }) {
+            return String(prefix)
+        }
+        return trimmed.first.map { String($0).uppercased() } ?? "?"
+    }
+
+    var body: some View {
+        let rgb = brandColor.flatMap { UInt32($0.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) }
+        let fill = rgb.map { Color(parkRGB: $0) } ?? .accentColor
+        let foreground = rgb.map { ParkPalette.contrastingForeground(for: $0) } ?? .white
+        return Text(glyph)
+            .font(.system(size: size * (glyph.count > 1 ? 0.37 : 0.48), weight: .bold, design: .rounded))
+            .foregroundColor(foreground)
+            .frame(width: size, height: size)
+            .background(
+                RoundedRectangle(cornerRadius: size * (circular ? 0.5 : 0.28), style: circular ? .circular : .continuous)
+                    .fill(fill)
+            )
+            .accessibilityHidden(true)
+    }
+}
+
+@MainActor struct ParkWordmark: View {
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "play.fill")
+                .font(.system(size: 12, weight: .black))
+                .foregroundColor(Color(parkRGB: 0x21120E))
+                .frame(width: 32, height: 23)
+                .background(Color(parkRGB: 0xFF936B), in: RoundedRectangle(cornerRadius: 7))
+                .accessibilityHidden(true)
+            Text("HentaiPark").font(.title2.weight(.heavy)).tracking(-0.8)
+                .lineLimit(1).minimumScaleFactor(0.66).accessibilityAddTraits(.isHeader)
+        }
+    }
+}
+
+@MainActor struct ParkMoreIcon: View {
+    var body: some View {
+        Image(systemName: "ellipsis").rotationEffect(.degrees(90)).font(.body.weight(.semibold))
+            .frame(width: 44, height: 44).contentShape(Rectangle())
+    }
+}
+
+// MARK: - Shared page and presentation surfaces
+
+private struct ParkSeedKey: EnvironmentKey {
+    static let defaultValue: UInt32? = nil
+}
+
+extension EnvironmentValues {
+    var parkSeed: UInt32? {
+        get { self[ParkSeedKey.self] }
+        set { self[ParkSeedKey.self] = newValue }
+    }
+}
+
+private struct ParkPageSurface: ViewModifier {
+    @Environment(\.parkSeed) private var seed
+    @Environment(\.colorScheme) private var scheme
+    let sheet: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        let surface = ParkPalette.surface(scheme)
+        let page = content
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(surface.ignoresSafeArea())
+        // A sheet has its own presentation host. Apply the window's chosen accent there too.
+        let accent = seed.map { Color(parkRGB: $0) } ?? ParkPalette.defaultAccent(scheme)
+        if #available(iOS 16.4, macOS 13.3, *), sheet {
+            page.accentColor(accent).tint(accent).presentationBackground(surface)
+        } else if sheet {
+            page.accentColor(accent).tint(accent)
+        } else {
+            page
+        }
+    }
+}
+
+extension View {
+    /// Route roots own the canvas. Player, reader and artwork views can draw above it.
+    func parkPage() -> some View { modifier(ParkPageSurface(sheet: false)) }
+
+    func parkSheet<Panel: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil,
+                                @ViewBuilder content: @escaping () -> Panel) -> some View {
+        sheet(isPresented: isPresented, onDismiss: onDismiss) {
+            content().modifier(ParkPageSurface(sheet: true))
+        }
+    }
+
+    func parkSheet<Item: Identifiable, Panel: View>(item: Binding<Item?>, onDismiss: (() -> Void)? = nil,
+                                                    @ViewBuilder content: @escaping (Item) -> Panel) -> some View {
+        sheet(item: item, onDismiss: onDismiss) { item in
+            content(item).modifier(ParkPageSurface(sheet: true))
+        }
+    }
+}
+
+#if os(iOS)
+// iOS 15 lists use a table. Limit this fallback to the hosting table of a Park row.
+private struct ParkTableBackground: UIViewRepresentable {
+    final class Probe: UIView {
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { return }
+            var ancestor = superview
+            while let current = ancestor {
+                if let table = current as? UITableView {
+                    table.backgroundColor = .clear
+                    break
+                }
+                ancestor = current.superview
+            }
+        }
+    }
+    func makeUIView(context: Context) -> Probe { Probe() }
+    func updateUIView(_ view: Probe, context: Context) {}
+}
+#endif
+
+private struct ParkRowBackground: View {
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        ParkPalette.card(scheme)
+            #if os(iOS)
+            .background {
+                if #unavailable(iOS 16) { ParkTableBackground().allowsHitTesting(false) }
+            }
+            #endif
+    }
+}
+
+private struct ParkCollectionSurface: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    @ViewBuilder func body(content: Content) -> some View {
+        let rows = content
+            .textCase(nil)
+            .environment(\.defaultMinListRowHeight, 48)
+            .background(ParkPalette.surface(scheme).ignoresSafeArea())
+        if #available(iOS 16, macOS 13, *) {
+            rows.scrollContentBackground(.hidden)
+        } else {
+            rows
+        }
+    }
+}
+
+/// Keep native List selection, swipe actions, edit mode and lazy row creation.
+@MainActor struct ParkList<Content: View>: View {
+    let content: Content
+    private var flat = false
+    @Environment(\.colorScheme) private var scheme
+
+    init(flat: Bool = false, @ViewBuilder content: () -> Content) {
+        self.content = content()
+        self.flat = flat
+    }
+
+    init<Data: RandomAccessCollection, ID: Hashable, Row: View>(
+        _ data: Data, id: KeyPath<Data.Element, ID>, @ViewBuilder row: @escaping (Data.Element) -> Row
+    ) where Content == ForEach<Data, ID, Row> {
+        content = ForEach(data, id: id, content: row)
+    }
+
+    init<Data: RandomAccessCollection, Row: View>(
+        _ data: Data, @ViewBuilder row: @escaping (Data.Element) -> Row
+    ) where Data.Element: Identifiable, Content == ForEach<Data, Data.Element.ID, Row> {
+        content = ForEach(data, content: row)
+    }
+
+    var body: some View {
+        if flat {
+            List {
+                content.listRowBackground(ParkPalette.surface(scheme))
+                    #if os(iOS)
+                    .listRowSeparator(.hidden)
+                    #endif
+            }.listStyle(.plain).modifier(ParkCollectionSurface())
+        } else {
+            List { content.listRowBackground(ParkRowBackground()) }
+                .modifier(ParkCollectionSurface())
+        }
+    }
+}
+
+@MainActor struct ParkForm<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+        Form { content().listRowBackground(ParkRowBackground()) }
+            .modifier(ParkCollectionSurface())
+    }
+}
+
+private struct ParkGlassSurface: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if reduceTransparency {
+            content.background(ParkPalette.surfaceHigh(scheme), in: Circle())
+        } else {
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, macOS 26.0, *) {
+                content.glassEffect(.regular.interactive(), in: Circle())
+            } else {
+                material(content)
+            }
+            #else
+            material(content)
+            #endif
+        }
+    }
+
+    private func material(_ content: Content) -> some View {
+        content.background(.regularMaterial, in: Circle())
+            .overlay(Circle().strokeBorder(ParkPalette.outlineVariant(scheme).opacity(0.75), lineWidth: 0.5))
+            .shadow(color: Color.black.opacity(0.08), radius: 3, y: 1)
+    }
+}
+
+@MainActor struct ParkGlassButton: View {
+    let symbol: String
+    let title: String
+    let action: () -> Void
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundColor(ParkPalette.onSurface(scheme))
+                .frame(width: 36, height: 36)
+                .modifier(ParkGlassSurface())
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel(title).help(title)
+    }
+}
+
+@MainActor struct ParkBackButton: View {
+    let tr: (String) -> String
+    let action: () -> Void
+    var body: some View {
+        ParkGlassButton(symbol: "chevron.backward", title: tr("返回"), action: action)
+    }
+}
+
+@MainActor struct ParkTabHeader<Trailing: View>: View {
+    let title: String
+    @ViewBuilder let trailing: () -> Trailing
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(title).font(.system(.title, design: .serif).weight(.semibold))
+                .accessibilityAddTraits(.isHeader).lineLimit(1).minimumScaleFactor(0.72)
+            Spacer(minLength: 4)
+            trailing()
+        }.frame(minHeight: 48)
+            .padding(.leading, ParkGap.page).padding(.trailing, 8).padding(.vertical, 5)
+            .foregroundColor(ParkPalette.onSurface(scheme))
+            .background(ParkPalette.surface(scheme))
+    }
+}
+
+@MainActor struct ParkGroupCard<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) { content() }
+            .padding(.horizontal, ParkGap.l).padding(.vertical, 9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(ParkPalette.card(scheme), in: RoundedRectangle(cornerRadius: ParkRadii.medium))
+    }
+}
+
+struct ParkPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.headline)
+            .padding(.horizontal, 18).frame(maxWidth: .infinity, minHeight: 46)
+            .foregroundColor(ParkPalette.surface(scheme))
+            .background(ParkPalette.onSurface(scheme), in: Capsule())
+            .opacity(enabled ? (configuration.isPressed ? 0.72 : 1) : 0.4)
+    }
+}
+
+@MainActor struct ParkPageHeader<Trailing: View>: View {
+    let title: String
+    let tr: (String) -> String
+    let back: () -> Void
+    @ViewBuilder let trailing: () -> Trailing
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        HStack(spacing: 10) {
+            ParkBackButton(tr: tr, action: back)
+            Text(title).font(.title3.bold()).lineLimit(2).minimumScaleFactor(0.82)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            trailing()
+        }
+        .padding(.leading, 8).padding(.trailing, ParkGap.page).padding(.vertical, 6)
+        .foregroundColor(ParkPalette.onSurface(scheme))
+        .background(ParkPalette.surface(scheme))
+    }
+}
+
+extension ParkPageHeader where Trailing == EmptyView {
+    init(title: String, tr: @escaping (String) -> String, back: @escaping () -> Void) {
+        self.init(title: title, tr: tr, back: back, trailing: { EmptyView() })
+    }
+}
+
+@MainActor struct ParkRowLabel: View {
+    let title: String
+    let symbol: String
+    var accessory = "chevron.forward"
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 16, weight: .medium))
+                .foregroundColor(.accentColor).frame(width: 32, height: 32)
+                .background(Color.accentColor.opacity(0.11), in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityHidden(true)
+            Text(title).font(.body.weight(.medium)).multilineTextAlignment(.leading)
+                .foregroundColor(ParkPalette.onSurface(scheme))
+            if !accessory.isEmpty {
+                Spacer(minLength: 4)
+                Image(systemName: accessory).font(.caption.weight(.semibold))
+                    .foregroundColor(ParkPalette.onSurfaceVariant(scheme)).accessibilityHidden(true)
+            }
+        }.frame(minHeight: 44).contentShape(Rectangle())
+    }
+}
+
+@MainActor struct ParkLinkRow: View {
+    let title: String
+    let symbol: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) { ParkRowLabel(title: title, symbol: symbol) }
+            .buttonStyle(.plain)
+    }
+}
+
+@MainActor struct ParkSiteBar<Actions: View>: View {
+    let site: InstalledSite
+    let tr: (String) -> String
+    let back: () -> Void
+    @ViewBuilder let actions: () -> Actions
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ParkBackButton(tr: tr, action: back).padding(.horizontal, 8)
+            ParkSiteAvatar(name: site.name ?? site.key, brandColor: site.brandColor, size: 32, circular: true)
+            Text(site.directoryName(tr)).font(.title3.bold()).lineLimit(1)
+                .minimumScaleFactor(0.78).padding(.leading, 9).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 4)
+            actions().labelStyle(.iconOnly).buttonStyle(.plain).font(.title3)
+        }.padding(.trailing, 6).padding(.vertical, 4)
+            .foregroundColor(ParkPalette.onSurface(scheme)).background(ParkPalette.surface(scheme))
+    }
+}
+
+@MainActor struct ParkVideoCard<More: View>: View {
+    let session: ProgressSession
+    let library: SourceLibrary
+    let site: InstalledSite
+    let work: SiteWork
+    let locale: String
+    let tr: (String) -> String
+    @ObservedObject var translation: TranslationPage
+    var prefix = "home"
+    var favorite = false
+    var progress: Double? = nil
+    let open: () -> Void
+    let select: () -> Void
+    @ViewBuilder let more: () -> More
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let name = site.directoryName(tr)
+        let live = site.category == "live"
+        let metadata = ParkWorkMetadata.items(for: work, mediaType: "video", tr: tr)
+        return VStack(alignment: .leading, spacing: 10) {
+            Button(action: select) {
+                ParkCoverImage(session: session, source: site.key, address: work.cover ?? "",
+                               aspect: ParkAspect.landscape, placeholder: "play.rectangle.fill",
+                               coverBlurred: work.coverBlurred == true, duration: work.duration, isFavorite: favorite, progress: progress,
+                               liveMode: live, maxDecodeSize: 1080, fillsFrame: true, cornerRadius: 0)
+                    .overlay(alignment: .bottomTrailing) {
+                        if live {
+                            Text(tr("直播")).font(.caption.bold()).foregroundColor(.white)
+                                .padding(.horizontal, 7).padding(.vertical, 4)
+                                .background(Color.red, in: RoundedRectangle(cornerRadius: 4)).padding(8)
+                        }
+                    }
+                    .contentShape(Rectangle())
+            }.buttonStyle(.plain)
+                .accessibilityLabel(work.title)
+                .accessibilityIdentifier(prefix + "-preview:" + site.key + ":" + work.id)
+                .padding(.horizontal, -ParkGap.page)
+            HStack(alignment: .top, spacing: 10) {
+                Button(action: open) {
+                    ParkSiteAvatar(name: site.name ?? site.key, brandColor: site.brandColor, size: 40, circular: true)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel(name)
+                    .accessibilityIdentifier((prefix == "home" ? "site-row:" : prefix + "-row:") + site.key)
+                VStack(alignment: .leading, spacing: 3) {
+                    Button(action: select) {
+                        RemoteText(original: work.title, dictionary: nil, session: session, library: library,
+                                   locale: locale, page: translation)
+                            .font(.body.weight(.semibold)).multilineTextAlignment(.leading).lineLimit(2)
+                            .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                    Button(action: open) {
+                        Text(([name] + metadata).joined(separator: " · "))
+                            .font(.subheadline).lineLimit(1).foregroundColor(ParkPalette.onSurfaceVariant(scheme))
+                            .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier(prefix + "-credit:" + site.key)
+                }
+                more().padding(.trailing, -10)
+            }
+        }
+    }
+}
+
+@MainActor struct ParkSearchBox: View {
+    let title: String
+    let tr: (String) -> String
+    @Binding var text: String
+    let identifier: String
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .font(.footnote)
+                .foregroundColor(ParkPalette.onSurfaceVariant(scheme))
+            TextField(title, text: $text)
+                .textFieldStyle(.plain)
+                .accessibilityIdentifier(identifier)
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundColor(ParkPalette.onSurfaceVariant(scheme))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tr("清空"))
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(minHeight: 46)
+        .background(ParkPalette.surfaceLow(scheme), in: RoundedRectangle(cornerRadius: 15))
+        .overlay(RoundedRectangle(cornerRadius: 15).stroke(ParkPalette.outlineVariant(scheme)))
+    }
+}
+
+@MainActor struct ParkMenuPill: View {
+    let title: String
+    var selected = false
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+      HStack(spacing: 6) {
+        Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+        Image(systemName: "chevron.down").font(.caption2.bold())
+      }
+      .foregroundColor(selected ? ParkPalette.surface(scheme) : ParkPalette.onSurface(scheme))
+      .padding(.horizontal, 12).frame(minHeight: 34)
+      .background(selected ? ParkPalette.onSurface(scheme) : ParkPalette.surfaceHigh(scheme),
+                  in: RoundedRectangle(cornerRadius: 10))
+      .frame(minHeight: 44).contentShape(Rectangle())
+    }
+}
+
 @MainActor struct ParkFilterPill: View {
     let label: String
     let selected: Bool
@@ -678,8 +1173,7 @@ struct ParkCoverSelection: View {
                         .font(.caption.weight(.medium))
                 }
                 Text(label)
-                    .font(.subheadline.weight(selected ? .semibold : .regular))
-                    .lineLimit(1)
+                    .font(.subheadline.weight(.semibold)).lineLimit(1)
             }
             .foregroundColor(selected ? ParkPalette.defaultAccent(scheme) : ParkPalette.onSurface(scheme))
             .padding(.horizontal, 12)
@@ -693,6 +1187,51 @@ struct ParkCoverSelection: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+}
+
+@MainActor struct ParkEmptyState: View {
+    let icon: String
+    let title: String
+    var detail: String? = nil
+    var actionTitle: String? = nil
+    var action: (() -> Void)? = nil
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        VStack(spacing: ParkGap.m) {
+            Image(systemName: icon)
+                .font(.system(size: 28, weight: .regular))
+                .foregroundColor(ParkPalette.onSurfaceVariant(scheme))
+                .frame(width: 60, height: 60)
+                .background(Circle().fill(ParkPalette.surfaceHigh(scheme)))
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.headline.weight(.semibold))
+                .foregroundColor(ParkPalette.onSurface(scheme))
+                .multilineTextAlignment(.center)
+            if let detail, !detail.isEmpty {
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundColor(ParkPalette.onSurfaceVariant(scheme))
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 320)
+            }
+            if let actionTitle, let action {
+                Button(action: action) {
+                    Text(actionTitle)
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 9)
+                        .background(Capsule().fill(ParkPalette.surfaceHighest(scheme)))
+                        .foregroundColor(ParkPalette.onSurface(scheme))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, ParkGap.xl)
+        .padding(.horizontal, ParkGap.page)
     }
 }
 
@@ -1050,57 +1589,68 @@ func bookTitleLines(_ title: String) -> String {
             .filter { !$0.isEmpty && seen.insert($0).inserted }
     }
 
-    func body(content: Content) -> some View {
-        content
-            .contextMenu {
-                if site.detail {
-                    Button {
-                        openDetail()
-                    } label: {
-                        Label(tr("详情"), systemImage: "info.circle")
-                    }
-                }
-                if let extraShortVideo {
-                    Button {
-                        extraShortVideo()
-                    } label: {
-                        Label(tr("短视频模式"), systemImage: "play.rectangle")
-                    }
-                }
-                Button {
-                    toggleFavorite()
-                } label: {
-                    Label(
-                        tr(isFavorite ? "取消应用内收藏" : "应用内收藏"),
-                        systemImage: isFavorite ? "heart.slash" : "heart"
-                    )
-                }
-                if isFavorite {
-                    Button {
-                        choosingCategory = true
-                    } label: {
-                        Label(tr("设置分类"), systemImage: "folder")
-                    }
-                }
-                Divider()
-                Button(role: .destructive) {
-                    blockWork(author: nil)
-                } label: {
-                    Label(tr("屏蔽作品"), systemImage: "eye.slash")
-                }
-                if !authors.isEmpty {
-                    Button(role: .destructive) {
-                        if authors.count == 1, let single = authors.first {
-                            blockWork(author: single)
-                        } else {
-                            choosingAuthor = true
-                        }
-                    } label: {
-                        Label(tr("屏蔽作者"), systemImage: "person.slash")
-                    }
-                }
+    var menuButton = false
+
+    @ViewBuilder private var actions: some View {
+        if site.detail {
+            Button {
+                openDetail()
+            } label: {
+                Label(tr("详情"), systemImage: "info.circle")
             }
-            .sheet(isPresented: $choosingCategory) {
+        }
+        if let extraShortVideo {
+            Button {
+                extraShortVideo()
+            } label: {
+                Label(tr("短视频模式"), systemImage: "play.rectangle")
+            }
+        }
+        Button {
+            toggleFavorite()
+        } label: {
+            Label(
+                tr(isFavorite ? "取消应用内收藏" : "应用内收藏"),
+                systemImage: isFavorite ? "heart.slash" : "heart"
+            )
+        }
+        if isFavorite {
+            Button {
+                choosingCategory = true
+            } label: {
+                Label(tr("设置分类"), systemImage: "folder")
+            }
+        }
+        Divider()
+        Button(role: .destructive) {
+            blockWork(author: nil)
+        } label: {
+            Label(tr("屏蔽作品"), systemImage: "eye.slash")
+        }
+        if !authors.isEmpty {
+            Button(role: .destructive) {
+                if authors.count == 1, let single = authors.first {
+                    blockWork(author: single)
+                } else {
+                    choosingAuthor = true
+                }
+            } label: {
+                Label(tr("屏蔽作者"), systemImage: "person.slash")
+            }
+        }
+    }
+
+    func body(content: Content) -> some View {
+        Group {
+            if menuButton {
+                Menu { actions } label: { content }
+                    .accessibilityLabel(tr("更多") + " · " + work.title)
+                    .accessibilityIdentifier("site-work-options:" + work.id)
+            } else {
+                content.contextMenu { actions }
+            }
+        }
+            .parkSheet(isPresented: $choosingCategory) {
                 let placeholder = LibraryWork(
                     downloaded: false, invalidDownload: false, pendingDeletion: nil,
                     downloadStatus: nil, readerMode: nil, media: work.mediaKind ?? site.mediaType ?? "comic",
@@ -1153,6 +1703,37 @@ func bookTitleLines(_ title: String) -> String {
                 ParkToastCenter.shared.show(tr("保存失败，请重试"))
             }
         }
+    }
+}
+
+@MainActor struct ParkSiteVideoRow: View {
+    let session: ProgressSession
+    let library: SourceLibrary
+    let site: InstalledSite
+    let work: SiteWork
+    let locale: String
+    let tr: (String) -> String
+    let translation: TranslationPage
+    let status: WorkCardStatus?
+    let open: () -> Void
+    let select: () -> Void
+    let blocked: () -> Void
+    @State private var favorite: Bool?
+
+    private func controls(button: Bool) -> ParkWorkContextMenu {
+        ParkWorkContextMenu(session: session, library: library, site: site, work: work,
+                            isFavorite: favorite ?? status?.favorite ?? false, tr: tr, openDetail: select,
+                            onFavoriteChanged: { favorite = $0 }, onBlocked: blocked, menuButton: button)
+    }
+
+    var body: some View {
+        ParkVideoCard(session: session, library: library, site: site, work: work,
+                      locale: locale, tr: tr, translation: translation, prefix: "site",
+                      favorite: favorite ?? status?.favorite ?? false,
+                      progress: site.category == "live" ? nil : (status?.progress?.fraction).map { Double($0) },
+                      open: open, select: select) {
+            ParkMoreIcon().modifier(controls(button: true))
+        }.modifier(controls(button: false))
     }
 }
 
@@ -1273,7 +1854,7 @@ func bookTitleLines(_ title: String) -> String {
                                 Text(work.title)
                             }
                         }
-                        .font(.system(.body, design: .serif).weight(.medium))
+                        .font(.body.weight(.semibold))
                         .foregroundColor(ParkPalette.onSurface(scheme))
                         .lineLimit(textSize.isAccessibilityCategory ? nil : 2)
                         .multilineTextAlignment(.leading)

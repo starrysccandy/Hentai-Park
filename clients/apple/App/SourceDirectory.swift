@@ -8,12 +8,70 @@ import UIKit
 #endif
 
 extension Notification.Name {
+  static let parkDirectoryScopeChanged = Notification.Name("ParkDirectoryScopeChanged")
+  static let parkFavoriteSitesChanged = Notification.Name("ParkFavoriteSitesChanged")
   static let parkSiteOrderChanged = Notification.Name("ParkSiteOrderChanged")
 }
 
 @MainActor final class SiteDisplayOrder: ObservableObject {
   @Published private(set) var elapsed: [String: TimeInterval] = [:]
   @Published private(set) var measured = false
+
+  @Published private(set) var retrying = Set<String>()
+  @Published private(set) var retryMessages: [String: String] = [:]
+
+  func retryAccess(_ site: InstalledSite, session: ProgressSession, library: SourceLibrary) async {
+    guard retrying.insert(site.key).inserted else { return }
+    retryMessages.removeValue(forKey: site.key)
+    var successful = false
+    do {
+      _ = try await session.sitePage(library, site: site, keyword: "", page: 1, cursor: nil)
+      successful = true
+    } catch { /* A failed feed can still record an HTTP 451. */ }
+    let restricted = try? await session.siteRestricted(library, key: site.key)
+    let message = restricted == true ? "仍受访问限制"
+      : (successful && restricted == false ? "站点已恢复访问" : "重试未成功")
+    retryMessages[site.key] = message
+    retrying.remove(site.key)
+    NotificationCenter.default.post(name: .parkSiteAvailabilityChanged, object: nil)
+    expiry[site.key]?.cancel()
+    expiry[site.key] = Task {
+      do { try await Task.sleep(nanoseconds: 5_000_000_000) } catch { return }
+      retryMessages.removeValue(forKey: site.key)
+      expiry.removeValue(forKey: site.key)
+    }
+  }
+
+  private var expiry: [String: Task<Void, Never>] = [:]
+  @Published private(set) var contentScope = ""
+  @Published private(set) var scopeSaving = false
+  @Published private(set) var scopeSaveFailed = false
+
+  func loadScope(_ stored: String?, session: ProgressSession) async {
+    guard !scopeSaving else { return }
+    let legacyKey = "discovery.contentScope"
+    if stored == nil, let previous = UserDefaults.standard.string(forKey: legacyKey),
+       ["ko", "all"].contains(previous) {
+      contentScope = previous
+      await saveScope(previous, session: session)
+    } else {
+      contentScope = stored ?? ""
+    }
+  }
+
+  func saveScope(_ value: String, session: ProgressSession) async {
+    guard !scopeSaving, ["ko", "all"].contains(value) else { return }
+    scopeSaving = true
+    defer { scopeSaving = false }
+    do {
+      let json = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
+      try await session.setPreference("discoveryContentScope", json: json)
+      contentScope = value
+      scopeSaveFailed = false
+      UserDefaults.standard.removeObject(forKey: "discovery.contentScope")
+      NotificationCenter.default.post(name: .parkDirectoryScopeChanged, object: nil)
+    } catch { scopeSaveFailed = true }
+  }
 
   func ordered(_ sites: [InstalledSite]) -> [InstalledSite] {
     guard measured else { return sites }
@@ -62,15 +120,207 @@ extension Notification.Name {
 
 enum InstalledSources {
   static let library: SourceLibrary? = {
-    // SourceLibrary 在每次打开服务时创建缓存目录并读取资源，临时失败后仍可重试。
-    guard let resources = Bundle.main.resourceURL?.appendingPathComponent("ParkSources", isDirectory: true),
-      let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+    guard let resources = Bundle.main.url(forResource: "ParkSources", withExtension: nil),
+      let cache = try? FileManager.default.url(
+        for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
     else { return nil }
     return SourceLibrary(resources: resources, cache: cache)
   }()
 }
 
+enum DirectoryPolicy {
+  static func koreanOnly(_ scope: String, locale: String) -> Bool {
+    let language = locale.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first
+    return scope == "ko" || (scope.isEmpty && language == "ko")
+  }
+
+  static func includes(_ site: InstalledSite, korean: Bool, search: String = "") -> Bool {
+    site.enabled && (!korean || site.koreanContent) &&
+      (search.isEmpty || (site.name ?? "").localizedCaseInsensitiveContains(search) ||
+       site.key.localizedCaseInsensitiveContains(search))
+  }
+
+  // Preserve the user's order. HTTP 451 changes only the displayed sections.
+  struct Sections {
+    let available: [InstalledSite]
+    let restricted: [InstalledSite]
+    let favorites: [InstalledSite]
+    let starred: Set<String>
+    let hiddenFavoriteCount: Int
+
+    init(_ rows: [InstalledSite], favoriteKeys: [String]) {
+      available = rows.filter { !$0.restricted }
+      restricted = rows.filter(\.restricted)
+      favorites = DirectoryPolicy.favorites(favoriteKeys, among: available)
+      starred = Set(favoriteKeys)
+      hiddenFavoriteCount = starred.subtracting(rows.map(\.key)).count
+    }
+
+    var others: [InstalledSite] { available.filter { !starred.contains($0.key) } }
+  }
+
+  static func favorites(_ keys: [String], among sites: [InstalledSite]) -> [InstalledSite] {
+    guard !keys.isEmpty else { return [] }
+    let byKey = Dictionary(sites.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+    var seen = Set<String>()
+    return keys.compactMap { seen.insert($0).inserted ? byKey[$0] : nil }
+  }
+
+  static func previews(_ site: InstalledSite, dataSaver: Bool, hidden: Set<String>) -> Bool {
+    site.enabled && !dataSaver && !site.restricted && site.unavailable != true &&
+      !hidden.contains(site.key) && site.entryFeed != nil
+  }
+}
+
+struct DirectoryScopePicker: View {
+  @Environment(\.colorScheme) private var scheme
+  let locale: String
+  let tr: (String) -> String
+  let session: ProgressSession
+  @EnvironmentObject private var order: SiteDisplayOrder
+
+  @Environment(\.sizeCategory) private var typeSize
+
+  var body: some View {
+    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4),
+                             count: typeSize.isAccessibilityCategory ? 1 : 2), spacing: 4) {
+      ForEach(["ko", "all"], id: \.self) { value in
+        let selected = DirectoryPolicy.koreanOnly(order.contentScope, locale: locale) == (value == "ko")
+        Button { Task { await order.saveScope(value, session: session) } } label: {
+          HStack(spacing: 6) {
+            if selected { Image(systemName: "checkmark").font(.caption.bold()).accessibilityHidden(true) }
+            Text(tr(value == "ko" ? "支持韩语" : "显示全部站点"))
+              .font(.subheadline.weight(selected ? .semibold : .regular))
+              .fixedSize(horizontal: false, vertical: true)
+          }
+          .frame(maxWidth: .infinity, minHeight: 44)
+          .foregroundColor(selected ? .accentColor : ParkPalette.onSurfaceVariant(scheme))
+          .background(selected ? Color.accentColor.opacity(0.13) : Color.clear, in: Capsule())
+          .contentShape(Rectangle())
+        }.buttonStyle(.plain)
+         .disabled(order.scopeSaving)
+         .accessibilityAddTraits(selected ? .isSelected : [])
+      }
+    }.padding(3).background(ParkPalette.surfaceLow(scheme), in: RoundedRectangle(cornerRadius: 24))
+     .accessibilityElement(children: .contain).accessibilityLabel(tr("内容语言"))
+    if order.scopeSaveFailed { Text(tr("保存失败，请重试")).font(.subheadline) }
+  }
+}
+
+/// A single wake-up per visible list, based on the Rust transport's remaining
+/// lifetime. Re-read local status only. No reachability checks or polling.
+struct SiteAvailabilityUpdates: ViewModifier {
+  let sites: [InstalledSite]
+  let reload: () -> Void
+
+  func body(content: Content) -> some View {
+    let deadline = sites.lazy.compactMap(\.restrictionDeadline).min()
+    content
+      .onReceive(NotificationCenter.default.publisher(for: .parkSiteAvailabilityChanged)) { _ in reload() }
+      .task(id: deadline) {
+        guard let deadline else { return }
+        let delay = max(0, deadline - ProcessInfo.processInfo.systemUptime)
+        do {
+          try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+          try Task.checkCancellation()
+          reload()
+        } catch { /* List dismissed or another restriction changed the deadline. */ }
+      }
+  }
+}
+
+extension InstalledSite {
+  // Moving between sections must not reuse the old row's controls in a LazyVStack.
+  var directoryRowID: String { (restricted ? "restricted:" : "available:") + key }
+
+  // Keep the plugin's name and ID intact. Localize a trailing category label only.
+  func directoryName(_ tr: (String) -> String) -> String {
+    let original = name ?? key
+    guard let label = appleCategoryOptions.first(where: { $0.id == category })?.label,
+          original.hasSuffix(" " + label) else { return original }
+    return String(original.dropLast(label.count)) + tr(label)
+  }
+}
+
+@MainActor struct DirectorySiteRow: View {
+  @Environment(\.colorScheme) private var scheme
+  @EnvironmentObject private var status: SiteDisplayOrder
+  let site: InstalledSite
+  let session: ProgressSession
+  let library: SourceLibrary?
+  let starred: Bool
+  let saving: Bool
+  let tr: (String) -> String
+  let open: () -> Void
+  let toggle: () -> Void
+  var settings: (() -> Void)? = nil
+
+  @Environment(\.sizeCategory) private var textSize
+
+  private var separateActions: Bool { textSize.isAccessibilityCategory || site.restricted }
+
+  private var nameButton: some View {
+    Button(action: open) {
+      HStack(spacing: ParkGap.m) {
+        ParkSiteAvatar(name: site.name ?? site.key, brandColor: site.brandColor, size: 34, circular: true)
+        Text(site.directoryName(tr)).font(.body.weight(.medium))
+          .foregroundColor(ParkPalette.onSurface(scheme)).multilineTextAlignment(.leading)
+      }
+      .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
+    }.buttonStyle(.plain).accessibilityIdentifier("site-row:" + site.key)
+  }
+
+  private var actions: some View {
+    HStack(spacing: 4) {
+      if site.restricted, site.entryFeed != nil, let library {
+        if status.retrying.contains(site.key) {
+          ProgressView().frame(minWidth: 44, minHeight: 44).accessibilityLabel(tr("正在重试"))
+        } else {
+          Button { Task { await status.retryAccess(site, session: session, library: library) } } label: {
+            Image(systemName: "arrow.clockwise").foregroundColor(.accentColor)
+              .frame(width: 44, height: 44).contentShape(Rectangle())
+          }.accessibilityLabel(tr("重试") + " " + site.directoryName(tr)).help(tr("重试"))
+        }
+      }
+      if let settings {
+        Button(action: settings) {
+          Image(systemName: "gearshape").foregroundColor(ParkPalette.onSurfaceVariant(scheme))
+            .frame(width: 44, height: 44).contentShape(Rectangle())
+        }.accessibilityLabel(tr("站点设置") + " " + site.directoryName(tr))
+          .accessibilityIdentifier("quick-settings:" + site.key)
+      }
+      Button(action: toggle) {
+        Image(systemName: starred ? "star.fill" : "star")
+          .foregroundColor(starred ? .accentColor : ParkPalette.onSurfaceVariant(scheme))
+          .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+      }.disabled(saving)
+       .accessibilityLabel(tr(starred ? "移出常用站点" : "加入常用站点") + " " + site.directoryName(tr))
+    }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      if separateActions {
+        nameButton
+        actions
+      } else {
+        HStack { nameButton; actions }
+      }
+      if site.restricted {
+        Label(tr("当前网络限制访问"), systemImage: "exclamationmark.circle")
+          .font(.caption).foregroundColor(ParkPalette.onSurfaceVariant(scheme))
+          .padding(.bottom, ParkGap.s)
+      } else if site.unavailable == true { Text(tr("站点加载失败，请重试")).font(.subheadline) }
+      if let message = status.retryMessages[site.key],
+         site.restricted || message == "站点已恢复访问" {
+        Text(tr(message)).font(.subheadline).foregroundStyle(.secondary)
+      }
+    }.buttonStyle(.borderless)
+  }
+}
+
 @MainActor struct SourceDirectory: View {
+  @Environment(\.colorScheme) private var scheme
   @EnvironmentObject private var displayOrder: SiteDisplayOrder
   let session: ProgressSession
   let locale: String
@@ -86,6 +336,55 @@ enum InstalledSources {
   @State private var failed = false
   @State private var retry = 0
 
+  @State private var saveFailedKey: String?
+  @State private var favoriteKeys: [String] = []
+  @State private var savingStar = false
+  @State private var query = ""
+
+  private func toggleStar(_ key: String) {
+    guard !savingStar else { return }
+    saveFailedKey = nil
+    savingStar = true
+    Task {
+      defer { savingStar = false }
+      do {
+        favoriteKeys = try await session.setFavoriteSite(key, selected: !favoriteKeys.contains(key))
+        NotificationCenter.default.post(name: .parkFavoriteSitesChanged, object: nil)
+      } catch { saveFailedKey = key }
+    }
+  }
+
+  @ViewBuilder private func row(_ site: InstalledSite, starred: Bool) -> some View {
+    DirectorySiteRow(site: site, session: session, library: InstalledSources.library, starred: starred,
+                     saving: savingStar, tr: tr, open: { searchOnly = false; chosen = site },
+                     toggle: { toggleStar(site.key) }, settings: { options = site })
+      .contextMenu {
+        Button(tr("站点设置")) { options = site }
+        if site.search == true { Button(tr("搜索")) { searchOnly = true; chosen = site } }
+        Toggle(tr("显示该站点的作品并自动加载"), isOn: Binding(get: { !hidden.contains(site.key) }, set: { value in
+          Task {
+            do { hidden = Set(try await session.setHomeSite(site.key, visible: value)) }
+            catch { saveFailedKey = site.key }
+          }
+        }))
+      }
+    if saveFailedKey == site.key { Text(tr("保存失败，请重试")).font(.subheadline) }
+  }
+
+  @ViewBuilder private func siteSection(_ rows: [InstalledSite], title: String, starred: Set<String>) -> some View {
+    if !rows.isEmpty {
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
+        Text(title).font(.title3.bold())
+        Text("(\(rows.count))").font(.subheadline.weight(.medium)).foregroundColor(.accentColor)
+      }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader).padding(.top, ParkGap.l)
+      ForEach(rows, id: \.directoryRowID) { site in
+        VStack(alignment: .leading, spacing: 0) { row(site, starred: starred.contains(site.key)) }
+          .padding(.leading, ParkGap.m).padding(.trailing, 4).padding(.vertical, 5)
+          .background(ParkPalette.card(scheme), in: RoundedRectangle(cornerRadius: ParkRadii.medium))
+      }
+    }
+  }
+
   var body: some View {
     if managing, let library = InstalledSources.library {
       SiteOrderView(session: session, library: library, locale: locale, tr: tr) {
@@ -98,49 +397,78 @@ enum InstalledSources {
         tr: tr, startInSearch: searchOnly
       ) { self.chosen = nil; searchOnly = false }.id(chosen.id)
     } else {
-      VStack(alignment: .leading) {
-        HStack {
-          Button(tr("返回"), action: close)
-          Text(tr("全部站点")).font(.headline)
-          Spacer()
-          Button(tr("站点管理")) { managing = true }
-        }.padding()
+      VStack(spacing: 0) {
+        ParkPageHeader(title: tr("全部站点"), tr: tr, back: close) {
+          Button(tr("站点管理")) { managing = true }.font(.subheadline).frame(minHeight: 44)
+        }
         if failed {
           Button(tr("站点加载失败，请重试")) { retry += 1 }.padding()
+          Spacer()
         } else if let sites {
-          if sites.isEmpty { Text(tr("暂无内容")).padding() }
-          List(displayOrder.ordered(sites)) { site in
-            Button {
-              searchOnly = false; chosen = site
-            } label: {
-              VStack(alignment: .leading) {
-                Text(site.name ?? site.key)
-                if site.unavailable == true { Text(tr("站点加载失败，请重试")).font(.caption) }
-              }
-            }.contextMenu {
-              Button(tr("站点设置")) { options = site }
-              if site.search == true { Button(tr("搜索")) { searchOnly = true; chosen = site } }
-              Toggle(tr("显示该站点的作品并自动加载"), isOn: Binding(get: { !hidden.contains(site.key) }, set: { value in
-                Task {
-                  do { hidden = Set(try await session.setHomeSite(site.key, visible: value)) }
-                  catch { failed = true }
+          let korean = DirectoryPolicy.koreanOnly(displayOrder.contentScope, locale: locale)
+          let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+          let visible = sites.filter {
+            DirectoryPolicy.includes($0, korean: korean, search: needle) ||
+            (!needle.isEmpty && DirectoryPolicy.includes($0, korean: korean) &&
+              $0.directoryName(tr).localizedCaseInsensitiveContains(needle))
+          }
+          let sections = DirectoryPolicy.Sections(displayOrder.ordered(visible), favoriteKeys: favoriteKeys)
+          ScrollView {
+            LazyVStack(alignment: .leading, spacing: ParkGap.s) {
+              HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").foregroundColor(.secondary).accessibilityHidden(true)
+                TextField(tr("按名称搜索站点"), text: $query).textFieldStyle(.plain)
+                if !query.isEmpty {
+                  Button { query = "" } label: { Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44) }
+                    .accessibilityLabel(tr("清空")).buttonStyle(.plain)
                 }
-              }))
-            }
+              }
+              .padding(.leading, ParkGap.m).padding(.trailing, 4).frame(minHeight: 48)
+              .background(ParkPalette.card(scheme), in: RoundedRectangle(cornerRadius: ParkRadii.medium))
+              .overlay(RoundedRectangle(cornerRadius: ParkRadii.medium).stroke(ParkPalette.outlineVariant(scheme)))
+              DirectoryScopePicker(locale: locale, tr: tr, session: session)
+              let hiddenCount = sections.hiddenFavoriteCount
+              if hiddenCount > 0 {
+                Text(tr("未显示的常用站点：{count}").replacingOccurrences(of: "{count}", with: String(hiddenCount)))
+                  .font(.subheadline).foregroundStyle(.secondary)
+              }
+              if visible.isEmpty {
+                Label(tr("没有符合条件的站点"), systemImage: "magnifyingglass").foregroundStyle(.secondary).padding(.top)
+                if korean { Button(tr("显示全部站点")) { Task { await displayOrder.saveScope("all", session: session) } } }
+              }
+              siteSection(sections.favorites, title: tr("常用站点"), starred: sections.starred)
+              siteSection(sections.others, title: tr(sections.favorites.isEmpty ? "全部站点" : "其他站点"), starred: sections.starred)
+              siteSection(sections.restricted, title: tr("访问受限") + " · HTTP 451", starred: sections.starred)
+            }.padding(.horizontal, ParkGap.page).padding(.bottom, ParkGap.xl)
           }
         } else {
-          ParkPageLoading()
+          ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-      }.onReceive(NotificationCenter.default.publisher(for: .parkHomeSiteVisibilityChanged)) { _ in
+      }.foregroundColor(ParkPalette.onSurface(scheme))
+       .background(ParkPalette.surface(scheme).ignoresSafeArea())
+       .modifier(SiteAvailabilityUpdates(sites: sites ?? []) { retry += 1 })
+      .onReceive(NotificationCenter.default.publisher(for: .parkDirectoryScopeChanged)) { _ in
+        Task { if let settings = try? await session.privacySettings() { await displayOrder.loadScope(settings.discoveryContentScope, session: session) } }
+      }
+      .onReceive(NotificationCenter.default.publisher(for: .parkFavoriteSitesChanged)) { _ in
+        Task { if let settings = try? await session.privacySettings() { favoriteKeys = settings.favoriteSites ?? [] } }
+      }
+      .onReceive(NotificationCenter.default.publisher(for: .parkHomeSiteVisibilityChanged)) { _ in
         retry += 1
       }.task(id: retry) {
         failed = false
         do {
           guard let library = InstalledSources.library else { throw CocoaError(.fileNoSuchFile) }
-          sites = try await session.sites(library)
-          hidden = Set(try await session.privacySettings().homeHiddenSources ?? [])
+          let loaded = try await session.sites(library)
+          let preferences = try await session.privacySettings()
+          try Task.checkCancellation()
+          await displayOrder.loadScope(preferences.discoveryContentScope, session: session)
+          try Task.checkCancellation()
+          sites = loaded
+          hidden = Set(preferences.homeHiddenSources ?? [])
+          favoriteKeys = preferences.favoriteSites ?? []
         } catch { if !Task.isCancelled { failed = true } }
-      }.sheet(item: $options) { site in
+      }.parkSheet(item: $options) { site in
         if let library = InstalledSources.library {
           SiteSettingsPage(session: session, library: library, site: site, locale: locale, tr: tr,
                            changed: { retry += 1 }, signedIn: { options = nil })
@@ -430,6 +758,8 @@ private struct SiteFilterBar: View {
   let locale: String
   let tr: (String) -> String
   let back: () -> Void
+  var startInFavorites = false
+  @State private var favoriteSiteKeys: [String] = []
   @State private var rows: [ProgressSession.ManagedSite] = []
   @State private var editingSite: ProgressSession.ManagedSite?
   @State private var busy = false
@@ -456,7 +786,10 @@ private struct SiteFilterBar: View {
   @State private var queue: [Int] = []
 
   private var visible: [ProgressSession.ManagedSite] {
-    rows.filter { filter.matches($0.id, $0.name, $0.summary, $0.category, tr: tr) }
+    let matched = rows.filter { filter.matches($0.id, $0.name, $0.summary, $0.category, tr: tr) }
+    guard startInFavorites else { return matched }
+    let byKey = Dictionary(uniqueKeysWithValues: matched.map { ($0.id, $0) })
+    return favoriteSiteKeys.compactMap { byKey[$0] }
   }
   private var chosen: [ProgressSession.ManagedSite] { visible.filter { selected.contains($0.id) } }
   private var removable: [ProgressSession.ManagedSite] { chosen.filter(\.thirdParty) }
@@ -642,6 +975,35 @@ private struct SiteFilterBar: View {
   }
 
   var body: some View {
+    if startInFavorites {
+      VStack(spacing: ParkGap.s) {
+        ParkSubpageHeader(title: tr("排序收藏站点"), backLabel: tr("返回"), back: back) { EmptyView() }
+        if failed {
+          Button(tr("重试")) { Task { await update {} } }
+        } else if visible.isEmpty {
+          Text(tr("暂无内容"))
+        }
+        List {
+          ForEach(Array(visible.enumerated()), id: \.element.id) { index, site in
+            HStack {
+              Text(site.name)
+              Spacer()
+              Button { move(index, -1) } label: { Image(systemName: "arrow.up") }
+                .accessibilityLabel(tr("上移")).disabled(index == 0 || busy)
+              Button { move(index, 1) } label: { Image(systemName: "arrow.down") }
+                .accessibilityLabel(tr("下移")).disabled(index == visible.count - 1 || busy)
+            }.buttonStyle(.borderless)
+          }
+        }
+      }
+      .task { await update {} }
+      .parkPageSurface()
+    } else {
+      manager
+    }
+  }
+
+  private var manager: some View {
     VStack(alignment: .leading, spacing: 6) {
       ParkSubpageHeader(title: tr("站点管理"), backLabel: tr("返回"), back: back) {
         Button { adding = true } label: {
@@ -856,7 +1218,12 @@ private struct SiteFilterBar: View {
     guard rows.indices.contains(index + offset) else { return }
     let key = rows[index].id, anchor = rows[index + offset].id
     Task { await update {
-      try await session.moveSite(library, key: key, anchor: anchor, after: offset > 0)
+      if startInFavorites {
+        favoriteSiteKeys = try await session.moveFavoriteSite(key, anchor: anchor, after: offset > 0)
+        NotificationCenter.default.post(name: .parkFavoriteSitesChanged, object: nil)
+      } else {
+        try await session.moveSite(library, key: key, anchor: anchor, after: offset > 0)
+      }
       displayOrder.clear()
       NotificationCenter.default.post(name: .parkSiteOrderChanged, object: nil)
     } }
@@ -869,6 +1236,9 @@ private struct SiteFilterBar: View {
     do {
       try await change()
       rows = try await session.managedSites(library)
+      if startInFavorites {
+        favoriteSiteKeys = try await session.privacySettings().favoriteSites ?? []
+      }
       failed = false
     } catch {
       if !Task.isCancelled {

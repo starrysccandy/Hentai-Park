@@ -249,8 +249,8 @@ struct ReaderArtwork: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(tr("外观")).font(.headline)
-            Form {
+            ParkPageHeader(title: tr("外观"), tr: tr, back: { dismiss() }).keyboardShortcut(.cancelAction)
+            ParkForm {
                 Section(header: Text(tr("阅读模式"))) {
                     if vertical {
                         Slider(value: $draft.gap, in: 0...100, step: 1) { Text(tr("页间距")) }
@@ -311,7 +311,6 @@ struct ReaderArtwork: View {
             }.modifier(ReaderFormScrolling())
             if failed { Text(tr("保存失败，请重试")) }
             HStack {
-                Button(tr("取消")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
                 Button(tr("保存")) {
                     saving = true
@@ -375,7 +374,7 @@ private final class OriginalPageFile: @unchecked Sendable {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(tr("第 {value0} 页").replacingOccurrences(of: "{value0}", with: String(index + 1))).font(.headline)
+            ParkPageHeader(title: tr("第 {value0} 页").replacingOccurrences(of: "{value0}", with: String(index + 1)), tr: tr, back: { dismiss() }).keyboardShortcut(.cancelAction)
             if let file {
                 Button(tr("保存到相册")) { savePhoto(file) }
                 SavedFileExportButton(url: file.url, filename: file.url.lastPathComponent, label: tr("另存为副本"), tr: tr)
@@ -385,7 +384,6 @@ private final class OriginalPageFile: @unchecked Sendable {
                 Text(tr(message))
                 if file == nil { Button(tr("重试")) { retry += 1 } }
             }
-            Button(tr("完成")) { dismiss() }.keyboardShortcut(.cancelAction)
         }.padding()
         .disabled(saving).interactiveDismissDisabled(saving)
         .task(id: retry) {

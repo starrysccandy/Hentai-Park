@@ -616,12 +616,12 @@ private enum NovelNotePanel: String, Identifiable {
   }
   @ViewBuilder private var directorySheet: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text(tr("章节目录")).font(.headline)
-      TextField(tr("搜索章节"), text: $chapterFilter)
+      ParkPageHeader(title: tr("章节目录"), tr: tr, back: { showingDirectory = false }).keyboardShortcut(.cancelAction)
+      ParkSearchBox(title: tr("搜索章节"), tr: tr, text: $chapterFilter, identifier: "reader-chapters")
       Toggle(tr("倒序"), isOn: $descending)
       let matches = work.chapters.filter { chapterFilter.isEmpty || $0.title.localizedCaseInsensitiveContains(chapterFilter) }
       if matches.isEmpty { Text(tr("没有结果")).foregroundStyle(.secondary) }
-      List(descending ? Array(matches.reversed()) : matches, id: \.id) { chapter in
+      ParkList(descending ? Array(matches.reversed()) : matches, id: \.id) { chapter in
         Button { goToChapter(chapter.id) } label: {
           HStack {
             Text(chapter.title)
@@ -629,7 +629,6 @@ private enum NovelNotePanel: String, Identifiable {
           }
         }
       }
-      Button(tr("取消")) { showingDirectory = false }.keyboardShortcut(.cancelAction)
     }.padding()
     #if os(macOS)
       .frame(minWidth: 480, minHeight: 320)
@@ -637,18 +636,16 @@ private enum NovelNotePanel: String, Identifiable {
   }
   @ViewBuilder private var searchSheet: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text(tr("本章搜索")).font(.headline)
-      TextField(tr("搜索正文"), text: $query).textFieldStyle(.roundedBorder)
+      ParkPageHeader(title: tr("本章搜索"), tr: tr, back: { searchingChapter = false }).keyboardShortcut(.cancelAction)
+      ParkSearchBox(title: tr("搜索正文"), tr: tr, text: $query, identifier: "reader-text")
       let matches = ChapterMatch.find(query, in: (document?.text ?? "") as NSString)
       if !query.isEmpty && matches.isEmpty { Text(tr("没有结果")).foregroundStyle(.secondary) }
-      List(matches) { hit in
+      ParkList(matches) { hit in
         Button(hit.excerpt) {
           searchingChapter = false
           jump(Int32(clamping: hit.id))
         }
       }
-      Button(tr("取消")) { searchingChapter = false }
-        .keyboardShortcut(.cancelAction)
     }.padding()
     #if os(macOS)
       .frame(minWidth: 480, minHeight: 320)
@@ -851,11 +848,14 @@ private enum NovelNotePanel: String, Identifiable {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text(tr(editing != nil ? "编辑标注" : panel == .list ? "书签与标注" : panel == .selection ? "添加标注" : "添加书签")).font(.headline)
+      ParkPageHeader(title: tr(editing != nil ? "编辑标注" : panel == .list ? "书签与标注" : panel == .selection ? "添加标注" : "添加书签"), tr: tr, back: {
+        if editing != nil { editing = nil; draft = ""; message = nil; Task { await refresh() } }
+        else { close() }
+      }).keyboardShortcut(.cancelAction)
       if let message { Text(tr(message)).foregroundStyle(.secondary) }
       if panel == .list && editing == nil {
         if rows.isEmpty && message == nil { Text(tr("暂无书签与标注")) }
-        List(rows, id: \.id) { row in
+        ParkList(rows, id: \.id) { row in
           VStack(alignment: .leading, spacing: 6) {
             Button {
               guard work.chapters.contains(where: { $0.id == row.chapterId }) || row.chapterId == key.chapterId else {
@@ -878,7 +878,6 @@ private enum NovelNotePanel: String, Identifiable {
           }.buttonStyle(.borderless)
         }
         if message != nil { Button(tr("重试")) { Task { await refresh() } } }
-        Button(tr("返回"), action: close).keyboardShortcut(.cancelAction)
       } else {
         if panel == .selection {
           NoteTextSelection(text: page, range: $selection).frame(minHeight: 100)
@@ -888,13 +887,8 @@ private enum NovelNotePanel: String, Identifiable {
           Text((original as NSString).substring(with: (original as NSString).rangeOfComposedCharacterSequences(for: range))).lineLimit(3)
         }
         TextField(tr("备注"), text: $draft).textFieldStyle(.roundedBorder)
-        HStack {
-          Button(tr("取消")) {
-            if editing != nil { editing = nil; draft = ""; message = nil; Task { await refresh() } }
-            else { close() }
-          }.keyboardShortcut(.cancelAction)
-          Button(tr("保存")) { Task { await save() } }.disabled(editing == nil && sourceRange == nil)
-        }
+        Button(tr("保存")) { Task { await save() } }.buttonStyle(ParkPrimaryButtonStyle())
+          .disabled(editing == nil && sourceRange == nil)
       }
     }.padding().disabled(busy)
     .task { if panel == .list { await refresh() } }

@@ -408,6 +408,27 @@ import UniformTypeIdentifiers
           } catch { importMessage = "导入失败，请检查文件格式" }
         }
       }
+    }.padding(.leading, ParkGap.page).padding(.trailing, 8)
+    .parkSheet(isPresented: $showLimits) {
+      DownloadLimitSettings(session: session, tr: tr, changed: queue.refresh, wifiChanged: queue.changeWiFiRule)
+    }
+    .fileImporter(isPresented: $showImport, allowedContentTypes: [.zip, UTType(filenameExtension: "cbz") ?? .archive]) { result in
+      switch result {
+      case .failure(let error):
+        if (error as NSError).domain != NSCocoaErrorDomain || (error as NSError).code != NSUserCancelledError {
+          importMessage = "无法读取文件，请重试"
+        }
+      case .success(let url):
+        busy = true
+        importMessage = nil
+        Task {
+          defer { busy = false }
+          do {
+            try await queue.importComic(url, chapterTitle: tr("全本"), fallback: session)
+            importMessage = "已导入"
+          } catch { importMessage = "导入失败，请检查文件格式" }
+        }
+      }
     }
     .task(id: CatalogRequest(sources: selection.kind == nil ? [] : untypedSources, retry: catalogRetry)) {
       catalogFailed = false
@@ -498,15 +519,15 @@ import UniformTypeIdentifiers
       .task(id: queue.revision) {
         if work.media == "video" { videoInfo = try? await session.videoDownloadInfo(work) }
       }
-      .sheet(isPresented: $choosingLine) {
+      .parkSheet(isPresented: $choosingLine) {
         DownloadLinePicker(session: session, work: work, tr: tr)
       }
-      .sheet(isPresented: Binding(get: { shareEpisode != nil }, set: { if !$0 { shareEpisode = nil } })) {
+      .parkSheet(isPresented: Binding(get: { shareEpisode != nil }, set: { if !$0 { shareEpisode = nil } })) {
         if let chapter = shareEpisode {
           VideoEpisodeShare(session: session, work: work, chapter: chapter, tr: tr)
         }
       }
-      .sheet(isPresented: $editing) {
+      .parkSheet(isPresented: $editing) {
         ChapterRemovalSheet(work: work, session: session, tr: tr)
       }
       .alert(tr("删除下载？"), isPresented: $confirming) {
@@ -553,14 +574,13 @@ import UniformTypeIdentifiers
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text(work.title).font(.headline)
+      ParkPageHeader(title: work.title, tr: tr, back: { dismiss() }).keyboardShortcut(.cancelAction)
       Text(chapter.title)
       if let file {
         FileShareButton(url: file.url, label: tr("分享")).fixedSize()
       } else if failed {
         Text(tr("无法读取文件，请重试")); Button(tr("重试")) { attempt += 1 }
       } else { ProgressView() }
-      Button(tr("完成")) { dismiss() }.keyboardShortcut(.cancelAction)
     }
     .padding()
     #if os(macOS)
@@ -593,11 +613,11 @@ import UniformTypeIdentifiers
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text(tr("选择下载线路")).font(.headline)
+      ParkPageHeader(title: tr("选择下载线路"), tr: tr, back: { dismiss() }).keyboardShortcut(.cancelAction)
       Text(work.title)
       if let episode { Text(episode.title) }
       if let grant, let episode {
-        List(Array(grant.options().enumerated()), id: \.offset) { index, line in
+        ParkList(Array(grant.options().enumerated()), id: \.offset) { index, line in
           Button(line.label) {
             guard !saving else { return }
             saving = true
@@ -616,7 +636,6 @@ import UniformTypeIdentifiers
         Text(tr("加载失败"))
         Button(tr("重试")) { attempt += 1 }
       } else { ProgressView() }
-      Button(tr("取消")) { dismiss() }.keyboardShortcut(.cancelAction)
     }
     .padding().disabled(saving).interactiveDismissDisabled(saving)
     #if os(macOS)
@@ -651,16 +670,15 @@ import UniformTypeIdentifiers
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text(tr("管理章节")).font(.headline)
+      ParkPageHeader(title: tr("管理章节"), tr: tr, back: { dismiss() }).keyboardShortcut(.cancelAction)
       Text(work.title)
-      List(work.chapters, id: \.id) { chapter in
+      ParkList(work.chapters, id: \.id) { chapter in
         Toggle(chapter.title, isOn: Binding(get: { selected.contains(chapter.id) }, set: { checked in
           if checked { selected.insert(chapter.id) } else { selected.remove(chapter.id) }
         }))
       }
       if failed { Text(tr("删除失败，请重试")) }
       HStack {
-        Button(tr("取消")) { dismiss() }.keyboardShortcut(.cancelAction)
         Spacer()
         Button(tr("删除下载"), role: .destructive) { confirming = true }.disabled(selected.isEmpty)
       }
@@ -697,7 +715,7 @@ import UniformTypeIdentifiers
     Button(tr("分类")) { editing = true }.buttonStyle(.borderless)
       .accessibilityHint(Text(work.title))
       .accessibilityIdentifier("category:" + work.source + ":" + work.workId)
-      .sheet(isPresented: $editing) { DownloadCategorySheet(work: work, session: session, tr: tr) }
+      .parkSheet(isPresented: $editing) { DownloadCategorySheet(work: work, session: session, tr: tr) }
   }
 }
 
@@ -715,7 +733,7 @@ import UniformTypeIdentifiers
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text(tr("分类")).font(.headline)
+      ParkPageHeader(title: tr("分类"), tr: tr, back: { dismiss() }).keyboardShortcut(.cancelAction)
       Text(work.title)
       if let groups {
         if groups.isEmpty { Text(tr("还没有分类")) }
@@ -734,7 +752,6 @@ import UniformTypeIdentifiers
         if groups == nil { Button(tr("重试")) { reload += 1 } }
       }
       HStack {
-        Button(tr("取消")) { dismiss() }.keyboardShortcut(.cancelAction)
         Button(tr("确定")) {
           guard let groups, !saving else { return }
           let original = Set(groups.filter(\.selected).map(\.id))
@@ -750,7 +767,7 @@ import UniformTypeIdentifiers
             }
             catch { failed = true }
           }
-        }.keyboardShortcut(.defaultAction).disabled(groups?.isEmpty != false)
+        }.buttonStyle(ParkPrimaryButtonStyle()).keyboardShortcut(.defaultAction).disabled(groups?.isEmpty != false)
       }
     }
     .padding().disabled(saving).interactiveDismissDisabled(saving)
@@ -785,46 +802,46 @@ import UniformTypeIdentifiers
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      Text(tr("下载并发设置")).font(.headline)
-      if values.isEmpty && !failed { ProgressView() }
-      if let current=wifiOnly {
-        Toggle(tr("仅在 Wi-Fi 下下载"),isOn:Binding(get:{current},set:{value in
-          guard !saving, value != current else { return }
-          saving=true
-          Task {
-            defer { saving=false }
-            do { try await session.setDownloadsOnlyOnWiFi(value);wifiChanged();wifiOnly=value;failed=false }
-            catch { failed=true }
-          }
-        })).disabled(saving)
-      }
-      ForEach(DownloadLimit.allCases, id: \.self) { limit in
-        if let current = values[limit] {
-          Picker(label(limit), selection: Binding(get: { current }, set: { value in
-            guard value != current, !saving else { return }
-            saving = true
+    VStack(alignment: .leading, spacing: 0) {
+      ParkPageHeader(title: tr("下载并发设置"), tr: tr, back: { dismiss() }).disabled(saving)
+      ParkForm {
+        if values.isEmpty && !failed { ProgressView() }
+        if let current=wifiOnly {
+          Toggle(tr("仅在 Wi-Fi 下下载"),isOn:Binding(get:{current},set:{value in
+            guard !saving, value != current else { return }
+            saving=true
             Task {
-              defer { saving = false }
-              do {
-                try await session.setDownloadLimit(limit, to: value)
-                changed()
-                values = try await session.downloadLimits()
-                failed = false
-              } catch { failed = true }
+              defer { saving=false }
+              do { try await session.setDownloadsOnlyOnWiFi(value);wifiChanged();wifiOnly=value;failed=false }
+              catch { failed=true }
             }
-          })) {
-            ForEach(1...8, id: \.self) { Text(String($0)).tag($0) }
-          }.pickerStyle(.menu).disabled(saving)
+          })).disabled(saving)
+        }
+        ForEach(DownloadLimit.allCases, id: \.self) { limit in
+          if let current = values[limit] {
+            Picker(label(limit), selection: Binding(get: { current }, set: { value in
+              guard value != current, !saving else { return }
+              saving = true
+              Task {
+                defer { saving = false }
+                do {
+                  try await session.setDownloadLimit(limit, to: value)
+                  changed()
+                  values = try await session.downloadLimits()
+                  failed = false
+                } catch { failed = true }
+              }
+            })) {
+              ForEach(1...8, id: \.self) { Text(String($0)).tag($0) }
+            }.pickerStyle(.menu).disabled(saving)
+          }
+        }
+        if failed {
+          Text(tr("操作失败，请重试"))
+          Button(tr("重试")) { reload += 1 }
         }
       }
-      if failed {
-        Text(tr("操作失败，请重试"))
-        Button(tr("重试")) { reload += 1 }
-      }
-      Button(tr("完成")) { dismiss() }.disabled(saving)
-    }
-    .padding()
+    }.padding(.top, 6)
     .interactiveDismissDisabled(saving)
     .task(id: reload) {
       do { values = try await session.downloadLimits(); wifiOnly=try await session.downloadsOnlyOnWiFi(); failed = false }
@@ -921,19 +938,17 @@ import UniformTypeIdentifiers
         }
       }.disabled(jobs.running(work.libraryID, pdf: true))
     }
-    .sheet(isPresented: $choosing) {
+    .parkSheet(isPresented: $choosing) {
       VStack(alignment: .leading, spacing: 16) {
-        Text(tr("导出 PDF")).font(.headline)
+        ParkPageHeader(title: tr("导出 PDF"), tr: tr, back: { choosing = false }).keyboardShortcut(.cancelAction)
         Picker(tr("每个文件最多页数"), selection: $limit) {
           ForEach(choices, id: \.self) { value in
             Text(value == 0 ? tr("不限") : tr("{value0} 页").replacingOccurrences(of: "{value0}", with: String(value))).tag(value)
           }
         }
         Text(tr("超过页数或单个文件过大时自动分成多个文件；导出在后台进行。"))
-        HStack {
-          Button(tr("取消"), role: .cancel) { choosing = false }
-          Button(tr("导出")) { choosing = false; jobs.start(work, pdfPages: limit) }
-        }
+        Button(tr("导出")) { choosing = false; jobs.start(work, pdfPages: limit) }
+          .buttonStyle(ParkPrimaryButtonStyle())
       }.padding()
     }
     if jobs.running(work.libraryID, pdf: false) || jobs.running(work.libraryID, pdf: true) { ProgressView(tr("正在导出…")) }
@@ -959,8 +974,8 @@ import UniformTypeIdentifiers
   var body: some View {
     let names = Dictionary(grouping: files, by: \.lastPathComponent)
     VStack(alignment: .leading) {
-      HStack { Text(tr("导出文件")).font(.headline); Spacer(); Button(tr("完成")) { dismiss() } }.padding()
-      List {
+      ParkPageHeader(title: tr("导出文件"), tr: tr, back: { dismiss() })
+      ParkList {
         if !jobs.jobs.isEmpty {
           Section(header: Text(tr("导出任务"))) {
             ForEach(jobs.jobs) { job in
