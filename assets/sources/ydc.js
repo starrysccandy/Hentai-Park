@@ -3,7 +3,7 @@ const defaultPlayerHost = 'ydplay3.b-cdn.net';
 Park.register({
   key: 'ydc',
   name: 'YDC',
-  version: '0.1.9',
+  version: '0.1.10',
   minAppVersion: '0.10.0',
   type: 'video',
   category: 'jav',
@@ -175,11 +175,11 @@ Park.register({
     }).filter(x => x.id && x.title);
   },
 
-  async listing(req, extraParams = {}, refererPath = '/update') {
+  async listing(req, extraParams = {}, refererPath = '/update', limit = 24) {
     const page = Math.max(1, Number(req.page) || 1);
     const params = {
       page: String(page),
-      limit: '24',
+      limit: String(limit),
       v: 'catalog-media-3',
       ...extraParams
     };
@@ -188,7 +188,8 @@ Park.register({
     const rawItems = Array.isArray(data.items) ? data.items : [];
     const items = this.mapItems(rawItems);
 
-    const totalPages = Number(data.totalPages || data.pages) || (items.length >= 24 ? page + 1 : page);
+    const totalPages = Number(data.pagination?.pages || data.totalPages || data.pages)
+      || (rawItems.length >= limit ? page + 1 : page);
 
     return {
       items,
@@ -200,7 +201,8 @@ Park.register({
 
   async feed(key, req) {
     if (key === 'update') {
-      return this.listing(req, { sort: 'latest', scope: 'updates' }, '/update');
+      // The updates API returns HTTP 500 for some 24-item pages.
+      return this.listing(req, { sort: 'latest', scope: 'updates' }, '/update', 20);
     }
     if (key === 'popular') {
       return this.listing(req, { sort: 'hit' }, '/popular');

@@ -25,13 +25,13 @@ iPhone·iPad에서는 **Swift**와 **기존 Flutter** 중 원하는 쪽을 선�
 | 버전 | 소스 브랜치 | 이런 분께 권합니다 | 설치 안내 |
 | --- | --- | --- | --- |
 | **Park Swift** · 0.17.1 기반 | [`preview/ko-native`](https://github.com/starrysccandy/Hentai-Park/tree/preview/ko-native) | 홈에서 사이트 순서를 직접 바꾸고, 탐색에서 여러 사이트의 영상을 카드로 넘겨 보고 싶다면 | [iPhone·iPad와 Mac에 Swift 설치](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift) |
-| **기존 HentaiPark** · Flutter 0.15.6 기반 | [`main`](https://github.com/starrysccandy/Hentai-Park/tree/main) | 기존 화면과 사용 방식을 유지하거나 Android에서 이용하려면 | [Flutter 소스 받기](#install-source) · [iOS 빌드 92](#build-ios) · [Android APK](#build-android) |
+| **기존 HentaiPark** · Flutter 0.15.6 기반 | [`main`](https://github.com/starrysccandy/Hentai-Park/tree/main) | 기존 화면과 사용 방식을 유지하거나 Android에서 이용하려면 | [Flutter 소스 받기](#install-source) · [iOS 빌드 94 IPA](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-94/HentaiPark-0.15.6-94-ios-arm64-unsigned.ipa) · [Android APK](#build-android) |
 
 두 버전은 표에 표시된 브랜치에서 각각 관리합니다. Park Swift의 **야x닷컴(yas) 재생 수정**은 `preview/ko-native`에 반영됐으며, iPhone에서 빌드 107로 재생을 확인했습니다. [수정 커밋 `9b967e0`](https://github.com/starrysccandy/Hentai-Park/commit/9b967e002541f58bd3ab642f159c65b8ad6261f5)
 
 **다른 환경** · [Mac에서 웹으로 실행](#build-macos) · [Windows 설치](#build-windows)
 
-두 수정판은 소스에서 직접 빌드합니다. 이 페이지의 **원본 다운로드**는 [원작자 배포 페이지](https://github.com/twobirdsfly/Hentai-Park/releases/latest)로 연결됩니다.
+수정판은 [다운로드](../../../README.md#download)하거나 소스에서 직접 빌드할 수 있습니다. 이 페이지의 **원본 다운로드**는 [원작자 배포 페이지](https://github.com/twobirdsfly/Hentai-Park/releases/latest)로 연결됩니다.
 
 > **두 앱을 함께 쓰려면** iPhone·iPad에 Swift 앱을 설치하기 전에 [서명 설정](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#swift-ios)에서 기존 Flutter 앱과 다른 Bundle Identifier를 지정하세요. 두 앱의 데이터는 따로 저장됩니다.
 
@@ -48,7 +48,7 @@ iPhone·iPad에서는 **Swift**와 **기존 Flutter** 중 원하는 쪽을 선�
 
 <a id="build-92"></a>
 
-## 기존 Flutter 버전 · iOS 빌드 92
+## 기존 Flutter 버전 · iOS 빌드 94
 
 [HentaiPark v0.15.6](https://github.com/twobirdsfly/Hentai-Park/tree/v0.15.6)을 바탕으로 만든 수정판입니다. [기존 버전 설치 방법](#install-source)
 
@@ -90,7 +90,11 @@ pnpm --dir clients/web start
 
 ### Mac에서 Flutter 버전을 iPhone·iPad에 설치하기
 
-Mac에 Git, [Flutter와 iOS 개발 도구](https://docs.flutter.dev/platform-integration/ios/setup), CocoaPods, Python 3, Node.js를 설치하세요. 빌드 92는 Flutter 3.47.7, Xcode 27.1, CocoaPods 1.17.0, Node.js 26에서 확인했습니다. `flutter doctor -v`로 Xcode와 CocoaPods 설정을 점검할 수 있습니다.
+[Flutter iOS 빌드 94 IPA 받기](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-94/HentaiPark-0.15.6-94-ios-arm64-unsigned.ipa)
+
+**Flutter iOS 빌드 94**에는 야x콘(ydc) 0.1.10이 포함되어 최신 목록을 불러올 때 발생하던 HTTP 500을 줄였습니다. 기존 Flutter 앱에 덮어 설치했다면 **YDC → 사이트 설정 → 관리 → 기본 제공 버전으로 되돌리기**에서 새 내장 플러그인을 적용하세요.
+
+Mac에 Git, [Flutter와 iOS 개발 도구](https://docs.flutter.dev/platform-integration/ios/setup), CocoaPods, Python 3, Node.js를 설치하세요. 빌드 94는 Flutter 3.47.7, Xcode 27.1, CocoaPods 1.17.0, Node.js 26에서 확인했습니다. `flutter doctor -v`로 Xcode와 CocoaPods 설정을 점검할 수 있습니다.
 
 **기기에 바로 설치하려면** 다음 명령으로 필요한 라이브러리를 설치하고 Xcode를 여세요.
 
@@ -102,16 +106,16 @@ open ios/Runner.xcworkspace
 
 실기기에 설치하려면 실기기에 설치하려면 Xcode에서 **Runner → Signing & Capabilities**를 열어 [Team과 Bundle Identifier](https://docs.flutter.dev/deployment/ios)를 설정하세요. 연결한 iPhone·iPad 또는 시뮬레이터를 실행 대상으로 선택하고 **Product → Run**(⌘R)을 누르세요.
 
-**빌드 92의 IPA 파일이 필요하면** 저장소 루트에서 다음 명령을 실행하세요.
+**빌드 94의 IPA 파일이 필요하면** 저장소 루트에서 다음 명령을 실행하세요.
 
 ```sh
 flutter pub get
-flutter build ios --release --no-codesign --build-number=92 --no-pub
+flutter build ios --release --no-codesign --build-number=94 --no-pub
 IOS_SIGNED=false node tools/platform_build.mjs package ios arm64
 (cd test/distribution && shasum -a 256 -c *.ipa.sha256)
 ```
 
-`test/distribution/`에 **미서명 IPA**와 SHA-256 검증 파일이 생성됩니다. 마지막 명령이 `OK`를 출력하면 체크섬이 일치합니다. 소스의 기본 빌드 번호와 패키지 파일명에는 `pubspec.yaml`의 `87`이 쓰입니다. 위 명령으로 만든 IPA 내부의 실제 빌드 번호는 `92`입니다.
+`test/distribution/`에 **미서명 IPA**와 SHA-256 검증 파일이 생성됩니다. 마지막 명령이 `OK`를 출력하면 체크섬이 일치합니다. 소스의 기본 빌드 번호와 패키지 파일명에는 `pubspec.yaml`의 `87`이 쓰입니다. 위 명령으로 만든 IPA 내부의 실제 빌드 번호는 `94`입니다.
 
 **iPhone이나 iPad에 설치하려면 IPA에 서명해야 합니다.**
 

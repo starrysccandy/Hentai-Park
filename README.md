@@ -43,13 +43,15 @@ iPhone·iPad에서는 **Swift 시험판**, **기존 Swift**, **Flutter** 중 원
 | 플랫폼 | 파일 | 설치 방법 |
 | --- | --- | --- |
 | **Android** | [ARM64 APK](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/HentaiPark-0.15.6-93-android-arm64-v8a.apk) · [32비트 ARM APK](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/HentaiPark-0.15.6-93-android-armeabi-v7a.apk) · [x86-64 APK](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/HentaiPark-0.15.6-93-android-x86_64.apk) | 대부분의 Android 폰에서는 **ARM64** 파일을 받아 엽니다. |
-| **iPhone·iPad** | [Swift IPA](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/ParkSwift-0.18.1-110-ios-arm64-unsigned.ipa) · [Flutter IPA](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/HentaiPark-0.15.6-93-ios-arm64-unsigned.ipa) | 두 IPA 모두 **미서명**입니다. 기기에 맞게 서명하거나 [Xcode로 Swift 설치](https://github.com/starrysccandy/Hentai-Park/blob/test/ko-native-v0.18.1/README.md#install-swift)할 수 있습니다. |
+| **iPhone·iPad** | [Swift IPA](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/ParkSwift-0.18.1-110-ios-arm64-unsigned.ipa) · [Flutter IPA · 빌드 94](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-94/HentaiPark-0.15.6-94-ios-arm64-unsigned.ipa) | 두 IPA 모두 **미서명**입니다. 기기에 맞게 서명하거나 [Xcode로 Swift 설치](https://github.com/starrysccandy/Hentai-Park/blob/test/ko-native-v0.18.1/README.md#install-swift)할 수 있습니다. |
 | **macOS** | [Park Swift Mac ZIP](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/ParkSwift-0.18.1-110-macos-universal.zip) | 압축을 풀고 앱을 엽니다. Apple Silicon과 Intel을 지원하는 시험판입니다. |
 | **Windows x64** | [설치 EXE](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/HentaiPark-0.15.6-87-windows-x64-setup-unsigned.exe) · [포터블 ZIP](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/HentaiPark-0.15.6-87-windows-x64-portable-unsigned.zip) | EXE를 실행하거나 ZIP을 전부 풀고 `HentaiPark.exe`를 엽니다. |
 | **Windows ARM64** | [설치 EXE](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/HentaiPark-0.15.6-87-windows-arm64-setup-unsigned.exe) · [포터블 ZIP](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/HentaiPark-0.15.6-87-windows-arm64-portable-unsigned.zip) | ARM 기반 Windows 기기에서 사용합니다. |
 | **Web** | [웹 소스 ZIP](https://github.com/starrysccandy/Hentai-Park/archive/refs/tags/ko-0.15.6-93.zip) · [직접 호스팅 안내](clients/web/DEPLOYMENT.md) | 웹 서버를 실행한 뒤 브라우저에서 접속합니다. |
 
-Android 앱의 기존 서명 키가 다르면 덮어쓰기가 제한됩니다. 설치본을 바꾸기 전에 앱 안에서 데이터를 백업하세요. Windows 파일은 미서명이며 Mac 앱은 임시 서명된 시험판입니다. 해시 파일은 [수정판 Releases](https://github.com/starrysccandy/Hentai-Park/releases/tag/ko-0.15.6-93)에서 확인할 수 있습니다.
+**Flutter iOS 빌드 94**에는 야x콘(ydc) 0.1.10이 포함되어 최신 목록을 불러올 때 발생하던 HTTP 500을 줄였습니다. 기존 Flutter 앱에 덮어 설치했다면 **YDC → 사이트 설정 → 관리 → 기본 제공 버전으로 되돌리기**에서 새 내장 플러그인을 적용하세요.
+
+Android 앱의 기존 서명 키가 다르면 덮어쓰기가 제한됩니다. 설치본을 바꾸기 전에 앱 안에서 데이터를 백업하세요. Windows 파일은 미서명이며 Mac 앱은 임시 서명된 시험판입니다. 해시 파일은 [Flutter iOS 빌드 94 릴리스](https://github.com/starrysccandy/Hentai-Park/releases/tag/ko-0.15.6-94)와 [기존 배포판 릴리스](https://github.com/starrysccandy/Hentai-Park/releases/tag/ko-0.15.6-93)에서 확인할 수 있습니다.
 
 <a id="swift-test-v0181"></a>
 
@@ -115,7 +117,7 @@ pnpm --dir clients/web start
 
 ### Mac에서 Flutter 버전을 iPhone·iPad에 설치하기
 
-Mac에 Git, [Flutter와 iOS 개발 도구](https://docs.flutter.dev/platform-integration/ios/setup), CocoaPods, Python 3, Node.js를 설치하세요. 빌드 92는 Flutter 3.47.7, Xcode 27.1, CocoaPods 1.17.0, Node.js 26에서 확인했습니다. `flutter doctor -v`로 Xcode와 CocoaPods 설정을 점검할 수 있습니다.
+Mac에 Git, [Flutter와 iOS 개발 도구](https://docs.flutter.dev/platform-integration/ios/setup), CocoaPods, Python 3, Node.js를 설치하세요. 빌드 94는 Flutter 3.47.7, Xcode 27.1, CocoaPods 1.17.0, Node.js 26에서 확인했습니다. `flutter doctor -v`로 Xcode와 CocoaPods 설정을 점검할 수 있습니다.
 
 **기기에 바로 설치하려면** 다음 명령으로 필요한 라이브러리를 설치하고 Xcode를 여세요.
 
@@ -127,16 +129,16 @@ open ios/Runner.xcworkspace
 
 실기기에 설치하려면 Xcode에서 **Runner → Signing & Capabilities**를 열어 [Team과 Bundle Identifier](https://docs.flutter.dev/deployment/ios)를 설정하세요. 연결한 iPhone·iPad 또는 시뮬레이터를 실행 대상으로 선택하고 **Product → Run**(⌘R)을 누르세요.
 
-**빌드 92의 IPA 파일이 필요하면** 저장소 루트에서 다음 명령을 실행하세요.
+**빌드 94의 IPA 파일이 필요하면** 저장소 루트에서 다음 명령을 실행하세요.
 
 ```sh
 flutter pub get
-flutter build ios --release --no-codesign --build-number=92 --no-pub
+flutter build ios --release --no-codesign --build-number=94 --no-pub
 IOS_SIGNED=false node tools/platform_build.mjs package ios arm64
 (cd test/distribution && shasum -a 256 -c *.ipa.sha256)
 ```
 
-`test/distribution/`에 **미서명 IPA**와 SHA-256 검증 파일이 생성됩니다. 마지막 명령이 `OK`를 출력하면 체크섬이 일치합니다. 소스의 기본 빌드 번호와 패키지 파일명에는 `pubspec.yaml`의 `87`이 쓰입니다. 위 명령으로 만든 IPA 내부의 실제 빌드 번호는 `92`입니다.
+`test/distribution/`에 **미서명 IPA**와 SHA-256 검증 파일이 생성됩니다. 마지막 명령이 `OK`를 출력하면 체크섬이 일치합니다. 소스의 기본 빌드 번호와 패키지 파일명에는 `pubspec.yaml`의 `87`이 쓰입니다. 위 명령으로 만든 IPA 내부의 실제 빌드 번호는 `94`입니다.
 
 **iPhone이나 iPad에 설치하려면 IPA에 서명해야 합니다.**
 
