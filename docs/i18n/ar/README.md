@@ -1,8 +1,8 @@
-[简体中文](https://github.com/twobirdsfly/Hentai-Park/blob/v0.17.1/README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](../ja/README.md) · [한국어](../../../README.md) · [English](../en/README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [العربية](README.md)
+[简体中文](https://github.com/twobirdsfly/Hentai-Park/blob/v0.18.6/README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](../ja/README.md) · [한국어](../../../README.md) · [English](../en/README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [العربية](README.md)
 
 <div dir="rtl">
 
-> **اختر الإصدار** · [Park Swift لأجهزة iPhone وiPad وMac](../../../README.md#install-swift) (`preview/ko-native`) · [إصدار Flutter السابق لنظامي iOS وAndroid](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source) (`main`)
+> **اختر الإصدار** · [Park Swift لأجهزة iPhone وiPad وMac](../../../README.md#install-swift) (`test/ko-native-v0.18.6`) · [إصدار Flutter السابق لنظامي iOS وAndroid](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source) (`main`)
 >
 > يُبنى الإصداران من الشيفرة المصدرية. لتثبيت التطبيقين معًا على iOS، استخدم معرّف حزمة مختلفًا لكل تطبيق. تقود روابط التنزيل إلى إصدارات المشروع الأصلي.
 
@@ -23,9 +23,6 @@
 > **18+** للبالغين فقط حيث يسمح القانون المحلي. يأتي المحتوى من مواقع خارجية؛ لا يستضيف HentaiPark محتوى المواقع الأصلية.
 
 ## التنزيل والمنصات
-
-- **الإصدار المستقر**: [v0.18.1](https://github.com/twobirdsfly/Hentai-Park/releases/tag/v0.18.1)
-- **الإصدار التجريبي**: [v0.17.6](https://github.com/twobirdsfly/Hentai-Park/releases/tag/v0.17.6)
 
 بدأتُ تطوير HentaiPark لهواتف Android وحدها. **وحتى الآن، إصدار هواتف Android هو الوحيد الذي أوصي به للاستخدام اليومي.** فهو الوحيد الذي جرّبت فيه ترتيب الواجهة وطريقة التفاعل على أجهزة فعلية وضبطت تفاصيلهما. أما أجهزة Android اللوحية وسائر المنصات فما زالت إصداراتها نماذج أولية قيد الاختبار.
 
@@ -112,6 +109,8 @@ https://github.com/user-attachments/assets/d648927a-e4d6-48e8-b8c0-b77349ffd607
 **كيف أبلغ عن مشكلة؟**
 
 استخدم Issues مع إصدار التطبيق والموقع وخطوات التكرار. أخفِ الحسابات وCookie وToken والنسخ الاحتياطية والروابط الموقعة الكاملة.
+
+**يُرجى قدر الإمكان تجنّب فتح بلاغات أو طلبات سحب لإضافة ملحقات أو إزالتها في هذا المستودع.** لن تجتاز طلبات السحب التي تضيف ملحقات أو تزيلها الفحص الإلزامي قبل الدمج. نرحّب ببلاغات الأعطال والإصلاحات الخاصة بالملحقات الحالية.
 
 [دليل السجلات](DIAGNOSTICS.md)
 

@@ -1,6 +1,6 @@
-[简体中文](https://github.com/twobirdsfly/Hentai-Park/blob/v0.17.1/README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](../ja/README.md) · [한국어](../../../README.md) · [English](README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [العربية](../ar/README.md)
+[简体中文](https://github.com/twobirdsfly/Hentai-Park/blob/v0.18.6/README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](../ja/README.md) · [한국어](../../../README.md) · [English](README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [العربية](../ar/README.md)
 
-> **Choose a version** · [Park Swift · iPhone, iPad and Mac](../../../README.md#install-swift) (`preview/ko-native`) · [Classic Flutter · iOS and Android](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source) (`main`)
+> **Choose a version** · [Park Swift · iPhone, iPad and Mac](../../../README.md#install-swift) (`test/ko-native-v0.18.6`) · [Classic Flutter · iOS and Android](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source) (`main`)
 >
 > Both editions build from source. Use distinct bundle identifiers to keep both iOS apps. Download links below point to the upstream project.
 
@@ -21,9 +21,6 @@
 > **18+** Adults only, where permitted by local law. Content comes from third-party sites; HentaiPark does not host it.
 
 ## Download and platforms
-
-- **Stable**: [v0.18.1](https://github.com/twobirdsfly/Hentai-Park/releases/tag/v0.18.1)
-- **Preview**: [v0.17.6](https://github.com/twobirdsfly/Hentai-Park/releases/tag/v0.17.6)
 
 HentaiPark started as an app just for Android phones. **The Android phone app is still the only version I recommend for everyday use.** It’s the only one whose layout and interactions I’ve tested and fine-tuned on real devices. The Android tablet experience and every other client are still prototypes.
 
@@ -110,6 +107,8 @@ Online game saves are excluded from .parkbak. The separate in-game import/export
 **How do I report an issue?**
 
 Use Issues and include the app version, site and steps to reproduce. Redact accounts, cookies, tokens, backups and full signed URLs.
+
+**Please avoid opening issues or pull requests to add or remove plugins in this repository.** Pull requests that add or remove plugins will fail the required merge check. Bug reports and fixes for existing plugins are welcome.
 
 [Log guide](DIAGNOSTICS.md)
 

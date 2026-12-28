@@ -1,6 +1,6 @@
-[简体中文](https://github.com/twobirdsfly/Hentai-Park/blob/v0.17.1/README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](../ja/README.md) · [한국어](../../../README.md) · [English](../en/README.md) · [Español](../es/README.md) · [Русский](README.md) · [العربية](../ar/README.md)
+[简体中文](https://github.com/twobirdsfly/Hentai-Park/blob/v0.18.6/README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](../ja/README.md) · [한국어](../../../README.md) · [English](../en/README.md) · [Español](../es/README.md) · [Русский](README.md) · [العربية](../ar/README.md)
 
-> **Выберите версию** · [Park Swift · iPhone, iPad и Mac](../../../README.md#install-swift) (`preview/ko-native`) · [Классическая версия на Flutter · iOS и Android](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source) (`main`)
+> **Выберите версию** · [Park Swift · iPhone, iPad и Mac](../../../README.md#install-swift) (`test/ko-native-v0.18.6`) · [Классическая версия на Flutter · iOS и Android](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source) (`main`)
 >
 > Обе версии собираются из исходного кода. Чтобы установить обе на iOS, укажите разные Bundle Identifier. Ссылки для скачивания ведут на страницу релизов исходного проекта.
 
@@ -21,9 +21,6 @@
 > **18+** Только для совершеннолетних, если это разрешено местным законодательством. Контент поступает со сторонних сайтов; HentaiPark его не размещает.
 
 ## Загрузка и платформы
-
-- **Стабильная версия**: [v0.18.1](https://github.com/twobirdsfly/Hentai-Park/releases/tag/v0.18.1)
-- **Пробная версия**: [v0.17.6](https://github.com/twobirdsfly/Hentai-Park/releases/tag/v0.17.6)
 
 Изначально я делал HentaiPark только для смартфонов на Android. **Для повседневного использования я по-прежнему рекомендую только версию для Android-смартфонов.** Только в ней я проверил на реальных устройствах и тщательно отладил расположение элементов и удобство управления. Версии для Android-планшетов и всех остальных платформ пока проходят проверку как прототипы.
 
@@ -110,6 +107,8 @@ https://github.com/user-attachments/assets/d648927a-e4d6-48e8-b8c0-b77349ffd607
 **Как сообщить об ошибке?**
 
 Создайте Issue с версией приложения, сайтом и шагами воспроизведения. Скройте учётные данные, Cookie, Token, резервные копии и полные подписанные ссылки.
+
+**По возможности не открывайте в этом репозитории Issue или PR для добавления или удаления плагинов.** Такие PR не пройдут обязательную проверку перед слиянием. Мы приветствуем сообщения об ошибках и исправления для существующих плагинов.
 
 [Руководство по журналам](DIAGNOSTICS.md)
 

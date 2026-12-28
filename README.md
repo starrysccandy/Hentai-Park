@@ -1,28 +1,27 @@
-[한국어](README.md) · [简体中文](https://github.com/twobirdsfly/Hentai-Park/blob/v0.18.1/README.md) · [繁體中文](docs/i18n/zh-Hant/README.md) · [日本語](docs/i18n/ja/README.md) · [English](docs/i18n/en/README.md) · [Español](docs/i18n/es/README.md) · [Русский](docs/i18n/ru/README.md) · [العربية](docs/i18n/ar/README.md)
+[한국어](README.md) · [简体中文](https://github.com/twobirdsfly/Hentai-Park/blob/v0.18.6/README.md) · [繁體中文](docs/i18n/zh-Hant/README.md) · [日本語](docs/i18n/ja/README.md) · [English](docs/i18n/en/README.md) · [Español](docs/i18n/es/README.md) · [Русский](docs/i18n/ru/README.md) · [العربية](docs/i18n/ar/README.md)
 
-# Park Swift v0.18.1 한국어 시험판
+# Park Swift v0.18.6 한국어 시험판
 
-[원작 v0.18.1](https://github.com/twobirdsfly/Hentai-Park/releases/tag/v0.18.1)을 기반으로 한국어 홈과 탐색, 즐겨찾는 사이트, 야x콘(ydc)·야x닷컴(yas)·Hitomi 플러그인을 옮긴 iPhone·iPad·Mac용 시험판입니다. 소스에서 직접 빌드할 수 있습니다.
+[원작 v0.18.6](https://github.com/twobirdsfly/Hentai-Park/releases/tag/v0.18.6)을 기반으로 한국어 홈과 탐색, 즐겨찾는 사이트, 야x콘(ydc)·야x닷컴(yas)·Hitomi 플러그인을 옮긴 iPhone·iPad·Mac용 시험판입니다. 소스에서 직접 빌드할 수 있습니다.
 
-[시험판 다운로드](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#download) · [소스에서 설치](#install-swift) · [기존 Park Swift 설치](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift) · [기존 Flutter판 설치](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source)
+[기존 배포판 다운로드](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#download) · [소스에서 설치](#install-swift) · [기존 Park Swift 설치](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift) · [기존 Flutter판 설치](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source)
 
 **탐색 → 최근 업데이트**에서 사이트별 최신 영상이 보입니다. 아래로 스크롤하면 다음 카드가 로드됩니다.
 
-## 야x콘(ydc) 0.1.9 업데이트
+## 이번 시험판의 변경 사항
 
-- 기본 사이트 주소를 `yadongcon18.com`으로 갱신했습니다.
-- 재생할 때마다 영상 상세 페이지가 공개하는 `YDAPI_HOST`로 플레이어 서버를 선택합니다. 주소가 생략된 경우에는 `ydplay3`를 사용합니다.
-- 실제 요청으로 목록·상세·검색과 영상 두 편의 HLS 재생 목록을 확인했습니다. 다음 번호의 플레이어 서버로 바뀌는 경우는 모의 테스트했고, 0.1.9의 iPhone 실기기 재생은 아직 확인 전입니다.
+- **홈과 탐색**에서 한국어 지원 사이트, 즐겨찾는 사이트와 장르별 최근 업데이트를 이용할 수 있습니다. 설정에서 최신순 우선 표시를 선택하면 지원 사이트의 첫 목록에 적용됩니다.
+- **통합 검색**은 정확히 일치하는 결과를 먼저 보여 줍니다. 사이트 언어에 맞게 번역한 검색어를 추가하는 옵션도 제공합니다.
+- **야x콘(ydc) 0.1.10**은 최신 목록을 한 번에 20개씩 요청하고 서버의 전체 페이지 수를 사용합니다. 기본 주소는 19번 도메인으로 갱신했습니다.
+- **야x닷컴(yas)**의 영상 전용 웹 플레이어와 **Hitomi**의 복수 태그 검색을 지원합니다.
 
 <a id="install-swift"></a>
 
 ## iPhone·iPad·Mac에 설치하기
 
-Mac에 Xcode, Python 3, Rust, Node.js 24.22.3 및 pnpm 10.33.2를 준비한 뒤 아래 명령을 실행하세요.
+Mac에 Xcode, Python 3, Rust, Node.js 24.22.3 및 pnpm 10.33.2를 준비하세요. `test/ko-native-v0.18.6` 브랜치의 저장소 루트에서 아래 명령을 실행하세요.
 
 ```sh
-git clone --branch test/ko-native-v0.18.1 --single-branch https://github.com/starrysccandy/Hentai-Park.git Hentai-Park-Swift-Test
-cd Hentai-Park-Swift-Test
 pnpm --dir clients/web install --frozen-lockfile
 rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-apple-darwin x86_64-apple-darwin
 python3 tools/build_apple_core.py
@@ -33,7 +32,7 @@ open clients/apple/Park.xcodeproj
 - **Mac**에서는 실행 대상을 **My Mac**으로 선택한 뒤 **Product → Run**(⌘R)을 누릅니다.
 - **IPA·Mac ZIP**이 필요하면 기본 Bundle Identifier로 코어를 빌드한 뒤 `bash tools/package_apple.sh`를 실행하세요. 파일은 `test/distribution/`에 생성됩니다. iPhone·iPad용 IPA는 설치 전에 별도 서명이 필요합니다.
 
-이미 이 시험판을 사용 중이라면 새 빌드를 설치한 뒤 **야x콘(ydc) → 사이트 설정**에서 플러그인 버전을 확인하세요. 예전 버전이 표시되면 **기본 제공 버전으로 되돌리기**를 선택하고 변경 내용을 확인하면 앱에 포함된 0.1.9를 적용할 수 있습니다.
+이미 이 시험판을 사용 중이라면 새 빌드를 설치한 뒤 **야x콘(ydc) → 사이트 설정**에서 플러그인 버전을 확인하세요. 예전 버전이 표시되면 **기본 제공 버전으로 되돌리기**를 선택하고 변경 내용을 확인하면 앱에 포함된 0.1.10를 적용할 수 있습니다.
 
 ---
 
@@ -56,9 +55,6 @@ open clients/apple/Park.xcodeproj
 > **18+** 仅限成年人在当地法律允许的范围内使用。内容来自第三方站点；HentaiPark 不托管原站内容。
 
 ## 下载与平台
-
-- **稳定版**：[v0.18.1](https://github.com/twobirdsfly/Hentai-Park/releases/tag/v0.18.1)
-- **体验版**：[v0.17.6](https://github.com/twobirdsfly/Hentai-Park/releases/tag/v0.17.6)
 
 HentaiPark 最初只为 Android 手机开发。**目前唯一推荐日常使用的是 Android 手机版。** 只有手机版的界面布局和操作体验经过真机实测与反复微调。Android 平板和其他各端都还处于原型验证阶段。
 
@@ -145,6 +141,8 @@ Web 备份默认包含模型连接设置和参数。导出模型 API 密钥需�
 **如何反馈问题？**
 
 通过 Issues 提供应用版本、站点名称和复现步骤。请隐藏账号、Cookie、Token、备份文件与完整签名链接。
+
+**请尽量不要在本仓库提交要求新增或删除插件的 Issue 或 PR。** 增删插件的 PR 无法通过合并检查。欢迎反馈已有插件的故障或提交修复。
 
 [日志说明](docs/DIAGNOSTICS.md)
 

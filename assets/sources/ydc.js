@@ -3,21 +3,21 @@ const defaultPlayerHost = 'ydplay3.b-cdn.net';
 Park.register({
   key: 'ydc',
   name: 'YDC',
-  version: '0.1.9',
+  version: '0.1.10',
   minAppVersion: '0.10.0',
   type: 'video',
   category: 'jav',
   color: '#EF4444',
   description: '韩国视频，支持分类浏览与播放',
-  homepage: 'https://yadongcon18.com',
-  domains: ['yadongcon18.com', 'yd-r2.com', defaultPlayerHost],
+  homepage: 'https://yadongcon19.com',
+  domains: ['yadongcon19.com', 'yd-r2.com', defaultPlayerHost],
   language: 'ko',
   linkPatterns: ['yadongcon\\d*\\.com/content/(\\d+)'],
   idPattern: '^\\d+$',
   idExample: '371001',
-  imageHeaders: { Referer: 'https://yadongcon18.com/' },
+  imageHeaders: { Referer: 'https://yadongcon19.com/' },
   network: { mode: 'native', vpnHint: true },
-  media: { mode: 'native', scope: 'session', origin: 'https://yadongcon18.com' },
+  media: { mode: 'native', scope: 'session', origin: 'https://yadongcon19.com' },
 
   defaultFeed: 'update',
   feeds: [
@@ -92,10 +92,10 @@ Park.register({
     'yd-etc': '기타야동'
   },
 
-  BASE: 'https://yadongcon18.com',
+  BASE: 'https://yadongcon19.com',
 
   buildUrl(base, path, params = {}) {
-    const cleanBase = String(base || 'https://yadongcon18.com').replace(/\/+$/, '');
+    const cleanBase = String(base || 'https://yadongcon19.com').replace(/\/+$/, '');
     const cleanPath = path.startsWith('/') ? path : '/' + path;
     const entries = Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '');
     if (!entries.length) return cleanBase + cleanPath;
@@ -136,11 +136,11 @@ Park.register({
     }).filter(x => x.id && x.title);
   },
 
-  async listing(req, extraParams = {}, refererPath = '/update') {
+  async listing(req, extraParams = {}, refererPath = '/update', limit = 24) {
     const page = Math.max(1, Number(req.page) || 1);
     const params = {
       page: String(page),
-      limit: '24',
+      limit: String(limit),
       v: 'catalog-media-3',
       ...extraParams
     };
@@ -149,7 +149,8 @@ Park.register({
     const rawItems = Array.isArray(data.items) ? data.items : [];
     const items = this.mapItems(rawItems);
 
-    const totalPages = Number(data.totalPages || data.pages) || (items.length >= 24 ? page + 1 : page);
+    const totalPages = Number(data.pagination?.pages || data.totalPages || data.pages)
+      || (rawItems.length >= limit ? page + 1 : page);
 
     return {
       items,
@@ -161,7 +162,8 @@ Park.register({
 
   async feed(key, req) {
     if (key === 'update') {
-      return this.listing(req, { sort: 'latest', scope: 'updates' }, '/update');
+      // The updates API returns HTTP 500 for some 24-item pages.
+      return this.listing(req, { sort: 'latest', scope: 'updates' }, '/update', 20);
     }
     if (key === 'popular') {
       return this.listing(req, { sort: 'hit' }, '/popular');

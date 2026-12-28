@@ -62,6 +62,7 @@ import SwiftUI
   @State private var values = [String: String]()
   @State private var editing: PluginOption?
   @State private var draft = ""
+  @State private var importedCookies = false
   @State private var error: String?
   @State private var attempt = 0
   @State private var operation: Task<Void, Never>?
@@ -323,10 +324,10 @@ import SwiftUI
         pluginChanged()
       case .logout:
         try await session.signOut(library, source: site.key)
-        account = nil; sessionChanged()
+        account = nil; importedCookies = false; sessionChanged()
       case .clearCookies:
         try await session.clearCookies(library, source: site.key)
-        account = nil; sessionChanged()
+        account = nil; importedCookies = false; sessionChanged()
       }
       switch action {
       case .domain: status = "域名已更改"
@@ -364,7 +365,9 @@ import SwiftUI
               Text(label).font(.body.weight(.medium))
                 .foregroundColor(ParkPalette.onSurface(scheme))
               Group {
-                if option.isPrivate {
+                if option.key == "siteCookieImport" {
+                  if importedCookies { Text(tr("已导入")) }
+                } else if option.isPrivate {
                   Text(state?.configured.contains(option.key) == true ? "••••••" : tr("未设置"))
                 } else if let choice = option.values?.first(where: { $0.value == value }) {
                   Text(settings.localized(choice.label))
@@ -424,10 +427,11 @@ import SwiftUI
           }
         }
       } else {
-        Section {
-          if option.isPrivate { SecureField(title, text: $draft) }
-          else { TextField(title, text: $draft) }
+        if option.key == "siteRequestHeaders" {
+          Text(tr("Cookie 请使用「导入本站 Cookie」，User-Agent 请使用「自定义 User-Agent」。")).font(.caption)
         }
+        if option.isPrivate { SecureField(title, text: $draft) }
+        else { TextField(title, text: $draft) }
         Button(tr("保存")) {
           if option.type == "number" {
             guard let n = Decimal(string: draft, locale: Locale(identifier: "en_US_POSIX")) else { error = "保存失败，请重试"; return }
@@ -439,8 +443,18 @@ import SwiftUI
   }
 
   private func save(_ option: PluginOption, _ value: PluginOptionValue) {
+    if option.key == "siteCookieImport" { importedCookies = false }
     perform {
-      state = try await session.changeSiteOption(library, source: site.key, key: option.key, value: value, management: management)
+      do {
+        state = try await session.changeSiteOption(library, source: site.key, key: option.key, value: value, management: management)
+      } catch SourceFailure.Configuration where option.key == "siteCookieImport" {
+        error = "Cookie 格式无效，请检查名称、值和长度。"
+        return
+      } catch SourceFailure.Storage {
+        error = "保存失败，请重试"
+        return
+      }
+      if option.key == "siteCookieImport" { importedCookies = true }
       editing = nil; draft = ""; status = "已保存"; sessionChanged()
     }
   }

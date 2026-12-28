@@ -93,11 +93,17 @@ impl SourceCatalog {
         if !valid_host(host) {
             return Err(Error::Config);
         }
-        let script = {
+        let (script, old) = {
             let _lock = self.lock(false, &call)?;
-            read_script(&self.root, key, digest)?
+            let entry = self
+                .registered()?
+                .into_iter()
+                .find(|entry| entry.key == key && entry.sha256 == digest)
+                .ok_or(Error::Config)?;
+            let script = read_script(&self.root, key, digest)?;
+            let (old, _) = self.inspect_script_cached(&entry, &script, call.clone())?;
+            (script, old)
         };
-        let (old, _) = self.inspect_script_cached(key, &script, call.clone())?;
         let mut url = home(&old)?;
         let current = url.host_str().ok_or(Error::Config)?.to_owned();
         let mut scope = domains(&old);
@@ -349,7 +355,7 @@ mod tests {
                     "https://preview.example.net"
                 );
                 assert!(preview.code.contains("BASE: 'https://preview.example.net'"));
-                assert!(preview.code.contains("https://ydplay2.b-cdn.net/"));
+                assert!(preview.code.contains("defaultPlayerHost = 'ydplay3.b-cdn.net'"));
             }
             if key == "yas" {
                 assert!(preview.code.contains("BASE: 'https://preview.example.net'"));

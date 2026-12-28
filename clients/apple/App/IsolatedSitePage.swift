@@ -159,6 +159,7 @@ enum WebVideoPhase: String {
         if #available(iOS 15.4, macOS 12.3, *) { config.preferences.isElementFullscreenEnabled = true }
         config.userContentController.add(self, contentWorld: Self.videoWorld, name: Self.videoHandler)
       }
+      SiteProxy.apply(to: config)
       let view = WKWebView(frame: .zero, configuration: config)
       view.navigationDelegate = self
       #if os(iOS)

@@ -1,6 +1,6 @@
-[简体中文](https://github.com/twobirdsfly/Hentai-Park/blob/v0.17.1/README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](README.md) · [한국어](../../../README.md) · [English](../en/README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [العربية](../ar/README.md)
+[简体中文](https://github.com/twobirdsfly/Hentai-Park/blob/v0.18.6/README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](README.md) · [한국어](../../../README.md) · [English](../en/README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [العربية](../ar/README.md)
 
-> **インストールするバージョンを選択** · [Park Swift · iPhone・iPad・Mac](../../../README.md#install-swift) (`preview/ko-native`) · [従来の Flutter 版 · iOS・Android](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source) (`main`)
+> **インストールするバージョンを選択** · [Park Swift · iPhone・iPad・Mac](../../../README.md#install-swift) (`test/ko-native-v0.18.6`) · [従来の Flutter 版 · iOS・Android](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source) (`main`)
 >
 > どちらもソースからビルドします。iOS で両方のアプリを使う場合は別々の Bundle Identifier を指定してください。ダウンロード先は原作者の配布ページです。
 
@@ -21,9 +21,6 @@
 > **18+** 現地の法律で認められる成人のみ利用できます。コンテンツは第三者サイトから取得し、HentaiPark は配信元のコンテンツをホストしません。
 
 ## ダウンロードと対応環境
-
-- **安定版**：[v0.18.1](https://github.com/twobirdsfly/Hentai-Park/releases/tag/v0.18.1)
-- **プレビュー版**：[v0.17.6](https://github.com/twobirdsfly/Hentai-Park/releases/tag/v0.17.6)
 
 HentaiPark はもともと Android スマートフォン専用に作ったアプリです。**今のところ、普段使いにおすすめできるのは Android スマートフォン版だけです。** 画面の配置や操作感を実機で確かめ、細かく調整したのはこの版だけです。Android タブレットを含め、それ以外はすべて試作・検証段階です。
 
@@ -110,6 +107,8 @@ Web 版では、モデルの接続設定とパラメーターが標準でバッ�
 **問題を報告するには？**
 
 Issues にバージョン、サイト、再現手順を記載してください。アカウント、Cookie、Token、バックアップ、署名付き URL 全体は公開しないでください。
+
+**このリポジトリでは、プラグインの追加や削除を求める Issue や PR の作成はなるべくお控えください。** プラグインを追加・削除する PR はマージ前の必須チェックに通りません。既存のプラグインの不具合報告や修正は歓迎します。
 
 [ログガイド](DIAGNOSTICS.md)
 

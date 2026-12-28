@@ -1,6 +1,6 @@
-[简体中文](https://github.com/twobirdsfly/Hentai-Park/blob/v0.17.1/README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](../ja/README.md) · [한국어](../../../README.md) · [English](../en/README.md) · [Español](README.md) · [Русский](../ru/README.md) · [العربية](../ar/README.md)
+[简体中文](https://github.com/twobirdsfly/Hentai-Park/blob/v0.18.6/README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](../ja/README.md) · [한국어](../../../README.md) · [English](../en/README.md) · [Español](README.md) · [Русский](../ru/README.md) · [العربية](../ar/README.md)
 
-> **Elige una versión** · [Park Swift · iPhone, iPad y Mac](../../../README.md#install-swift) (`preview/ko-native`) · [Flutter clásico · iOS y Android](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source) (`main`)
+> **Elige una versión** · [Park Swift · iPhone, iPad y Mac](../../../README.md#install-swift) (`test/ko-native-v0.18.6`) · [Flutter clásico · iOS y Android](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source) (`main`)
 >
 > Ambas versiones se compilan desde el código fuente. Usa identificadores de paquete distintos para conservar las dos apps en iOS. Los enlaces de descarga apuntan al proyecto original.
 
@@ -21,9 +21,6 @@
 > **18+** Solo para adultos y donde lo permita la ley local. El contenido procede de sitios externos; HentaiPark no lo aloja.
 
 ## Descarga y plataformas
-
-- **Versión estable**: [v0.18.1](https://github.com/twobirdsfly/Hentai-Park/releases/tag/v0.18.1)
-- **Versión preliminar**: [v0.17.6](https://github.com/twobirdsfly/Hentai-Park/releases/tag/v0.17.6)
 
 HentaiPark nació como una aplicación exclusiva para teléfonos Android. **La versión para teléfonos Android sigue siendo la única que recomiendo para el uso diario.** Es la única cuya interfaz y manejo he probado y afinado en dispositivos reales. La versión para tabletas Android y todos los demás clientes siguen en fase de prototipo.
 
@@ -110,6 +107,8 @@ Las partidas en línea no se incluyen en .parkbak. La importación y exportació
 **¿Cómo informo de un problema?**
 
 Usa Issues e indica versión, sitio y pasos. Oculta cuentas, cookies, tokens, copias y URL firmadas completas.
+
+**Procura no abrir issues ni pull requests para añadir o eliminar complementos en este repositorio.** Los pull requests que añadan o eliminen complementos no pasarán la comprobación obligatoria para la fusión. Agradecemos los informes de errores y las correcciones de los complementos existentes.
 
 [Guía de registros](DIAGNOSTICS.md)
 

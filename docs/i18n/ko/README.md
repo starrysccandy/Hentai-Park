@@ -1,4 +1,4 @@
-[简体中文](https://github.com/twobirdsfly/Hentai-Park/blob/v0.17.1/README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](../ja/README.md) · [한국어](../../../README.md) · [English](../en/README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [العربية](../ar/README.md)
+[简体中文](https://github.com/twobirdsfly/Hentai-Park/blob/v0.18.6/README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](../ja/README.md) · [한국어](../../../README.md) · [English](../en/README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [العربية](../ar/README.md)
 
 > **한국어 수정판 설치** · [Swift · iPhone, iPad, Mac](../../../README.md#install-swift) · [기존 Flutter · iOS, Android](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source)
 >
@@ -21,9 +21,6 @@
 > **18+** 현지 법률이 허용하는 성인만 이용할 수 있습니다. 콘텐츠는 외부 사이트에서 제공하며 HentaiPark는 원본 콘텐츠를 호스팅하지 않습니다.
 
 ## 다운로드 및 플랫폼
-
-- **안정 버전**: [v0.18.1](https://github.com/twobirdsfly/Hentai-Park/releases/tag/v0.18.1)
-- **체험 버전**: [v0.17.6](https://github.com/twobirdsfly/Hentai-Park/releases/tag/v0.17.6)
 
 HentaiPark는 처음에 Android 휴대폰만을 위해 만들었습니다. **지금도 일상용으로 추천하는 버전은 Android 휴대폰용뿐입니다.** 화면 배치와 조작감을 실기기에서 직접 확인하고 세세하게 다듬은 버전은 휴대폰용이 유일합니다. Android 태블릿과 나머지 플랫폼은 모두 시제품을 검증하는 단계입니다.
 
@@ -110,6 +107,8 @@ Web 백업에는 기본적으로 모델 연결 설정과 매개변수가 포함�
 **문제를 제보하려면?**
 
 Issues에 앱 버전, 사이트와 재현 단계를 알려 주세요. 계정, Cookie, Token, 백업과 전체 서명 URL은 숨겨 주세요.
+
+**이 저장소에서는 플러그인 추가나 삭제를 요청하는 이슈나 PR을 가급적 제출하지 말아 주세요.** 플러그인을 추가하거나 삭제하는 PR은 병합 전 필수 검사를 통과할 수 없습니다. 기존 플러그인의 오류 제보와 수정은 환영합니다.
 
 [로그 안내](DIAGNOSTICS.md)
 
