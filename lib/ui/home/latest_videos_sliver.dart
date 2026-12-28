@@ -59,10 +59,11 @@ class LatestVideosSliverState extends State<LatestVideosSliver> {
   late PagedController _controller = _createController();
   bool _started = false;
 
-  PageLoader _loader() {
+  PageLoader _loader({bool refresh = false}) {
     final feeds = widget._feeds;
     final cancel = _cancel;
-    return (page, cursor) => _loadPage(feeds, page, cursor, cancel);
+    return (page, cursor) =>
+        _loadPage(feeds, page, cursor, cancel, refresh: refresh);
   }
 
   PagedController _createController() =>
@@ -87,7 +88,7 @@ class LatestVideosSliverState extends State<LatestVideosSliver> {
     if (!_started) return;
     _cancel.cancel();
     _cancel = CancelToken();
-    _controller.loader = _loader();
+    _controller.loader = _loader(refresh: true);
     await _controller.refresh(retainItems: true);
   }
 
@@ -95,8 +96,9 @@ class LatestVideosSliverState extends State<LatestVideosSliver> {
     List<_SiteFeed> feeds,
     int page,
     String? cursor,
-    CancelToken cancel,
-  ) async {
+    CancelToken cancel, {
+    required bool refresh,
+  }) async {
     final List<(int, int, String?)> pending = cursor == null
         ? [for (var i = 0; i < feeds.length; i++) (i, 1, null)]
         : (jsonDecode(cursor) as List).map((value) {
@@ -127,7 +129,7 @@ class LatestVideosSliverState extends State<LatestVideosSliver> {
               page: sourcePage,
               cursor: sourceCursor,
               options: feed.defaultOptions(),
-              refresh: page == 1,
+              refresh: refresh && sourcePage == 1,
               cancelToken: cancel,
             );
           } catch (_) {

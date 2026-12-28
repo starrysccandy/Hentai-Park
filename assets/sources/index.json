@@ -255,7 +255,7 @@
     {
       "key": "wnacg",
       "name": "绅士漫画",
-      "version": "0.0.9",
+      "version": "0.0.11",
       "type": "comic",
       "category": "doujin",
       "file": "wnacg.js",
@@ -325,7 +325,7 @@
     {
       "key": "missav",
       "name": "MissAV",
-      "version": "0.0.14",
+      "version": "0.0.19",
       "type": "video",
       "category": "jav",
       "file": "missav.js",
@@ -345,7 +345,7 @@
     {
       "key": "av123",
       "name": "123AV",
-      "version": "0.0.14",
+      "version": "0.0.17",
       "type": "video",
       "category": "jav",
       "file": "av123.js",
