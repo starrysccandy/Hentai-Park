@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AdaptiveSheet, EmptyState, StatusMessage, showToast } from '@hentai-park/design-system';
-import { ApiError, allPages, api, type ApiWork, type RankingItem, type Source } from './api.js';
+import { ApiError, expiredCursor, allPages, api, type ApiWork, type RankingItem, type Source } from './api.js';
 import { DiscoveryTitle } from './discovery-translation.js';
 import { useChoiceLabel } from './language-tools.js';
 import { categoryLabels } from './browse-ui.js';
@@ -337,6 +337,12 @@ export function RankingsPage({ search, navigate }: { search: string; navigate: (
   );
 
   useEffect(() => {
+    if (cursorParam && expiredCursor(results.error)) {
+      navigate(buildUrl(activeSource, activeBoardKey, activeCategory || undefined, parsedOptions));
+    }
+  }, [cursorParam, results.error]);
+
+  useEffect(() => {
     setExtraPages([]);
     setNextCursor(results.data?.page.nextCursor ?? null);
     setLoadingMore(false);
@@ -390,7 +396,11 @@ export function RankingsPage({ search, navigate }: { search: string; navigate: (
       setExtraPages((prev) => [...prev, ...page.items]);
       setNextCursor(page.page.nextCursor ?? null);
     } catch (error) {
-      setLoadMoreError(message(error));
+      if (expiredCursor(error)) {
+        setNextCursor(null);
+        if (cursorParam) navigate(buildUrl(activeSource, activeBoardKey, activeCategory || undefined, parsedOptions));
+        else setRevision(n => n + 1);
+      } else setLoadMoreError(message(error));
     } finally {
       setLoadingMore(false);
     }
@@ -411,7 +421,7 @@ export function RankingsPage({ search, navigate }: { search: string; navigate: (
         <div>
           <h1>{t('排行榜')}</h1>
         </div>
-        <div className="page-header-actions">
+        {allBoards.length > 0 && <div className="page-header-actions">
           <button
             type="button"
             className={`chip icon-chip ${showBlocked ? 'active' : ''}`}
@@ -448,7 +458,7 @@ export function RankingsPage({ search, navigate }: { search: string; navigate: (
           >
             <SettingsIcon />
           </button>
-        </div>
+        </div>}
       </section>
 
       {sources.error ? (
@@ -466,7 +476,7 @@ export function RankingsPage({ search, navigate }: { search: string; navigate: (
           detail={t('在站点管理中启用或安装站点')}
           action={
             <a className="chip" href="/sources" onClick={(event) => jump(event, '/sources', navigate)}>
-              {t('查看全部')}
+              {t('站点管理')}
             </a>
           }
         />
@@ -689,29 +699,17 @@ export function RankingsPage({ search, navigate }: { search: string; navigate: (
                 <div className="ranking-body">
                   <div className="ranking-main">
                     {item.coverAuthorization ? (
-                      directDetailHref ? (
-                        <a
-                          href={directDetailHref}
-                          className={`ranking-cover ${activeCategory === 'jav' ? 'is-jav' : ''}`}
-                          onClick={(e) => jump(e, directDetailHref, navigate)}
-                          aria-label={item.title}
-                        >
-                          <CoverImage authorization={item.coverAuthorization} alt="" className="ranking-cover-img" allowUnblur={!item.coverBlurred} />
-                        </a>
-                      ) : hasDetail ? (
-                        <button
-                          type="button"
-                          className={`ranking-cover ${activeCategory === 'jav' ? 'is-jav' : ''}`}
-                          onClick={openCrossDetail}
-                          aria-label={item.title}
-                        >
-                          <CoverImage authorization={item.coverAuthorization} alt="" className="ranking-cover-img" allowUnblur={!item.coverBlurred} />
-                        </button>
-                      ) : (
-                        <div className={`ranking-cover ${activeCategory === 'jav' ? 'is-jav' : ''}`}>
-                          <CoverImage authorization={item.coverAuthorization} alt={item.title} className="ranking-cover-img" allowUnblur={!item.coverBlurred} />
-                        </div>
-                      )
+                      <div className={`ranking-cover ${activeCategory === 'jav' ? 'is-jav' : ''}`} data-blurred={item.coverBlurred}>
+                        <CoverImage authorization={item.coverAuthorization} alt={hasDetail ? '' : item.title}
+                          className="ranking-cover-img" allowUnblur sourceBlurred={item.coverBlurred} />
+                        {directDetailHref ? (
+                          <a className="ranking-cover-open" href={directDetailHref} aria-label={item.title}
+                            onClick={e => jump(e, directDetailHref, navigate)} />
+                        ) : hasDetail ? (
+                          <button type="button" className="ranking-cover-open" onClick={openCrossDetail}
+                            aria-label={item.title} />
+                        ) : null}
+                      </div>
                     ) : null}
 
                     <div className="ranking-info-top">
@@ -823,7 +821,7 @@ export function RankingsPage({ search, navigate }: { search: string; navigate: (
                     <span>{t('详情站点')}</span>
                     <select
                       value={dVal}
-                      disabled={!prefs.ready || prefs.busy}
+                      disabled={!prefs.ready}
                       onChange={(e) => void prefs.save({ [dKey]: e.target.value })}
                     >
                       <option value="">{t('源站优先')}</option>
@@ -838,7 +836,7 @@ export function RankingsPage({ search, navigate }: { search: string; navigate: (
                     <span>{t('搜索站点')}</span>
                     <select
                       value={sVal}
-                      disabled={!prefs.ready || prefs.busy}
+                      disabled={!prefs.ready}
                       onChange={(e) => void prefs.save({ [sKey]: e.target.value })}
                     >
                       <option value="">{t('全部')}</option>

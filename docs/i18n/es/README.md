@@ -1,6 +1,6 @@
-[简体中文](https://github.com/twobirdsfly/Hentai-Park/blob/v0.18.6/README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](../ja/README.md) · [한국어](../../../README.md) · [English](../en/README.md) · [Español](README.md) · [Русский](../ru/README.md) · [العربية](../ar/README.md)
+[简体中文](https://github.com/twobirdsfly/Hentai-Park/blob/v0.20.0/README.md) · [繁體中文](../zh-Hant/README.md) · [日本語](../ja/README.md) · [한국어](../../../README.md) · [English](../en/README.md) · [Español](README.md) · [Русский](../ru/README.md) · [العربية](../ar/README.md)
 
-> **Elige una versión** · [Park Swift · iPhone, iPad y Mac](../../../README.md#install-swift) (`test/ko-native-v0.18.6`) · [Flutter clásico · iOS y Android](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source) (`main`)
+> **Elige una versión** · [Park Swift · iPhone, iPad y Mac](../../../README.md#install-swift) (`test/ko-native-v0.20.0`) · [Flutter clásico · iOS y Android](https://github.com/starrysccandy/Hentai-Park/blob/main/README.md#install-source) (`main`)
 >
 > Ambas versiones se compilan desde el código fuente. Usa identificadores de paquete distintos para conservar las dos apps en iOS. Los enlaces de descarga apuntan al proyecto original.
 

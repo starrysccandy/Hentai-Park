@@ -205,6 +205,30 @@ extension Notification.Name {
   #endif
 }
 
+struct DownloadRemoval {
+  let total: Int
+  var deleted = 0
+  var failures = 0
+  var examples: [String] = []
+  var stopping = false
+  var running = true
+  var processed: Int { deleted + failures }
+  var remaining: Int { total - processed }
+
+  func summary(_ tr: (String) -> String) -> String {
+    if running {
+      return tr("已处理 {done}/{total} 项")
+        .replacingOccurrences(of: "{done}", with: String(processed))
+        .replacingOccurrences(of: "{total}", with: String(total))
+    }
+    let result = tr("已删除 {done} 项，失败 {failed} 项")
+      .replacingOccurrences(of: "{done}", with: String(deleted))
+      .replacingOccurrences(of: "{failed}", with: String(failures))
+    return remaining == 0 ? result : result + " · " +
+      tr("未执行 {count} 项").replacingOccurrences(of: "{count}", with: String(remaining))
+  }
+}
+
 @MainActor final class DownloadSelection: ObservableObject {
   @Published var status: Int32?
   @Published var kind: String?
@@ -212,6 +236,41 @@ extension Notification.Name {
   @Published var selecting = false
   @Published var busy = false
   @Published var selected = Set<LibraryWorkID>()
+  @Published private(set) var removal: DownloadRemoval?
+
+  func stopRemoval() {
+    guard removal?.running == true else { return }
+    removal?.stopping = true
+  }
+
+  func dismissRemoval() {
+    if removal?.running == false { removal = nil }
+  }
+
+  // The window owns progress across sidebar changes. Never interrupt a file operation
+  // midway, and do not start another after the selection or privacy context is gone.
+  func removeSelected(_ snapshot: [LibraryWork], remove: @MainActor (LibraryWork) async throws -> Void) async {
+    guard !busy, selecting, !snapshot.isEmpty, snapshot.allSatisfy({ selected.contains($0.libraryID) }) else { return }
+    busy = true
+    defer { busy = false }
+    removal = DownloadRemoval(total: snapshot.count)
+    for work in snapshot {
+      guard removal?.stopping == false, !Task.isCancelled else { break }
+      guard selected.contains(work.libraryID) else { continue }
+      do {
+        try await remove(work)
+        guard removal != nil else { return }
+        selected.remove(work.libraryID)
+        removal?.deleted += 1
+      } catch {
+        guard removal != nil else { return }
+        removal?.failures += 1
+        if let count = removal?.examples.count, count < 3 { removal?.examples.append(work.title) }
+      }
+    }
+    removal?.running = false
+    if selected.isEmpty { selecting = false }
+  }
 
   func rows(_ works: [LibraryWork]) -> [LibraryWork] {
     works.filter { work in
@@ -228,6 +287,7 @@ extension Notification.Name {
   }
 
   func finish() {
+    removal = nil
     selected.removeAll()
     selecting = false
   }
@@ -295,6 +355,8 @@ extension Notification.Name {
   @EnvironmentObject private var queue: DownloadQueue
   let works: [LibraryWork]
   let allWorks: [LibraryWork]
+  let hasGameDownloads: Bool
+  @Binding var showImport: Bool
   let untypedSources: Set<String>
   let session: ProgressSession
   let tr: (String) -> String
@@ -307,7 +369,6 @@ extension Notification.Name {
   @State private var showLimits = false
   let incognito: Bool
   @State private var showFolders = false
-  @State private var showImport = false
   @State private var importMessage: String?
   let showExports: () -> Void
   let manageCategories: () -> Void
@@ -317,6 +378,11 @@ extension Notification.Name {
   private let kinds = [("comic", "漫画"), ("video", "视频"), ("voice", "音声"), ("novel", "小说"),
                        ("tavern", "酒馆"), ("game", "游戏"), ("article", "吃瓜"), ("mixed", "混合"), ("unknown", "未知")]
   private let statuses = ["等待下载", "下载中", "已暂停", "下载完成", "下载失败"]
+
+  private var needsTools: Bool {
+    selection.kind != nil || selection.status != nil || hasGameDownloads ||
+      allWorks.contains { $0.downloaded || $0.invalidDownload }
+  }
 
   private var selectable: [LibraryWork] { works.filter { $0.pendingDeletion == nil } }
   private var selectedWorks: [LibraryWork] { selectable.filter { selection.selected.contains($0.libraryID) } }
@@ -338,8 +404,8 @@ extension Notification.Name {
           ForEach(kinds, id: \.0) { kind, label in Text(tr(label)).tag(Optional(kind)) }
         }.pickerStyle(.inline)
       } label: {
-        Label(tr(kinds.first { $0.0 == selection.kind }?.1 ?? "全部类型"), systemImage: "square.stack")
-      }.buttonStyle(ParkGlassPillButtonStyle())
+        ParkFilterLabel(title: tr(kinds.first { $0.0 == selection.kind }?.1 ?? "全部类型"))
+      }.parkFilterAction()
         .accessibilityLabel(Text(tr("媒体类型")))
         .accessibilityValue(Text(tr(kinds.first { $0.0 == selection.kind }?.1 ?? "全部")))
       Menu {
@@ -351,19 +417,26 @@ extension Notification.Name {
         }.pickerStyle(.inline)
       } label: {
         let label = selection.status.flatMap { statuses.indices.contains(Int($0)) ? statuses[Int($0)] : nil }
-        Label(tr(label ?? "下载状态"), systemImage: "line.3.horizontal.decrease")
-      }.buttonStyle(ParkGlassPillButtonStyle())
+        ParkFilterLabel(title: tr(label ?? "下载状态"))
+      }.parkFilterAction()
+      .accessibilityLabel(Text(tr("下载状态")))
+      .accessibilityValue(Text(tr(selection.status.flatMap { statuses.indices.contains(Int($0)) ? statuses[Int($0)] : nil } ?? "全部")))
       Button { selection.selecting = true } label: {
-        Label(tr("批量选择"), systemImage: "checkmark.circle")
-      }.buttonStyle(ParkGlassPillButtonStyle()).disabled(selectable.isEmpty)
+        Text(tr("批量选择"))
+          #if os(iOS)
+          .frame(minHeight: 44).contentShape(Rectangle())
+          #endif
+      }.parkFilterAction().disabled(selectable.isEmpty)
     }
   }
 
   private var actions: some View {
     Menu {
-      queueButton(resume: false, selected: false)
-      queueButton(resume: true, selected: false)
-      Divider()
+      if works.contains(where: { $0.downloaded }) {
+        queueButton(resume: false, selected: false)
+        queueButton(resume: true, selected: false)
+        Divider()
+      }
       Button { showFolders = true } label: { Label(tr("只读文件夹"), systemImage: "folder") }
       Button { showImport = true } label: { Label(tr("导入本地漫画"), systemImage: "square.and.arrow.down") }
       Button(action: showExports) { Label(tr("导出任务"), systemImage: "square.and.arrow.up") }
@@ -393,10 +466,10 @@ extension Notification.Name {
           Button(tr("取消")) { selection.finish(); failed = false }
             .keyboardShortcut(.cancelAction).buttonStyle(ParkGlassPillButtonStyle())
         } else {
-          modeButton()
+          if needsTools { modeButton() }
           actions
         }
-      }.padding(.horizontal, 16)
+      }.parkGlassGroup().padding(.horizontal, 16).disabled(busy)
       Group {
         if selection.selecting {
           ParkFlowLayout {
@@ -407,14 +480,33 @@ extension Notification.Name {
               confirming = !targets.isEmpty
             }.disabled(selectedWorks.isEmpty)
           }
-        } else { filters }
-      }.padding(.horizontal, 16).padding(.vertical, 3)
+        } else if needsTools { filters }
+      }.parkGlassGroup().padding(.horizontal, 16).padding(.vertical, 3).disabled(busy)
       if let importMessage { Text(tr(importMessage)).padding(.horizontal) }
+      if let removal = selection.removal {
+        VStack(alignment: .leading, spacing: 4) {
+          ParkFlowLayout {
+            Text(removal.summary(tr)).monospacedDigit().accessibilityAddTraits(.updatesFrequently)
+            if removal.running {
+              if removal.stopping { Text(tr("正在完成当前项…")).foregroundStyle(.secondary) }
+              else if removal.remaining > 1 {
+                Button(tr("停止后续删除")) { selection.stopRemoval() }
+                  .buttonStyle(ParkGlassPillButtonStyle())
+              }
+            } else {
+              Button(tr("关闭")) { selection.dismissRemoval() }.buttonStyle(ParkGlassPillButtonStyle())
+            }
+          }
+          if !removal.running && !removal.examples.isEmpty {
+            Text(removal.examples.joined(separator: "、")).lineLimit(2).font(.subheadline).foregroundStyle(.secondary)
+          }
+        }.padding(.horizontal)
+      }
       if failed { Text(tr("操作失败，请重试")).padding(.horizontal) }
       if catalogFailed {
         HStack {
           Text(tr("站点加载失败，请重试"))
-          Button(tr("重试")) { catalogRetry += 1 }
+          Button(tr("重试")) { catalogRetry += 1 }.disabled(busy)
         }.padding(.horizontal)
       }
     }
@@ -422,7 +514,7 @@ extension Notification.Name {
     .onChange(of: selectable.map(\.libraryID)) { ids in selection.selected.formIntersection(ids) }
     .onChange(of: selection.kind) { _ in selection.finish() }
     .onChange(of: selection.status) { _ in selection.finish() }
-    .parkSheet(isPresented: $showFolders) { FolderBooks(tr: tr, incognito: incognito) }
+    .parkSheet(isPresented: $showFolders) { FolderBooks(tr: tr, incognito: incognito).id(incognito) }
     .parkSheet(isPresented: $showLimits) {
       DownloadLimitSettings(session: session, tr: tr, changed: queue.refresh, wifiChanged: queue.changeWiFiRule)
     }
@@ -450,7 +542,6 @@ extension Notification.Name {
       do { try await selection.loadSiteKinds(session, sources: untypedSources) }
       catch { if !Task.isCancelled { catalogFailed = true } }
     }
-    .disabled(busy)
     .alert(tr("删除下载？"), isPresented: $confirming) {
       Button(tr("删除"), role: .destructive) {
         let snapshot = selectedWorks
@@ -458,17 +549,12 @@ extension Notification.Name {
           importMessage = "选择已变化，请重新确认。"
           return
         }
-        selection.busy = true; failed = false
+        failed = false
         importMessage = nil
         Task {
-          defer { selection.busy = false }
-          do {
-            for work in snapshot {
-              try await queue.remove(work, fallback: session)
-              selection.selected.remove(work.libraryID)
-            }
-            selection.finish()
-          } catch { failed = true }
+          await selection.removeSelected(snapshot) { work in
+            try await queue.remove(work, fallback: session)
+          }
         }
       }
       Button(tr("取消"), role: .cancel) {}
@@ -478,12 +564,12 @@ extension Notification.Name {
   }
 
   @ViewBuilder private func queueButton(resume: Bool, selected: Bool) -> some View {
-    let scope = selected ? selectedWorks : allWorks
+    let scope = selected ? selectedWorks : works
     let eligible = scope.filter { work in
       guard work.downloaded, !work.invalidDownload, work.pendingDeletion == nil, let state = work.downloadStatus else { return false }
       return resume ? state == 2 || state == 4 : state == 0 || state == 1
     }
-    let label = selected ? (resume ? "继续下载" : "暂停下载") : (resume ? "全部继续" : "全部暂停")
+    let label = selected || works.count != allWorks.count ? (resume ? "继续下载" : "暂停下载") : (resume ? "全部继续" : "全部暂停")
     if !selected || !eligible.isEmpty {
       Button(tr(label) + " · " + String(eligible.count)) {
         guard !busy, !eligible.isEmpty else { return }
@@ -503,6 +589,47 @@ extension Notification.Name {
   private struct CatalogRequest: Equatable {
     let sources: Set<String>
     let retry: Int
+  }
+}
+
+@MainActor struct DownloadTransferProgress: View {
+  let session: ProgressSession
+  let work: LibraryWork
+  let state: Int32
+  let label: String
+  @Environment(\.scenePhase) private var phase
+  @State private var info: DownloadRowInfo?
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      HStack(spacing: 6) {
+        if state == 1 && (info?.total ?? 0) == 0 {
+          ProgressView().controlSize(.small)
+        }
+        Text(label)
+        if let info, info.total > 0 {
+          Text("\(info.done) / \(info.total)").monospacedDigit()
+        } else if let info, info.bytes > 0 {
+          Text(ByteCountFormatter.string(fromByteCount: Int64(clamping: info.bytes), countStyle: .file))
+            .monospacedDigit()
+        }
+      }.font(.subheadline).foregroundStyle(.secondary)
+      if let info, info.total > 0 {
+        ProgressView(value: Double(min(info.done, info.total)), total: Double(info.total))
+          .progressViewStyle(.linear)
+      }
+    }
+    .accessibilityElement(children: .combine)
+    .task(id: phase) {
+      guard phase == .active else { return }
+      repeat {
+        let snapshot = try? await session.downloadRowInfo(work)
+        guard !Task.isCancelled else { return }
+        info = snapshot
+        guard state == 1 else { return }
+        do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { return }
+      } while !Task.isCancelled
+    }
   }
 }
 
@@ -854,7 +981,7 @@ extension Notification.Name {
                 do {
                   try await session.setDownloadLimit(limit, to: value)
                   changed()
-                  values = try await session.downloadLimits()
+                  values[limit] = value
                   failed = false
                 } catch { failed = true }
               }
@@ -879,7 +1006,7 @@ extension Notification.Name {
 
 @MainActor final class ComicExportJobs: ObservableObject {
   struct Job: Identifiable {
-    enum State { case running, done(Int), failed }
+    enum State { case running, done(Int), failed(String) }
     let id = UUID()
     let work: LibraryWorkID
     let title: String
@@ -925,7 +1052,15 @@ extension Notification.Name {
       guard let index = jobs.firstIndex(where: { $0.id == job.id }) else { return }
       switch result {
       case .success(let count): jobs[index].state = .done(count)
-      case .failure: jobs[index].state = .failed
+      case .failure(let error):
+        let key: String
+        switch error {
+        case StorageError.UnavailableDownload: key = "离线文件不可用，请检查存储位置后重试"
+        case StorageError.IoFailure, is CocoaError: key = "导出失败，请检查存储空间和写入权限"
+        case StorageError.InvalidDownload: key = "下载内容无效或图片无法处理，请检查后重新下载"
+        default: key = "导出失败，请重试"
+        }
+        jobs[index].state = .failed(key)
       }
       revision += 1
     }
@@ -1010,8 +1145,8 @@ extension Notification.Name {
                 Text(job.title + (job.pdf ? " · PDF" : " · CBZ"))
                 switch job.state {
                 case .running: ProgressView(tr("正在导出…"))
-                case .failed:
-                  Text(tr("导出失败，请重试"))
+                case .failed(let key):
+                  Text(tr(key))
                   Button(tr("移除记录")) { jobs.dismiss(job.id) }
                 case .done(let count):
                   Text(tr("已导出 {value0} 个文件").replacingOccurrences(of: "{value0}", with: String(count)))
@@ -1023,7 +1158,10 @@ extension Notification.Name {
         }
         Section(header: Text(tr("已导出"))) {
           if failed { Text(tr("加载失败")); Button(tr("重试")) { retry += 1 } }
-          else if files.isEmpty && jobs.jobs.isEmpty { Text(tr("还没有导出文件")) }
+          else if files.isEmpty && jobs.jobs.isEmpty {
+            ParkEmptyStateView(icon: "square.and.arrow.up", title: tr("还没有导出文件"))
+              .listRowBackground(Color.clear)
+          }
           ForEach(files, id: \.self) { file in
             VStack(alignment: .leading) {
               SavedFileExportButton(url: file, filename: file.lastPathComponent, label: file.lastPathComponent, tr: tr)
@@ -1142,19 +1280,85 @@ private struct FolderReference: Codable, Identifiable, Sendable {
   let incognito: Bool
   @Environment(\.dismiss) private var dismiss
   @AppStorage("localFolderBookmarks") private var saved = Data()
+  @AppStorage("localFolderBookmarks.recovery") private var recovery = Data()
+  @State private var invalidRows: [Data] = []
+  @State private var unreadable = false
+  @State private var loaded = false
   @State private var roots: [FolderReference] = []
   @State private var selected: UUID?
   @State private var book: String?
   @State private var names: [String] = []
   @State private var index = 0
   @State private var pixels: CGImage?
+  @State private var companion: CGImage?
+  @State private var aspects: [Double] = []
+  @State private var dual = false
+  @State private var cover = true
+  @State private var split = false
+  @State private var right = false
+  @State private var gray = false
+  @State private var inverted = false
+
+  private var spreads: [ComicSpread] {
+    ComicSpread.pages(aspects: aspects, dual: dual, coverSingle: cover, splitWide: split, rtl: false)
+  }
+
+  private var spreadIndex: Int {
+    spreads.firstIndex { ($0.first == Int32(index) && ($0.half == .right) == right) || $0.second == Int32(index) } ?? 0
+  }
+
+  private func turn(_ id: UUID, _ delta: Int) {
+    let target = spreadIndex + delta
+    guard !busy, spreads.indices.contains(target) else { return }
+    let spread = spreads[target]
+    right = spread.half == .right
+    load(id, book: book, at: Int(spread.first))
+  }
+
+  private func artwork(_ image: CGImage) -> some View {
+    let original = Image(decorative: image, scale: 1).resizable().scaledToFit()
+    return Group {
+      if inverted { original.colorInvert() } else { original }
+    }.saturation(gray ? 0 : 1)
+  }
   @State private var failed = false
   @State private var busy = false
   @State private var picking = false
   @State private var removing: UUID?
 
+  private func readFolders() {
+    guard !loaded else { return }
+    loaded = true
+    guard !incognito, !saved.isEmpty else { return }
+    guard let rows = (try? JSONSerialization.jsonObject(with: saved)) as? [Any] else {
+      unreadable = true
+      if recovery.isEmpty { recovery = saved }
+      return
+    }
+    var ids = Set<UUID>()
+    for row in rows {
+      guard let bytes = try? JSONSerialization.data(withJSONObject: row, options: .fragmentsAllowed) else {
+        unreadable = true
+        break
+      }
+      if let ref = try? JSONDecoder().decode(FolderReference.self, from: bytes), ids.insert(ref.id).inserted {
+        roots.append(ref)
+      } else { invalidRows.append(bytes) }
+    }
+    if (unreadable || !invalidRows.isEmpty) && recovery.isEmpty { recovery = saved }
+  }
+
   private func persist() {
-    if !incognito, let data = try? JSONEncoder().encode(roots) { saved = data }
+    guard !incognito, loaded, !unreadable else { return }
+    do {
+      if invalidRows.isEmpty {
+        saved = try JSONEncoder().encode(roots)
+      } else {
+        let valid = try roots.map { try JSONSerialization.jsonObject(with: JSONEncoder().encode($0)) }
+        let preserved = try invalidRows.map { try JSONSerialization.jsonObject(with: $0, options: .fragmentsAllowed) }
+        saved = try JSONSerialization.data(withJSONObject: valid + preserved)
+      }
+    } catch { failed = true }
   }
 
   private func load(_ id: UUID, book title: String?, at page: Int? = nil) {
@@ -1163,6 +1367,7 @@ private struct FolderReference: Codable, Identifiable, Sendable {
     busy = true
     failed = false
     pixels = nil
+    companion = nil
     selected = id
     book = title
     if page == nil { names = [] }
@@ -1172,12 +1377,29 @@ private struct FolderReference: Codable, Identifiable, Sendable {
         if page == nil {
           let (list, renewal) = try await Task.detached { try ref.children(title) }.value
           names = list
+          right = false
+          aspects = Array(repeating: 0, count: list.count)
           if let renewal { roots[pos].bookmark = renewal; persist() }
         }
         guard let title, !names.isEmpty else { return }
         index = page ?? names.firstIndex(of: ref.positions[title] ?? "") ?? 0
+        guard names.indices.contains(index) else { return }
+        // Decode at most the current page and its candidate neighbour. A wide page stands alone.
         let file = names[index]
-        pixels = try await Task.detached { try ref.page(title, file) }.value
+        let image = try await Task.detached { try ref.page(title, file) }.value
+        aspects[index] = Double(image.width) / Double(max(1,image.height))
+        if dual && !(cover && index == 0) && aspects[index] <= 1 && index+1 < names.count {
+          let next = names[index+1]
+          let other = try await Task.detached { try ref.page(title,next) }.value
+          aspects[index+1] = Double(other.width) / Double(max(1,other.height))
+          if aspects[index+1] <= 1 { companion = other }
+        }
+        if !dual && split && image.width > image.height {
+          let middle = image.width / 2
+          pixels = image.cropping(to: CGRect(x: right ? middle : 0, y: 0,
+            width: right ? image.width-middle : middle, height: image.height))
+        } else { pixels = image; right = false }
+        guard !incognito else { return }
         roots[pos].positions[title] = file
         persist()
       } catch { failed = true }
@@ -1199,22 +1421,38 @@ private struct FolderReference: Codable, Identifiable, Sendable {
         if let selected { Button(tr("刷新")) { load(selected, book: book) } }
       }
       if busy { ProgressView() }
+      if unreadable || !invalidRows.isEmpty { Text(tr("部分文件夹记录无法读取，已保留原记录。")) }
       if failed { Text(tr("请重新选择文件夹以授予读取权限")) }
       if let selected {
         if names.isEmpty && !busy && !failed { Text(tr("没有找到")) }
         if book == nil {
           List(names, id: \.self) { name in Button(name) { load(selected, book: name) } }
         } else if !names.isEmpty {
-          if let pixels { Image(decorative: pixels, scale: 1).resizable().scaledToFit().accessibilityLabel(names[index]) }
+          HStack(spacing: 2) {
+            if let pixels { artwork(pixels).accessibilityLabel(names[index]) }
+            if let companion { artwork(companion).accessibilityLabel(names[index+1]) }
+          }
           HStack {
-            Button(tr("上一页")) { load(selected, book: book, at: index - 1) }.disabled(index == 0)
+            Button(tr("上一页")) { turn(selected,-1) }.disabled(busy || spreadIndex == 0)
             Text("\(index+1) / \(names.count)").monospacedDigit()
-            Button(tr("下一页")) { load(selected, book: book, at: index + 1) }.disabled(index + 1 >= names.count)
+            Button(tr("下一页")) { turn(selected,1) }.disabled(busy || spreadIndex+1 >= spreads.count)
+            Menu {
+              Toggle(tr("双页显示"),isOn:$dual)
+              Toggle(tr("首页单独显示"),isOn:$cover).disabled(!dual)
+              Toggle(tr("拆分宽页"),isOn:$split).disabled(dual)
+              Toggle(tr("灰度"),isOn:$gray)
+              Toggle(tr("反色"),isOn:$inverted)
+            } label: { Label(tr("阅读设置"),systemImage:"slider.horizontal.3") }.disabled(busy)
+          }
+          .onChange(of: [dual,cover,split]) { _ in
+            right = false
+            let target = spreads.first { $0.first == Int32(index) || $0.second == Int32(index) }
+            load(selected,book:book,at:target.map { Int($0.first) } ?? index)
           }
         }
       } else {
         Text(tr("选择漫画所在的父文件夹，每个子文件夹为一本漫画。")).font(.callout)
-        Button(tr("添加文件夹")) { picking = true }
+        Button(tr("添加文件夹")) { picking = true }.disabled(unreadable)
         List(roots) { root in
           HStack {
             Button(root.name) { load(root.id, book: nil) }
@@ -1225,9 +1463,7 @@ private struct FolderReference: Codable, Identifiable, Sendable {
       }
     }
     .padding().disabled(busy)
-    .onAppear {
-      if !incognito && !saved.isEmpty { roots = (try? JSONDecoder().decode([FolderReference].self, from: saved)) ?? [] }
-    }
+    .onAppear { readFolders() }
     .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
       do {
         let url = try result.get()

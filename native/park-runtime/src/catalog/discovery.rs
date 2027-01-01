@@ -85,6 +85,7 @@ fn project(entry: &Installed, manifest: &Value) -> Value {
         "random",
         "resolveLink",
         "search",
+        "searchAuthors",
         "detail",
         "comments",
         "related",

@@ -8,6 +8,7 @@ private func chartCategoryLabel(_ id: String, tr: (String) -> String) -> String 
 }
 
 @MainActor struct ChartPage: View {
+  @Environment(\.windowToasts) private var toasts
   @Environment(\.colorScheme) private var scheme
   let session: ProgressSession
   let locale: String
@@ -113,7 +114,7 @@ private func chartCategoryLabel(_ id: String, tr: (String) -> String) -> String 
         settings = try await session.rememberChart(board)
         active = board
       } catch {
-        ParkToastCenter.shared.show(tr("保存失败，请重试"))
+        toasts?.show(tr("保存失败，请重试"))
       }
     }
   }
@@ -174,6 +175,7 @@ private func chartCategoryLabel(_ id: String, tr: (String) -> String) -> String 
 }
 
 @MainActor private struct ChartResults: View {
+  @Environment(\.windowToasts) private var toasts
   @Environment(\.openURL) private var openURL
   @Environment(\.colorScheme) private var scheme
   let session: ProgressSession
@@ -288,7 +290,7 @@ private func chartCategoryLabel(_ id: String, tr: (String) -> String) -> String 
             Button {
               if revealBlocked {
                 setReveal(false)
-                ParkToastCenter.shared.show(tr("已隐藏屏蔽内容"))
+                toasts?.show(tr("已隐藏屏蔽内容"))
               } else {
                 confirmReveal = true
               }
@@ -356,7 +358,7 @@ private func chartCategoryLabel(_ id: String, tr: (String) -> String) -> String 
                         original = url
                       } else {
                         openURL(url) { ok in
-                          if !ok { ParkToastCenter.shared.show(tr("无法打开原站")) }
+                          if !ok { toasts?.show(tr("无法打开原站")) }
                         }
                       }
                     }
@@ -453,7 +455,7 @@ private func chartCategoryLabel(_ id: String, tr: (String) -> String) -> String 
       Button(tr("取消"), role: .cancel) {}
       Button(tr("继续")) {
         setReveal(true)
-        ParkToastCenter.shared.show(tr("已显示屏蔽内容"))
+        toasts?.show(tr("已显示屏蔽内容"))
       }
     }
     .parkSheet(isPresented: $filters) {
@@ -522,7 +524,7 @@ private func chartCategoryLabel(_ id: String, tr: (String) -> String) -> String 
                 }()
                 ForEach(choices, id: \.value) { choice in
                   let isSelected = selectedList.contains(choice.value)
-                  ParkFilterPill(label: choiceLabel(option, choice.label), selected: isSelected) {
+                  ParkFilterPill(label: choiceLabel(option, choice.label), selected: isSelected, multiple: true) {
                     var next = values
                     let updated = isSelected
                       ? selectedList.filter { $0 != choice.value }
@@ -967,6 +969,9 @@ struct SiteResultFilters: Equatable {
   @State var remember: Bool? = nil
   var directory: PluginOption? = nil
   var directoryKeys: Set<String> = []
+  var directoryFeed: String? = nil
+  var directoryVisit: DirectoryVisit? = nil
+  var directoryEdited: ((DirectoryVisit?) -> Void)? = nil
   var presented = true
   var directoryLabel: ((String) -> Void)? = nil
   @State var resultFilters: SiteResultFilters? = nil
@@ -976,6 +981,8 @@ struct SiteResultFilters: Equatable {
   @State private var choices: [SiteFilterQuery: [PluginOption.Choice]] = [:]
   @State private var searches: [String: String] = [:]
   @State private var choiceLookup: PluginOption?
+  @State private var directoryTouched = false
+  @State private var directoryUnavailable = false
   @State private var expiry: [SiteFilterQuery: Date] = [:]
   @State private var failures = Set<SiteFilterQuery>()
   @State private var retry = 0
@@ -1020,6 +1027,7 @@ struct SiteResultFilters: Equatable {
   }
 
   private var canApply: Bool {
+    if directoryUnavailable { return false }
     for option in fields {
       if !stale(option).isEmpty { return false }
       if option.dynamic == true, query != nil, !selected(option).isEmpty || directory?.key == option.key {
@@ -1044,6 +1052,34 @@ struct SiteResultFilters: Equatable {
     return Lookup(requests: requests, retry: retry)
   }
 
+  private func restoreDirectory() {
+    guard presented, !directoryTouched, let directoryVisit else { return }
+    var next = values
+    let unavailable = directoryVisit.restore(into: &next, definitions: definitions) { field, parents in
+      guard let request = query?(field, parents), !failures.contains(request),
+            let end = expiry[request], end > Date() else { return nil }
+      return choices[request]
+    }
+    if next != values { values = next }
+    directoryUnavailable = unavailable
+  }
+
+  private func rememberDirectory() {
+    guard let directory, let directoryFeed, let directoryEdited else { return }
+    let draft = DirectoryVisit(feed: directoryFeed, option: directory.key, keys: directoryKeys,
+      definitions: definitions, values: values, unbounded: false, anchor: nil, page: 1,
+      offered: { field in self.offered(field) })
+    directoryEdited(draft)
+  }
+
+  private func clearRestoredDirectory() {
+    directoryTouched = true
+    directoryUnavailable = false
+    SiteBrowseOptions.reset(directoryKeys, in: definitions, values: &values)
+    searches.removeAll()
+    directoryEdited?(nil)
+  }
+
   private func fetchChoices(_ lookup: Lookup) async {
     guard let load else { return }
     for request in lookup.requests {
@@ -1056,6 +1092,7 @@ struct SiteResultFilters: Equatable {
         guard !Task.isCancelled, self.lookup == lookup else { return }
         choices[request] = rows
         expiry[request] = Date().addingTimeInterval(120)
+        restoreDirectory()
       } catch {
         if !Task.isCancelled && self.lookup == lookup { failures.insert(request) }
       }
@@ -1070,6 +1107,11 @@ struct SiteResultFilters: Equatable {
     values[option.key] = value
     for field in definitions where field.key != option.key && values[field.key] != previous[field.key] {
       searches[field.key] = nil
+    }
+    if directory != nil {
+      directoryTouched = true
+      directoryUnavailable = false
+      rememberDirectory()
     }
   }
 
@@ -1319,6 +1361,12 @@ struct SiteResultFilters: Equatable {
         }
       }
       if failed { Text(tr("保存失败，请重试")) }
+      if directoryUnavailable {
+        VStack(alignment: .leading) {
+          Text(tr("上次选择的目录选项已失效，请重新选择或重置。"))
+          Button(tr("重置")) { clearRestoredDirectory() }
+        }
+      }
       HStack {
         if directory == nil {
           Button(tr("取消")) { dismiss() }.keyboardShortcut(.cancelAction)
@@ -1339,7 +1387,7 @@ struct SiteResultFilters: Equatable {
       }
     }
     .padding(directory == nil ? ParkGap.page : ParkGap.s)
-    .sheet(item: $choiceLookup) { option in
+    .parkSheet(item: $choiceLookup) { option in
       VStack(spacing: ParkGap.m) {
         HStack {
           Text(localize(option.label ?? option.key)).font(.headline)
@@ -1362,7 +1410,10 @@ struct SiteResultFilters: Equatable {
     }
     .disabled(busy || !presented)
     .interactiveDismissDisabled(busy)
-    .task(id: lookup) { await fetchChoices(lookup) }
+    .task(id: lookup) {
+      restoreDirectory()
+      await fetchChoices(lookup)
+    }
   }
 
   private func commit() {
@@ -1388,6 +1439,7 @@ struct SiteResultFilters: Equatable {
         }
         _ = try SiteCommonRule.validated(limits, rules: commonRules)
         if let directory {
+          rememberDirectory()
           let labels = (offered(directory) ?? []).filter { selected(directory).contains($0.value) }.map { row in
             choiceLabel?(directory.key, row.label) ?? (directory.dynamic == true ? row.label : localize(row.label))
           }

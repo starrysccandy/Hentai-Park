@@ -52,47 +52,33 @@ pub(super) fn open(shell: Rc<Shell>, manifest: Rc<Value>) {
                         let toggle = gtk::CheckButton::with_label(&name);
                         let initial = value == true;
                         toggle.set_active(initial);
-                        let reverting = Rc::new(Cell::new(false));
-                        let (site_key, s, p, k) = (
-                            string(&manifest, "key"),
-                            shell.clone(),
-                            page.clone(),
-                            key.clone(),
-                        );
-                        toggle.connect_toggled(move |b| {
-                            if reverting.get() {
-                                return;
-                            }
-                            let next = b.is_active();
-                            let (site, key, service, b_ref, s_ref, rev) = (
-                                site_key.clone(),
-                                k.clone(),
-                                s.app.service.clone(),
-                                b.clone(),
-                                s.clone(),
-                                reverting.clone(),
-                            );
-                            b.set_sensitive(false);
-                            p.scope.run(
-                                move |r| {
-                                    service
-                                        .set_source_option(site, key, json!(next).to_string(), r)
-                                        .map_err(source_error)
-                                },
-                                move |res| {
-                                    b_ref.set_sensitive(true);
-                                    match res {
-                                        Ok(_) => s_ref.toast(&s_ref.tr("已保存")),
-                                        Err(e) => {
-                                            rev.set(true);
-                                            b_ref.set_active(!next);
-                                            rev.set(false);
-                                            s_ref.toast(&s_ref.tr(e));
-                                        }
+                        let site = string(&manifest, "key");
+                        let service = shell.app.service.clone();
+                        let (s, button) = (shell.clone(), toggle.downgrade());
+                        let save = page.scope.choice(
+                            initial,
+                            move |next, r| {
+                                service
+                                    .set_source_option(
+                                        site.clone(),
+                                        key.clone(),
+                                        json!(next).to_string(),
+                                        r,
+                                    )
+                                    .map(|_| ())
+                                    .map_err(source_error)
+                            },
+                            move |saved, result| match result {
+                                Ok(()) => s.toast(&s.tr("已保存")),
+                                Err(e) => {
+                                    if let Some(b) = button.upgrade() {
+                                        b.set_active(saved);
                                     }
-                                },
-                            );
-                        });
+                                    s.toast(&s.tr(e));
+                                }
+                            },
+                        );
+                        toggle.connect_toggled(move |b| save(b.is_active()));
                         card.append(&toggle);
                     }
                     Some("select") => {
@@ -531,8 +517,24 @@ fn managed(shell: &Rc<Shell>, page: &Page, container: &gtk::Box, m: &Rc<Value>, 
     container.append(&toggle);
 }
 
-pub(super) fn favorites(shell: Rc<Shell>, m: Rc<Value>) {
+pub(super) fn open_favorites(shell: Rc<Shell>, key: String) {
     let page = shell.page(&shell.tr("原站收藏"), false);
+    browse::manifest(shell, page, key, |shell, page, manifest| {
+        if manifest["capabilities"]["favorites"] == true {
+            render_favorites(shell, page, Rc::new(manifest));
+        } else {
+            page.body.append(&label(&shell.tr("暂无内容")));
+        }
+    });
+}
+
+fn favorites(shell: Rc<Shell>, m: Rc<Value>) {
+    let page = shell.page(&shell.tr("原站收藏"), false);
+    render_favorites(shell, page, m);
+}
+
+fn render_favorites(shell: Rc<Shell>, page: Page, m: Rc<Value>) {
+    page.body.append(&label(&string(&m, "name")));
     if m["capabilities"]["favoriteFolders"] == true {
         let (s, m) = (shell.clone(), m.clone());
         let folder_bar = row(6);
@@ -563,7 +565,7 @@ pub(super) fn favorites(shell: Rc<Shell>, m: Rc<Value>) {
                         continue;
                     }
                     let name = string(folder, "name");
-                    let title = name.clone();
+                    let title = format!("{} · {}", string(&m, "name"), name);
                     folder_bar.append(&pill_button(&name, move || {
                         let page = s.page(&title, false);
                         start_favorites_feed(s.clone(), page, m.clone(), Some(id.clone()));
@@ -687,6 +689,12 @@ impl FavoritesFeed {
                         failure(&state.footer, &state.shell.app, e, move || {
                             retry.load_next(true)
                         });
+                        if e == "需要登录" && state.manifest["account"].is_object() {
+                            let (owner, site) = (state.shell.clone(), state.manifest.clone());
+                            state.footer.append(&button(&owner.tr("去登录"), move || {
+                                account(owner.clone(), site.clone());
+                            }));
+                        }
                         return;
                     }
                 };

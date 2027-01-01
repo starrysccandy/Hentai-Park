@@ -1,8 +1,10 @@
 import { useContext, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AdaptiveSheet, showToast } from '@hentai-park/design-system';
 import { workIdentityKey } from '@hentai-park/domain-model';
 import { api, type ApiWork } from '../api.js';
 import { CategoryCatalog, SourceNames, hrefFor, navigateClick } from '../app/app-context.js';
+import { TabChangesContext } from './tab-changes.js';
 import { CategoryEditor } from '../collection-controls.js';
 import { t } from '../i18n.js';
 import { NavigationIcon } from '../browse-ui.js';
@@ -12,11 +14,14 @@ import { PreferenceSettingsContext } from '../preferences.js';
 
 type SimilarFavorite = NonNullable<Awaited<ReturnType<typeof api.similarFavorite>>['match']>;
 
-export function FavoriteButton({ work, navigate, className, disabled }: {
+export function FavoriteButton({ work, navigate, className, disabled, onChanged, onBeforeOpenModal, portalTarget }: {
+  onChanged?: () => void;
   work: Pick<ApiWork, 'source' | 'workId' | 'title'>; navigate: (to: string) => void; className: string; disabled?: boolean;
+  onBeforeOpenModal?: () => void; portalTarget?: HTMLElement | null;
 }) {
   const { source, workId, title } = work;
   const shared = useSharedState();
+  const changes = useContext(TabChangesContext).favorites;
   const favorite = shared.collections[workIdentityKey({ source, id: workId })]?.favorite === true;
   const prefs = useContext(PreferenceSettingsContext);
   const categories = useContext(CategoryCatalog);
@@ -40,40 +45,49 @@ export function FavoriteButton({ work, navigate, className, disabled }: {
     try {
       if (!favorite && !confirmed) {
         const result = await api.similarFavorite(source, workId, controller.signal);
-        if (controller.signal.aborted) return;
-        if (result.match) { setMatch(result.match); return; }
+        if (controller.signal.aborted || !changes.active) return;
+        if (result.match) { onBeforeOpenModal?.(); setMatch(result.match); return; }
       }
       setMatch(undefined);
       if (!favorite && prefs.askCategoryOnFavorite && (categories.loading || categories.error || categories.items.length)) {
+        onBeforeOpenModal?.();
         setChoosing(true);
         return;
       }
       const previousFavorite = favorite;
-      await api.setLibrary({ source, workId, favorite: !previousFavorite });
-      showToast(t(previousFavorite ? '已取消收藏' : '已加入收藏'), 'success', {
+      const saved = await api.setLibrary({ source, workId, favorite: !previousFavorite });
+      if (!changes.active) return;
+      const key = workIdentityKey({ source, id: workId });
+      const change = { key, source, workId, version: saved.version, favorite: !previousFavorite, title };
+      changes.forget(key);
+      onChanged?.();
+      showToast(t(previousFavorite ? '已取消本地收藏' : '已在本地收藏') + ' · ' + title, 'success', {
+        replaceKey: 'favorite:' + key,
+        onExpire: () => changes.remember(change),
         actionLabel: t('撤销'),
-        onAction: async () => {
-          try {
-            await api.setLibrary({ source, workId, favorite: previousFavorite });
-          } catch (reason) {
-            showToast(errorMessage(reason), 'danger');
-          }
+        batch: {
+          key: previousFavorite ? 'unfavorite' : 'favorite',
+          message: count => t(previousFavorite ? '已取消收藏 {count} 项' : '已收藏 {count} 项', { count }),
+          label: count => t('撤销这 {count} 项', { count }),
+          failure: (count, reason, total) => total === 1 ? errorMessage(reason) : t('有 {count} 项未能撤销，请核对收藏。', { count }),
         },
+        onAction: () => changes.undo(change),
       });
     } catch (reason) {
-      if (!controller.signal.aborted) showToast(errorMessage(reason), 'danger');
+      if (changes.active && !controller.signal.aborted) showToast(errorMessage(reason), 'danger');
     } finally {
       pending.current = null;
       setBusy(false);
     }
   }
 
-  return <>
-    <button ref={trigger} type="button" className={className} aria-pressed={favorite}
+  const button = <button ref={trigger} type="button" className={className} aria-pressed={favorite} title={t(favorite ? '取消本地收藏' : '加入本地收藏')}
       disabled={disabled || busy || !shared.collectionsReady} onClick={() => void change()}>
       <span className="mobile-browse-only"><NavigationIcon name="favorite" /></span>
-      <span className="browse-action-label">{t(favorite ? '已收藏' : '收藏作品')}</span>
-    </button>
+      <span className="browse-action-label">{t(favorite ? '取消本地收藏' : '加入本地收藏')}</span>
+    </button>;
+  return <>
+    {portalTarget === undefined ? button : portalTarget && createPortal(button, portalTarget)}
     {match && <AdaptiveSheet open title={t('书库中已有相似作品')} onClose={() => setMatch(undefined)}>
       <p>{match.title}（{sourceNames[match.source] ?? match.source}）</p>
       <div className="action-row">

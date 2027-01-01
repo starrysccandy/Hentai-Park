@@ -66,6 +66,7 @@ import SwiftUI
   @State private var error: String?
   @State private var attempt = 0
   @State private var operation: Task<Void, Never>?
+  @State private var savingSwitch = false
 
   @Environment(\.colorScheme) private var scheme
 
@@ -102,8 +103,9 @@ import SwiftUI
         else if let editing { editor(editing, settings) }
         else { overview(settings) }
       } else if error == nil { ParkPageLoading() }
-      if operation != nil { ProgressView().padding() }
-    }.padding(.top, 6).parkPage().disabled(operation != nil).interactiveDismissDisabled(operation != nil)
+      if operation != nil && !savingSwitch { ProgressView().padding() }
+    }.padding(.top, 6).parkPage().disabled(operation != nil && !savingSwitch)
+      .allowsHitTesting(!savingSwitch).interactiveDismissDisabled(operation != nil)
     #if os(macOS)
     .frame(minWidth: 420, idealWidth: 520, minHeight: 320, idealHeight: 420)
     #endif
@@ -128,7 +130,7 @@ import SwiftUI
     .onDisappear { operation?.cancel(); operation = nil; values = [:]; draft = "" }
     .alert(item: $pending, content: confirmation)
     .parkSheet(item: $browser) { item in
-      SiteVisit(playback: item.page, tr: tr, purpose: item.login ? "登录" : "Cloudflare 验证", login: item.login) { completed in
+      SiteVisit(playback: item.page, tr: tr, purpose: item.login ? "登录" : "Cloudflare 验证", isCurrent: { browser?.id == item.id }) { completed in
         browser = nil
         if completed {
           status = item.login ? "会话已保存" : "验证完成"
@@ -296,7 +298,7 @@ import SwiftUI
       message = item.name + " · v" + item.version + "\n" + item.host + (reset ? warning : "")
       button = tr("恢复")
     case .update(let item):
-      message = item.name + " · v" + item.version + "\n" + item.host + (item.resetsDomain ? "\n\n" + tr("更新会重置自定义域名并清除该站点的登录与私密设置。") : "")
+      message = item.updateSummary(tr)
       button = tr("更新")
     case .clearCookies:
       message = tr("会退出该站点基于 Cookie 的登录，Cloudflare 验证也需要重新通过")
@@ -444,7 +446,7 @@ import SwiftUI
 
   private func save(_ option: PluginOption, _ value: PluginOptionValue) {
     if option.key == "siteCookieImport" { importedCookies = false }
-    perform {
+    perform(inPlace: option.type == "switch") {
       do {
         state = try await session.changeSiteOption(library, source: site.key, key: option.key, value: value, management: management)
       } catch SourceFailure.Configuration where option.key == "siteCookieImport" {
@@ -459,11 +461,12 @@ import SwiftUI
     }
   }
 
-  private func perform(_ action: @escaping @MainActor () async throws -> Void) {
+  private func perform(inPlace: Bool = false, _ action: @escaping @MainActor () async throws -> Void) {
     guard operation == nil else { return }
     error = nil; status = nil
+    savingSwitch = inPlace
     operation = Task {
-      defer { operation = nil }
+      defer { operation = nil; savingSwitch = false }
       do { try await action() }
       catch { if !Task.isCancelled { self.error = siteMessage(error) } }
     }

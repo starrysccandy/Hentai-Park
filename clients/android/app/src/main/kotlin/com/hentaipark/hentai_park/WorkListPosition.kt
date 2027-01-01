@@ -3,7 +3,6 @@ package com.hentaipark.hentai_park
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -98,11 +97,12 @@ internal fun BoxScope.WorkScrollToTop(
     }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+        shape = MaterialTheme.shapes.small,
+        color = if (pageAt == null) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f) else MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = 1.dp,
-        modifier = Modifier.align(Alignment.BottomEnd).padding(ParkGap.page),
+        shadowElevation = if (pageAt == null) 1.dp else 0.dp,
+        modifier = if (pageAt != null) Modifier.align(Alignment.CenterEnd).padding(horizontal = ParkGap.page)
+            else Modifier.align(Alignment.BottomEnd).padding(ParkGap.page),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (pageAt != null && choosePage != null) {

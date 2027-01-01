@@ -16,15 +16,16 @@ public sealed class VoiceTimeline
     readonly Dictionary<string, VoiceCue[]> subtitles = new();
     readonly Dictionary<string, string> choices = new();
     bool joined;
+    bool autoplay = true;
 
-    internal void Attach(Panel bar, MediaPlayer player, WorkDetail detail, string id, Action<ChapterInfo, int> jump, CancellationToken ct)
+    internal void Attach(Panel bar, MediaPlayer player, WorkDetail detail, string id, Action<ChapterInfo, double, bool> jump, CancellationToken ct, bool offline, ChapterKey? bundle)
     {
-        var tracks = detail.EffectiveChapters.ToList();
+        var tracks = (bundle != null ? detail.Chapters ?? [] : detail.EffectiveChapters).ToList();
         var index = tracks.FindIndex(c => c.Id == id);
         if (index < 0) return;
         var current = tracks[index];
         var captions = current.Subtitles.ToList();
-        if (captions.Count == 0 && detail.Item.RawJson["voiceSubtitles"]?[id] is System.Text.Json.Nodes.JsonArray map)
+        if (!offline && captions.Count == 0 && detail.Item.RawJson["voiceSubtitles"]?[id] is System.Text.Json.Nodes.JsonArray map)
             captions.AddRange(map.Select(x => x?.ToString()).OfType<string>().Select(x => (x, x)));
         var line = new TextBlock { MaxWidth = 540, TextWrapping = TextWrapping.Wrap, MaxLines = 4, IsTextSelectionEnabled = true };
         var picker = new ComboBox { PlaceholderText = L.Tr("字幕"), MaxWidth = 220, ItemsSource = captions.Select(c => c.Name).ToList() };
@@ -40,7 +41,11 @@ public sealed class VoiceTimeline
             {
                 if (!subtitles.ContainsKey(node))
                 {
-                    var cues = await AppHost.Instance.Sources.NativeOperationAsync(detail.Item.Source,
+                    var cues = offline ? await Task.Run(() =>
+                    {
+                        using var store = ProgressStore.OpenWindowsDatabase(Park.Core.Configuration.AppPaths.DatabaseFile);
+                        return store.OfflineSubtitles(bundle ?? new ChapterKey(detail.Item.Source, detail.Item.Id, id), node);
+                    }, ct) : await AppHost.Instance.Sources.NativeOperationAsync(detail.Item.Source,
                         (host, r) => host.VoiceSubtitles(detail.Item.Source, detail.Item.Id, node, r), ct);
                     if (ct.IsCancellationRequested) return;
                     subtitles[node] = cues.OrderBy(c => c.StartMs).ToArray();
@@ -56,10 +61,11 @@ public sealed class VoiceTimeline
             picker.SelectedIndex = Math.Max(0, captions.FindIndex(c => c.Id == choices.GetValueOrDefault(id)));
         }
         var merge = new CheckBox { Content = L.Tr("合并曲目时间轴与字幕"), IsChecked = joined };
-        var slider = new Slider { Width = 240, Minimum = 0, Visibility = Visibility.Collapsed };
-        var stamp = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
+        var slider = new SeekSlider { HorizontalAlignment = HorizontalAlignment.Stretch, Minimum = 0, Visibility = Visibility.Collapsed };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(slider, L.Tr("整部播放位置"));
+        var stamp = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FlowDirection = FlowDirection.LeftToRight };
         var cueMenu = new ComboBox { PlaceholderText = L.Tr("字幕时间轴"), MaxWidth = 280, Visibility = Visibility.Collapsed };
-        var links = new List<(ChapterInfo Track, int Second)>();
+        var links = new List<(ChapterInfo Track, double Second)>();
         void RefreshCues()
         {
             links.Clear();
@@ -72,9 +78,9 @@ public sealed class VoiceTimeline
                 if (choices.TryGetValue(t.Id, out var selected) && subtitles.TryGetValue(selected, out var lines))
                     foreach (var cue in lines)
                     {
-                        var second = (int)(cue.StartMs / 1000);
+                        var second = cue.StartMs / 1000d;
                         links.Add((t, second));
-                        labels.Add(TimeSpan.FromSeconds(elapsed + second).ToString(@"hh\:mm\:ss") + " · " + cue.Text);
+                        labels.Add(PlaybackClock.FormatTime(elapsed + second) + " · " + cue.Text);
                     }
                 if (ready) elapsed += durations[t.Id];
             }
@@ -86,50 +92,73 @@ public sealed class VoiceTimeline
             if (cueMenu.SelectedIndex < 0) return;
             var link = links[cueMenu.SelectedIndex];
             cueMenu.SelectedIndex = -1;
-            jump(link.Track, link.Second);
+            jump(link.Track, link.Second, player.PlaybackSession.PlaybackState == MediaPlaybackState.Paused);
         };
-        if (tracks.Count > 1) { bar.Children.Add(merge); bar.Children.Add(slider); bar.Children.Add(stamp); bar.Children.Add(cueMenu); }
-        var syncing = false;
-        merge.Click += (_, _) => joined = merge.IsChecked == true;
-        slider.ValueChanged += (_, e) =>
+        var timeline = new StackPanel { Visibility = Visibility.Collapsed };
+        if (tracks.Count > 1)
         {
-            if (syncing || !joined || ct.IsCancellationRequested) return;
-            var seconds = e.NewValue;
+            var advance = new CheckBox { Content = L.Tr("自动连播"), IsChecked = autoplay };
+            advance.Click += (_, _) => autoplay = advance.IsChecked == true;
+            bar.Children.Add(advance);
+            bar.Children.Add(merge);
+            bar.Children.Add(cueMenu);
+            timeline.Children.Add(stamp);
+            timeline.Children.Add(slider);
+            bar.Children.Add(timeline);
+            bar.SizeChanged += (_, e) => timeline.Width = Math.Max(0, e.NewSize.Width);
+            if (bar.ActualWidth > 0) timeline.Width = bar.ActualWidth;
+        }
+        merge.Click += (_, _) => { slider.CancelPreview(); joined = merge.IsChecked == true; };
+        slider.Commit = seconds =>
+        {
+            if (!joined || ct.IsCancellationRequested) return;
             foreach (var track in tracks)
             {
                 if (!durations.TryGetValue(track.Id, out var length)) return;
-                if (seconds < length || track == tracks[^1]) { jump(track, (int)seconds); return; }
+                if (seconds < length || track == tracks[^1]) { jump(track, seconds, player.PlaybackSession.PlaybackState == MediaPlaybackState.Paused); return; }
                 seconds -= length;
             }
         };
+        var known = tracks.Count(t => durations.ContainsKey(t.Id));
+        var prefix = tracks.Take(index).Sum(t => durations.GetValueOrDefault(t.Id));
+        var total = tracks.Sum(t => durations.GetValueOrDefault(t.Id));
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
         timer.Tick += (_, _) =>
         {
             if (ct.IsCancellationRequested) return;
             var session = player.PlaybackSession;
             var duration = session.NaturalDuration.TotalSeconds;
-            if (duration > 0) durations[id] = duration;
+            if (duration > 0 && durations.GetValueOrDefault(id) != duration)
+            {
+                if (!durations.TryGetValue(id, out var old)) known++;
+                durations[id] = duration;
+                total += duration - old;
+            }
             var seconds = session.Position.TotalSeconds;
-            var combined = joined && tracks.All(t => durations.ContainsKey(t.Id));
-            var prefix = combined ? tracks.Take(index).Sum(t => durations[t.Id]) : 0;
+            var combined = joined && known == tracks.Count;
             if (choices.TryGetValue(id, out var node) && subtitles.TryGetValue(node, out var cues) && cues.Length > 0)
             {
-                var now = (prefix + seconds) * 1000;
-                var cue = cues.LastOrDefault(c => prefix * 1000 + c.StartMs <= now);
-                line.Text = cue != null && (cue.EndMs == null || cue.EndMs + prefix * 1000 > now) ? cue.Text : "";
+                var now = seconds * 1000;
+                int low = 0, high = cues.Length;
+                while (low < high)
+                {
+                    var mid = low + (high - low) / 2;
+                    if (cues[mid].StartMs <= now) low = mid + 1;
+                    else high = mid;
+                }
+                var cue = low == 0 ? null : cues[low - 1];
+                line.Text = cue != null && (cue.EndMs == null || cue.EndMs > now) ? cue.Text : "";
             }
             cueMenu.Visibility = joined ? Visibility.Visible : Visibility.Collapsed;
+            timeline.Visibility = joined ? Visibility.Visible : Visibility.Collapsed;
             slider.Visibility = combined ? Visibility.Visible : Visibility.Collapsed;
-            if (!combined) { stamp.Text = joined ? $"{tracks.Count(t => durations.ContainsKey(t.Id))} / {tracks.Count}" : ""; return; }
-            syncing = true;
-            slider.Maximum = tracks.Sum(t => durations[t.Id]);
-            slider.Value = prefix + seconds;
-            syncing = false;
-            stamp.Text = TimeSpan.FromSeconds(prefix + seconds).ToString(@"hh\:mm\:ss") + " / " + TimeSpan.FromSeconds(slider.Maximum).ToString(@"hh\:mm\:ss");
+            if (!combined) { stamp.Text = joined ? $"{known} / {tracks.Count}" : ""; return; }
+            slider.Sync(prefix + seconds, total);
+            stamp.Text = $"{index + 1}/{tracks.Count}  ·  " + PlaybackClock.FormatTime(slider.Value) + " / " + PlaybackClock.FormatTime(slider.Maximum);
         };
         void Ended(MediaPlayer sender, object args) => bar.DispatcherQueue.TryEnqueue(() =>
         {
-            if (joined && index + 1 < tracks.Count && !ct.IsCancellationRequested) jump(tracks[index + 1], 0);
+            if (autoplay && index + 1 < tracks.Count && !ct.IsCancellationRequested) jump(tracks[index + 1], 0, false);
         });
         player.MediaEnded += Ended;
         ct.Register(() => { timer.Stop(); player.MediaEnded -= Ended; });

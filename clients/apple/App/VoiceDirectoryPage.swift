@@ -22,6 +22,21 @@ struct VoiceTimelineGeometry {
     let p=parts.first{v < $0.start+$0.length} ?? parts[parts.count-1]
     return(p.id,v-p.start)
   }
+  private func playbackTime(_ ms: Int64) -> String {
+    let seconds = max(0, ms / 1000)
+    if seconds >= 3600 {
+      return String(format: "%lld:%02lld:%02lld", seconds / 3600, seconds / 60 % 60, seconds % 60)
+    }
+    return String(format: "%lld:%02lld", seconds / 60, seconds % 60)
+  }
+  func preview(_ value: Double) -> (id: String, ms: Int64, clock: String) {
+    // Keep the spoken track, displayed time and committed seek on the same side of a boundary.
+    let rounded = value.isFinite ? max(0, value.rounded()) : 0
+    let offset = rounded >= Double(duration) ? duration : Int64(rounded)
+    let destination = target(offset)
+    return (destination.id, destination.ms, playbackTime(offset) + " / " + playbackTime(duration))
+  }
+
   func position(_ id:String,_ ms:Int64)->Int64? {
     guard let p=parts.first(where:{$0.id==id})else{return nil}
     return p.start+min(p.length,max(0,ms))
@@ -29,6 +44,8 @@ struct VoiceTimelineGeometry {
 }
 @MainActor final class VoiceSequenceState: ObservableObject {
   @Published var joined=false
+  @Published var autoplay=true
+  var sound: (muted: Bool, volume: Float)?
   @Published private(set) var durations:[String:Int64]=[:]
   private var pending:(String,Int64)?
   func length(_ id:String,_ seconds:Double) {
@@ -39,7 +56,7 @@ struct VoiceTimelineGeometry {
   func requestedOffset(_ id:String)->Int64?{pending.flatMap{$0.0==id ? $0.1:nil}}
   func acknowledge(_ id:String,ms:Int64){if let p=pending,p.0==id,p.1==ms{pending=nil}}
   func cancel(){pending=nil}
-  func clear(){pending=nil;durations=[:];joined=false}
+  func clear(){pending=nil;durations=[:];joined=false;autoplay=true;sound=nil}
 }
 
 @MainActor struct VoiceSequencePanel:View {
@@ -72,16 +89,44 @@ struct VoiceTimelineGeometry {
     let request=CueRequest(track:currentSection?.id ?? "",node:node?.id ?? "",retry:retry)
     VStack(alignment:.leading) {
       ParkPageHeader(title: tr("当前曲目"), tr: tr, back: close)
+      Toggle(tr("自动连播"), isOn: $state.autoplay)
       Toggle(tr("合并曲目时间轴与字幕"),isOn:$state.joined)
         .onChange(of:state.joined){_ in selected=current;subtitle="";drag=nil}
       if let span {
         TimelineView(.periodic(from:.now,by:0.5)) { _ in
-          Slider(value:Binding(get:{drag ?? Double(span.position(current,now()) ?? 0)},set:{drag=$0}),
-            in:0...Double(span.duration),onEditingChanged:{editing in
-              guard !editing,let value=drag else{return};drag=nil
-              let pos=span.target(Int64(value.rounded()));select(pos.id,pos.ms)
-            }).accessibilityLabel(Text(tr("当前曲目")))
+          let value = drag ?? Double(span.position(current, now()) ?? 0)
+          let preview = span.preview(value)
+          let track = tracks.first { $0.id == (drag == nil ? current : preview.id) }?.name ?? ""
+          VStack(alignment: .leading, spacing: 4) {
+            HStack {
+              Text(tr(all == nil ? "播放位置" : "整部播放进度"))
+              Spacer()
+              Text(verbatim: preview.clock).monospacedDigit().layoutPriority(1)
+            }.font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+            Slider(value: Binding(get: { drag ?? value }, set: { drag = $0 }),
+              in: 0...Double(span.duration), onEditingChanged: { editing in
+                guard !editing, let value = drag else { return }
+                drag = nil
+                let destination = span.preview(value)
+                select(destination.id, destination.ms)
+              })
+              .accessibilityLabel(Text(tr(all == nil ? "播放位置" : "整部播放进度")))
+              .accessibilityValue(Text(verbatim: track + " · " + preview.clock))
+              .accessibilityAdjustableAction { direction in
+                let delta: Double
+                switch direction {
+                case .increment: delta = 10000
+                case .decrement: delta = -10000
+                @unknown default: return
+                }
+                let destination = span.preview(value + delta)
+                drag = nil
+                select(destination.id, destination.ms)
+              }
+          }
         }
+        .onChange(of: current) { _ in drag = nil }
+        .onChange(of: span.duration) { _ in drag = nil }
       }
       if state.joined {
         Picker(tr("当前曲目"),selection:Binding(get:{currentSection?.id ?? ""},set:{selected=$0;subtitle=""})) {
@@ -250,7 +295,8 @@ struct VoiceWorkInformation {
                       if node.type == "directory" {
                         Button { child = node } label: {
                           Text(node.name).font(.subheadline.weight(.medium)).foregroundStyle(.primary).lineLimit(2)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
                         }.buttonStyle(.plain)
                       } else if node.playable {
                         Button {
@@ -266,13 +312,15 @@ struct VoiceWorkInformation {
                             } catch { if !Task.isCancelled { problem = "保存失败，请重试" } }
                           }
                         } label: {
-                          Text(node.name).font(.subheadline.weight(.medium)).foregroundStyle(Color(parkRGB: 0xD97757)).lineLimit(2)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                          Text(node.name).font(.subheadline.weight(.medium)).foregroundStyle(.primary).lineLimit(2)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
                         }.buttonStyle(.plain).disabled(selecting)
                       } else if ["subtitle", "image", "script"].contains(node.type) {
                         Button { attachment = node } label: {
                           Text(node.name).font(.subheadline).foregroundStyle(.primary).lineLimit(2)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
                         }.buttonStyle(.plain)
                       } else {
                         Text(node.name).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
@@ -293,8 +341,8 @@ struct VoiceWorkInformation {
                           if savingNodes.contains(node.id) { ProgressView().controlSize(.small) } else {
                             Image(systemName: failedNodes.contains(node.id) ? "arrow.clockwise" : savedNodes.contains(node.id) ? "checkmark.circle.fill" : "arrow.down.circle")
                               .font(.title3)
-                              .foregroundStyle(savedNodes.contains(node.id) ? Color(parkRGB: 0xD97757) : .secondary)
-                              .frame(minWidth: 36, minHeight: 36)
+                              .foregroundStyle(savedNodes.contains(node.id) ? Color.primary : .secondary)
+                              .frame(minWidth: 44, minHeight: 44)
                           }
                         }
                         .buttonStyle(.plain)
@@ -394,29 +442,11 @@ enum VoiceScriptPage {
   @State private var offsets=[0]
   @State private var retry=0
   @State private var failed=false
-  @State private var zoom:CGFloat=1
-  @GestureState private var pinching:CGFloat=1
   var body:some View {
     VStack(alignment:.leading,spacing:12){
       ParkPageHeader(title: node.name, tr: tr, back: close)
       if let image{
-        GeometryReader{g in
-          let size=g.size
-          let fit=min(size.width/CGFloat(max(1,image.width)),size.height/CGFloat(max(1,image.height)))
-          let scale=min(6,max(1,zoom*pinching))
-          ScrollView([.horizontal,.vertical]){
-            Image(decorative:image,scale:1).resizable()
-              .frame(width:CGFloat(image.width)*fit*scale,height:CGFloat(image.height)*fit*scale)
-              .frame(minWidth:size.width,minHeight:size.height)
-              .accessibilityLabel(Text(node.name))
-              .accessibilityAdjustableAction{direction in
-                switch direction{case .increment:zoom=min(6,zoom+1);case .decrement:zoom=max(1,zoom-1);@unknown default:break}
-              }
-              .simultaneousGesture(MagnificationGesture().updating($pinching){value,state,_ in state=value}
-                .onEnded{zoom=max(1,min(6,zoom*$0))})
-              .onTapGesture(count:2){zoom=zoom>1 ? 1:2}
-          }
-        }
+        ParkImageViewer(image: image, title: node.name, tr: tr).id(node.id)
       } else if let text{
         let original=text as NSString
         let range=VoiceScriptPage.range(original,at:offsets.last ?? 0)
@@ -427,7 +457,7 @@ enum VoiceScriptPage {
         Text(tr("加载失败"));Button(tr("重试")){retry+=1}
       } else{ParkPageLoading()}
     }.padding().task(id:retry){
-      failed=false;image=nil;text=nil;zoom=1;offsets=[0]
+      failed=false;image=nil;text=nil;offsets=[0]
       do{
         let bytes=try await session.voiceAttachment(library,key:key,node:node.id)
         try Task.checkCancellation()

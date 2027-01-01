@@ -2,7 +2,7 @@ use super::*;
 mod domain;
 use park_net::Purpose;
 use park_storage::{
-    plugins::{registry, InstallJournal},
+    plugins::{registry, same_installation, InstallJournal},
     recovery::RecoveryBrowser,
 };
 use serde_json::json;
@@ -99,6 +99,10 @@ pub struct PluginPreview {
 }
 
 impl PluginPreview {
+    pub fn script_len(&self) -> usize {
+        self.code.len()
+    }
+
     // Local imports use an empty URL in the personal source registry. Built-in
     // restores also have an empty URL, but retain their trusted origin.
     pub fn resets_private_state(&self, origin: &str) -> bool {
@@ -302,6 +306,17 @@ impl SourceCatalog {
         self.warm.invalidate(key);
         park_storage::plugins::set_enabled(&self.root, key, enabled).map_err(|_| Error::Storage)
     }
+
+    pub fn save_site_checks(
+        &self,
+        checks: &HashMap<String, (Value, &'static str)>,
+        call: &Invocation,
+    ) -> Result<Vec<String>, Error> {
+        let _lock = self.lock(true, call)?;
+        call.check()?;
+        park_storage::plugins::save_checks(&self.root, checks).map_err(|_| Error::Storage)
+    }
+
     pub fn edit_sites(
         &self,
         keys: &[String],
@@ -482,7 +497,7 @@ impl SourceCatalog {
             let _lock = self.lock(false, &call)?;
             InstallJournal::capture(&self.root, key).map_err(|_| Error::Storage)?
         };
-        if snapshot.source != preview.existing {
+        if !same_installation(snapshot.source.as_ref(), preview.existing.as_ref()) {
             return Err(Error::Config);
         }
         if preview.domain_change.is_some() {
@@ -583,6 +598,7 @@ impl SourceCatalog {
                 row["order"] = meta["order"].clone();
             }
         }
+        row.as_object_mut().unwrap().remove("availability");
         row["version"] = preview.manifest["version"].clone();
         row.as_object_mut()
             .ok_or(Error::Config)?
@@ -648,7 +664,7 @@ impl SourceCatalog {
         let key = expected["key"].as_str().ok_or(Error::Config)?;
         let _lock = self.lock(true, &call)?;
         let snapshot = InstallJournal::capture(&self.root, key).map_err(|_| Error::Storage)?;
-        if snapshot.source.as_ref() != Some(expected)
+        if !same_installation(snapshot.source.as_ref(), Some(expected))
             || park_storage::plugins::is_official(expected) != official
         {
             return Err(Error::Config);

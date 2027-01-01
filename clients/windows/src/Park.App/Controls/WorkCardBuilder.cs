@@ -32,7 +32,7 @@ public static class WorkCardBuilder
     private static readonly SolidColorBrush PillTextBrush = new(Windows.UI.Color.FromArgb(255, 245, 243, 239));
     private static readonly SolidColorBrush ProgressTrackBrush = new(Windows.UI.Color.FromArgb(150, 0, 0, 0));
 
-    private static string SourceLabel(string key, SourceManifest? manifest) => key switch
+    internal static string SourceLabel(string key, SourceManifest? manifest) => key switch
     {
         "local" => L.Tr("本地导入"),
         "tavern-session" => L.Tr("酒馆") + " · " + L.Tr("会话"),
@@ -456,7 +456,11 @@ public static class WorkCardBuilder
         if (showSource) meta.Add(SourceLabel(item.Source, srcManifest));
         if (!string.IsNullOrEmpty(shelfStatus)) meta.Add(shelfStatus);
         if (!string.IsNullOrEmpty(item.Language)) meta.Add(item.Language);
-        if (item.Authors.Count > 0) meta.Add(string.Join(", ", item.Authors));
+        // A source may already list the authors in its subtitle, separated by slashes.
+        var credits = (item.Subtitle ?? "").Split(['/', '、', ',', '，', '·'],
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var additionalAuthors = item.Authors.Except(credits, StringComparer.Ordinal).ToArray();
+        if (additionalAuthors.Length > 0) meta.Add(string.Join(", ", additionalAuthors));
         if (item.Pages is > 0) meta.Add(L.Tr("{count} 页", new Dictionary<string, object?> { ["count"] = item.Pages }));
         if (!string.IsNullOrEmpty(item.Duration)) meta.Add(item.Duration);
         if (item.Rating is > 0) meta.Add(L.Tr("评分 {rating}", new Dictionary<string, object?> { ["rating"] = $"{item.Rating:F1}" }));
@@ -526,8 +530,10 @@ public static class WorkCardBuilder
         }
 
         button.ContextFlyout = BuildContextMenu(button, item, callbacks);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, item.Title);
-        ToolTipService.SetToolTip(button, item.Title);
+        var source = SourceLabel(item.Source, AppHost.Instance.Sources.GetSource(item.Source)?.Manifest);
+        var cardLabel = item.Title + " · " + source;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, cardLabel);
+        ToolTipService.SetToolTip(button, cardLabel);
         button.Click += (_, _) =>
         {
             var control = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control);
@@ -596,7 +602,7 @@ public static class WorkCardBuilder
         bool isFavorite = false;
         var favItem = new MenuFlyoutItem
         {
-            Text = L.Tr("收藏"),
+            Text = L.Tr("加入本地收藏"),
             Icon = new FontIcon { Glyph = "\uE734" },
         };
         favItem.Click += async (_, _) =>
@@ -607,14 +613,6 @@ public static class WorkCardBuilder
             {
                 var target = !isFavorite;
                 await FavoriteCommand.ToggleAsync(anchor, item, callbacks, target);
-                var nowFav = await AppHost.Instance.Library.IsFavoriteAsync(item.Source, item.Id);
-                if (nowFav == target)
-                {
-                    MainWindow.OwnerOf(anchor)?.ShowToast(
-                        L.Tr(nowFav ? "已收藏" : "已取消收藏"),
-                        L.Tr("撤销"),
-                        () => _ = AppHost.Instance.Library.SetFavoriteAsync(item, !nowFav));
-                }
             }
             catch (Exception)
             {
@@ -644,7 +642,7 @@ public static class WorkCardBuilder
         menu.Opening += async (_, _) =>
         {
             var opening = ++revision;
-            site.Visibility = AppHost.Instance.Sources.GetSource(item.Source) is { Enabled: true, Manifest.Capabilities.Interaction: true }
+            site.Visibility = item.InteractionAvailable && AppHost.Instance.Sources.GetSource(item.Source) is { Enabled: true, Manifest.Capabilities.Interaction: true }
                 ? Visibility.Visible : Visibility.Collapsed;
             favItem.IsEnabled = false;
             categories.Visibility = Visibility.Collapsed;
@@ -653,7 +651,7 @@ public static class WorkCardBuilder
                 var current = await AppHost.Instance.Library.IsFavoriteAsync(item.Source, item.Id);
                 if (opening != revision) return;
                 isFavorite = current;
-                favItem.Text = L.Tr(current ? "取消收藏" : "收藏");
+                favItem.Text = L.Tr(current ? "取消本地收藏" : "加入本地收藏");
                 categories.Visibility = current ? Visibility.Visible : Visibility.Collapsed;
                 favItem.IsEnabled = true;
             }
@@ -661,50 +659,7 @@ public static class WorkCardBuilder
         };
         menu.Closed += (_, _) => revision++;
 
-        foreach (bool author in new[] { false, true })
-        {
-            var action = new MenuFlyoutItem { Text = L.Tr(author ? "屏蔽作者" : "屏蔽作品") };
-            action.Click += async (_, _) =>
-            {
-                if (anchor.XamlRoot is not { } root || !action.IsEnabled) return;
-                action.IsEnabled = false;
-                try
-                {
-                    string? selected = null;
-                    if (author)
-                    {
-                        var authors = Park.Core.Filtering.BlockRuleEngine.AuthorsOf(item);
-                        if (authors.Count == 0)
-                        {
-                            var detail = await AppHost.Instance.Sources.FetchDetailAsync(item.Source, item.Id, item);
-                            authors = Park.Core.Filtering.BlockRuleEngine.AuthorsOf(detail.Item, detail);
-                        }
-                        if (authors.Count == 0)
-                        {
-                            MainWindow.OwnerOf(anchor)?.ShowToast(L.Tr("本站未提供作者信息"), severity: InfoBarSeverity.Warning);
-                            return;
-                        }
-                        var picker = new ComboBox { ItemsSource = authors, SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
-                        var prompt = new ContentDialog { XamlRoot = root, Title = action.Text, Content = picker, PrimaryButtonText = L.Tr("确定"), CloseButtonText = L.Tr("取消") };
-                        if (await prompt.ShowAsync() != ContentDialogResult.Primary) return;
-                        selected = (string)picker.SelectedItem;
-                    }
-                    await AppSettings.Instance.BlockIdentityAsync(item, selected);
-                    var identityKey = author ? item.Source + ":" + selected!.ToLowerInvariant() : item.Uid;
-                    var toastMsg = $"{L.Tr(author ? "已屏蔽作者" : "已屏蔽作品")} · {selected ?? item.Title}";
-                    MainWindow.OwnerOf(anchor)?.ShowToast(
-                        toastMsg,
-                        L.Tr("撤销"),
-                        () => _ = AppSettings.Instance.UnblockIdentityAsync(author, identityKey));
-                }
-                catch
-                {
-                    MainWindow.OwnerOf(anchor)?.ShowToast(L.Tr("操作失败，请重试"), severity: InfoBarSeverity.Error);
-                }
-                finally { action.IsEnabled = true; }
-            };
-            menu.Items.Add(action);
-        }
+        AddBlockActions(menu, anchor, item);
 
         var copyId = new MenuFlyoutItem
         {
@@ -722,5 +677,57 @@ public static class WorkCardBuilder
         menu.Items.Add(copyId);
 
         return menu;
+    }
+
+    internal static void AddBlockActions(MenuFlyout menu, Button anchor, WorkItem item, WorkDetail? loaded = null)
+    {
+        foreach (bool author in new[] { false, true })
+        {
+            var action = new MenuFlyoutItem { Text = L.Tr(author ? "屏蔽作者" : "屏蔽作品") };
+            action.Click += async (_, _) =>
+            {
+                if (anchor.XamlRoot is not { } root || !action.IsEnabled) return;
+                var owner = MainWindow.OwnerOf(anchor);
+                var epoch = owner?.NoticeEpoch;
+                bool Available() => owner == null || (!owner.IsGated && owner.NoticeEpoch == epoch);
+                if (!Available()) return;
+                action.IsEnabled = false;
+                try
+                {
+                    string? selected = null;
+                    if (author)
+                    {
+                        var authors = Park.Core.Filtering.BlockRuleEngine.AuthorsOf(item, loaded);
+                        if (authors.Count == 0 && loaded == null)
+                        {
+                            var detail = await AppHost.Instance.Sources.FetchDetailAsync(item.Source, item.Id, item);
+                            if (!Available()) return;
+                            authors = Park.Core.Filtering.BlockRuleEngine.AuthorsOf(detail.Item, detail);
+                        }
+                        if (authors.Count == 0)
+                        {
+                            owner?.ShowToast(L.Tr("本站未提供作者信息"), severity: InfoBarSeverity.Warning);
+                            return;
+                        }
+                        var picker = new ComboBox { ItemsSource = authors, SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
+                        var prompt = new ContentDialog { XamlRoot = root, Title = action.Text, Content = picker, PrimaryButtonText = L.Tr("确定"), CloseButtonText = L.Tr("取消") };
+                        if (await prompt.ShowAsync() != ContentDialogResult.Primary) return;
+                        selected = (string)picker.SelectedItem;
+                    }
+                    if (!Available()) return;
+                    var change = await AppSettings.Instance.BlockIdentityAsync(item, selected);
+                    if (owner == null || !Available()) return;
+                    var name = selected ?? item.Title;
+                    if (change == null) owner.ShowToast($"{L.Tr(author ? "已屏蔽作者" : "已屏蔽作品")} · {name}");
+                    else owner.OfferBlockUndo(new BlockEdit(change, item.Source, name));
+                }
+                catch
+                {
+                    if (Available()) owner?.ShowToast(L.Tr("操作失败，请重试"), severity: InfoBarSeverity.Error);
+                }
+                finally { action.IsEnabled = true; }
+            };
+            menu.Items.Add(action);
+        }
     }
 }

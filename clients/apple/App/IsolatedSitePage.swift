@@ -96,6 +96,7 @@ enum WebVideoPhase: String {
 
     private var generation = 0
     private var active = true
+    private var navigationInProgress: WKNavigation?
     private var suspended = false
     private var appliedSuspension = false
     private var lastPauseRequest = 0
@@ -218,7 +219,7 @@ enum WebVideoPhase: String {
           else { throw SiteReadError.malformed }
           let data = try JSONEncoder().encode([player, movie])
           let args = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "<", with: "\\u003c")
-          view.loadHTMLString("""
+          navigationInProgress = view.loadHTMLString("""
             <!doctype html><meta name="viewport" content="width=device-width">
             <style>html,body,ruffle-player{margin:0;width:100%;height:100%;overflow:hidden}</style>
             <body><script>
@@ -230,7 +231,10 @@ enum WebVideoPhase: String {
             script.src=src;document.head.appendChild(script);
             </script>
             """, baseURL: url)
-        } else { view.load(request) }
+        } else {
+          navigationInProgress = view.load(request)
+        }
+        if navigationInProgress == nil { state(false, true) }
       } catch { if active { state(false, true) } }
     }
     // Use the Flutter WebVideoPage layout on the page's own video element.
@@ -379,7 +383,8 @@ enum WebVideoPhase: String {
       if videoOnly {
         view.configuration.userContentController.removeScriptMessageHandler(forName: Self.videoHandler, contentWorld: Self.videoWorld)
       }
-      verification?.close()
+      navigationInProgress = nil
+      verification?.close(view)
       controls?.detach(view)
       view.navigationDelegate = nil
       view.stopLoading()
@@ -433,6 +438,8 @@ enum WebVideoPhase: String {
       decisionHandler(permit ? .allow : .cancel)
     }
     func webView(_ view: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+      guard active else { return }
+      navigationInProgress = navigation
       verification?.navigationStarted()
       guard !videoPhase.isTerminal else { view.stopLoading(); return }
       generation += 1
@@ -442,6 +449,8 @@ enum WebVideoPhase: String {
       state(false, false)
     }
     func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
+      guard active, navigation === navigationInProgress else { return }
+      navigationInProgress = nil
       guard active, !videoPhase.isTerminal else { return }
       guard policy.permits(view.url) else { navigationFailed(view); return }
       controls?.attach(view)
@@ -465,13 +474,18 @@ enum WebVideoPhase: String {
       state(false, true)
     }
     func webView(_ view: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+      guard active, navigation === navigationInProgress else { return }
+      navigationInProgress = nil
       navigationFailed(view)
     }
     func webView(
       _ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
       withError error: Error
-    ) { navigationFailed(view) }
+    ) { webView(view, didFail: navigation, withError: error) }
     func webViewWebContentProcessDidTerminate(_ view: WKWebView) {
+      guard active else { return }
+      navigationInProgress = nil
+      verification?.navigationStarted()
       controls?.detach(view)
       navigationFailed(view)
     }

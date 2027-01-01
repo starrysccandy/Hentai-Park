@@ -114,6 +114,8 @@ pub struct App {
     filter: RefCell<Arc<ContentFilter>>,
     filter_revision: RefCell<Rc<str>>,
     preferences: RefCell<Value>,
+    pub media_privacy: RefCell<Vec<std::rc::Weak<dyn Fn()>>>,
+    pub playback_writes: RefCell<Arc<park_ffi::Request>>,
     pub exclusions: Rc<RefCell<Vec<Value>>>,
     pub geometry: Value,
     pub polyfills: String,
@@ -185,6 +187,9 @@ impl App {
         prefs[key] = value;
     }
     pub fn apply_preferences(&self, updates: Vec<(String, Value)>) {
+        let update_windows = updates
+            .iter()
+            .any(|(k, _)| matches!(k.as_str(), "appLock" | "secureScreen" | "incognito"));
         {
             let mut prefs = self.preferences.borrow_mut();
             if !prefs.is_object() {
@@ -192,6 +197,12 @@ impl App {
             }
             let mut dirty = false;
             for (k, v) in updates {
+                if k == "incognito" && (prefs[&k] == true) != (v == true) {
+                    self.playback_writes
+                        .replace(park_ffi::Request::new())
+                        .cancel();
+                    self.store.detach_saved_chats();
+                }
                 dirty |= FILTER_KEYS.contains(&k.as_str()) && prefs[&k] != v;
                 prefs[k] = v;
             }
@@ -200,6 +211,17 @@ impl App {
                     *self.filter.borrow_mut() = next;
                     *self.filter_revision.borrow_mut() = revision;
                 }
+            }
+        }
+        if update_windows {
+            let callbacks: Vec<_> = self
+                .media_privacy
+                .borrow()
+                .iter()
+                .filter_map(|f| f.upgrade())
+                .collect();
+            for refresh in callbacks {
+                refresh();
             }
         }
         self.service
@@ -373,6 +395,8 @@ async fn initialize() -> Result<App, &'static str> {
         filter: RefCell::new(filter),
         filter_revision: RefCell::new(filter_revision),
         preferences: RefCell::new(preferences),
+        media_privacy: RefCell::default(),
+        playback_writes: RefCell::new(park_ffi::Request::new()),
         exclusions,
         geometry,
         polyfills,
@@ -405,18 +429,24 @@ pub fn save_window(window: &gtk::ApplicationWindow) {
 pub fn backup_if_due(app: &Rc<App>) {
     let store = app.store.clone();
     let path = app.data.join("backups");
+    let data = app.data.clone();
+    let app = app.clone();
     let guard = gio::Application::default().map(|application| application.hold());
     glib::spawn_future_local(async move {
         let _guard = guard;
-        let _ = gio::spawn_blocking(move || {
+        let timestamp = gio::spawn_blocking(move || {
             let stamp = glib::DateTime::now_local()
                 .and_then(|d| d.format("%Y%m%d_%H%M%S"))
                 .ok()?;
             store
                 .automatic_backup_if_due(path.to_str()?.into(), stamp.into(), Request::new())
-                .ok()
+                .ok()??;
+            read_preferences(&data).ok()?["lastAutoBackup"].as_i64()
         })
         .await;
+        if let Ok(Some(time)) = timestamp {
+            app.set_pref_in_memory("lastAutoBackup", time.into());
+        }
     });
 }
 
@@ -599,6 +629,81 @@ fn save_route(path: PathBuf, value: &str) -> io::Result<()> {
     file.write_all(value.as_bytes())?;
     file.persist(path)?;
     Ok(())
+}
+
+// Caller holds the recovery gate. Write the preference snapshot last and restore
+// previous per-device values on failure, including the exact previous PIN digest.
+pub(crate) fn save_settings_bundle(
+    root: &Path,
+    prefs: Vec<(String, Value)>,
+    locked: bool,
+    pin: &str,
+    endpoint: &str,
+    proxy: Option<&str>,
+) -> Result<(), &'static str> {
+    use std::os::unix::fs::MetadataExt;
+    const FAILURE: &str = "保存失败，仍使用原来的设置。请重试。";
+    const UNCERTAIN: &str = "无法确认所有设置是否已还原。请重启应用并核对设置。";
+    if locked && pin.is_empty() && !has_lock_pin() {
+        return Err("应用锁需要设置 PIN");
+    }
+    // The store publishes settings by rename. If syncing the directory then
+    // fails, a write error alone cannot tell us which version is on disk.
+    let identity = |path: &Path| -> Result<_, &'static str> {
+        match fs::symlink_metadata(path) {
+            Ok(m) if m.is_file() => Ok(Some((m.dev(), m.ino()))),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            _ => Err(FAILURE),
+        }
+    };
+    let primary = root.join("settings.json");
+    let before = identity(&primary)?;
+    let change_doh = endpoint != saved_doh();
+    let change_pin = !locked || !pin.is_empty();
+    let mut saved = Vec::new();
+    // Capture every affected file before the first write, without following
+    // symlinks or rewriting a file whose atomic replacement itself failed.
+    for (path, change) in [
+        (proxy_path().with_file_name("site-doh"), change_doh),
+        (proxy_path(), proxy.is_some()),
+        (lock_pin_path(), change_pin),
+    ] {
+        if !change { continue; }
+        let old = identity(&path)?.map(|_| fs::read_to_string(&path))
+            .transpose().map_err(|_| FAILURE)?;
+        saved.push((path, old));
+    }
+    let mut applied = 0;
+    let result = (|| {
+        if change_doh {
+            save_doh(endpoint).map_err(|_| FAILURE)?;
+            applied += 1;
+        }
+        if let Some(address) = proxy {
+            save_proxy(address).map_err(|_| FAILURE)?;
+            applied += 1;
+        }
+        if change_pin {
+            if locked { save_lock_pin(pin) } else { clear_lock_pin() }.map_err(|_| FAILURE)?;
+            applied += 1;
+        }
+        park_storage::backup::set_preferences(root, prefs).map_err(|_| FAILURE)
+    })();
+    if result.is_err() {
+        let mut incomplete = identity(&primary) != Ok(before);
+        for (path, old) in saved.into_iter().take(applied).rev() {
+            let restore = match old {
+                Some(value) => save_route(path, &value),
+                None => match fs::remove_file(path) {
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+                    other => other,
+                },
+            };
+            incomplete |= restore.is_err();
+        }
+        if incomplete { return Err(UNCERTAIN); }
+    }
+    result
 }
 
 struct SystemProxy;
