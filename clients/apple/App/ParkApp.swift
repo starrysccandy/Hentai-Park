@@ -56,8 +56,11 @@ struct ParkApp: App {
     @Environment(\.scenePhase) private var phase
 
     private var resolvedAccent: Color? {
-        guard let seed = access.privacy?.seedColor, seed != 0 else { return nil }
-        return Color(parkRGB: seed)
+        switch access.privacy?.seedColor {
+        case 0: return nil
+        case let seed?: return Color(parkRGB: seed)
+        case nil: return Color(parkRGB: ParkPalette.defaultSeed)
+        }
     }
 
     var body: some Scene {
@@ -65,7 +68,11 @@ struct ParkApp: App {
             ProtectedWindow(access: access).environmentObject(downloads).environmentObject(downloads.recordings)
                 .preferredColorScheme(access.colorScheme)
                 .tint(resolvedAccent)
-            #if os(macOS)
+            #if os(iOS)
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+                    ParkCoverImage.discardDecodedImages()
+                }
+            #else
                 .environmentObject(desktop)
             #endif
         }
@@ -746,7 +753,7 @@ private struct ScreenCapture: UIViewRepresentable {
 }
 #endif
 
-private let librarySections = ["主页", "收藏", "下载", "我的", "发现"]
+private let librarySections = ["首页", "收藏", "下载", "我的", "发现"]
 
 @MainActor private func settingsMatch(_ query: String, category: String, title: String, summary: String,
                                        labels: [String], access: LibraryAccess) -> String? {
@@ -1114,6 +1121,7 @@ extension View {
     private let labels = librarySections
     private let symbols = ["house", "heart", "arrow.down.circle", "person.crop.circle", "safari"]
     private let sectionOrder = [0, 4, 1, 2, 3]
+    @State private var visitedDiscovery = Set<Int>()
     @State private var homeGenre = "all"
     @State private var exploreGenre = "all"
     @State private var homeFilters = false
@@ -1157,23 +1165,48 @@ extension View {
         // Measure the detail pane after the system sidebar has taken its share.
         let indexWidth: CGFloat = textSize.isAccessibilityCategory ? 360 : min(300, max(248, availableWidth * 0.34))
         let minimumDetail: CGFloat = textSize.isAccessibilityCategory ? 520 : 420
-        if group == 3 && availableWidth >= indexWidth + minimumDetail + 1 {
-            HStack(spacing: 0) {
-                section(3).frame(width: indexWidth)
-                Divider()
-                Group {
-                    if destination != nil {
-                        detail(showBack: false, hideSettingsHeader: true)
-                    } else {
-                        AppleSettingsPanel(access: access, section: .appearance, session: model.session,
-                                           backupStatus: access.backupStatus, hideHeader: true, back: {})
+        ZStack {
+            retainedDiscovery
+            if group == 3 && availableWidth >= indexWidth + minimumDetail + 1 {
+                HStack(spacing: 0) {
+                    section(3).frame(width: indexWidth)
+                    Divider()
+                    Group {
+                        if destination != nil {
+                            detail(showBack: false, hideSettingsHeader: true)
+                        } else {
+                            AppleSettingsPanel(access: access, section: .appearance, session: model.session,
+                                               backupStatus: access.backupStatus, hideHeader: true, back: {})
+                        }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                libraryForeground
             }
-        } else if destination != nil {
+        }
+    }
+
+    private var retainedDiscovery: some View {
+        ZStack {
+            ForEach([0, 4], id: \.self) { index in
+                if group == index || visitedDiscovery.contains(index) {
+                    let active = group == index && destination == nil
+                    section(index)
+                        .opacity(active ? 1 : 0)
+                        .allowsHitTesting(active)
+                        .accessibilityHidden(!active)
+                }
+            }
+        }
+        .onAppear { visitedDiscovery.insert(group) }
+        .onChange(of: group) { visitedDiscovery.insert($0) }
+    }
+
+    @ViewBuilder private var libraryForeground: some View {
+        if destination != nil {
             detail(showBack: true).frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
+        } else if group != 0 && group != 4 {
             section(group).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
@@ -1445,8 +1478,13 @@ extension View {
             }.navigationViewStyle(.stack)
         }
         #else
-        if destination != nil { detail(showBack: true) }
-        else { VStack(alignment: .leading) { sectionPicker; section(group) } }
+        VStack(alignment: .leading, spacing: 0) {
+            if destination == nil { sectionPicker }
+            ZStack {
+                retainedDiscovery
+                libraryForeground
+            }
+        }
         #endif
     }
 
@@ -1614,7 +1652,7 @@ extension View {
                     .padding(.bottom, 8)
                     .onChange(of: group) { _ in settingsFocused = false }
 
-                List {
+                ParkList {
                     if items.isEmpty { Text(access.tr("没有结果")).foregroundStyle(.secondary) }
                     ForEach(["", "使用", "连接与隐私", "数据"], id: \.self) { category in
                         let rows = items.filter { $0.category == category }
@@ -1649,45 +1687,49 @@ extension View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .parkPageSurface()
         } else if (index == 0 || index == 4), let rows = model.works {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    discoveryHeader
-                    let recent = rows.filter { $0.historyMs != nil && !model.hiddenHistory.contains($0.libraryID) }
-                    if !recent.isEmpty {
-                        Button { presentedHistory = .all } label: {
-                            Label(access.tr("继续看"), systemImage: "clock").font(.headline)
-                        }.buttonStyle(.plain)
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            LazyHStack(alignment: .top, spacing: ParkGap.s) {
-                                ForEach(recent, id: \.libraryID) { work in
-                                    resumeCard(work)
+            ScrollViewReader { scroll in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        discoveryHeader.id(HomeScrollAnchor.top)
+                        let recent = rows.filter { $0.historyMs != nil && !model.hiddenHistory.contains($0.libraryID) }
+                        if let privacy = access.privacy, privacy.incognito != true && !recent.isEmpty {
+                            Button { presentedHistory = .all } label: {
+                                Label(access.tr("继续看"), systemImage: "clock").font(.headline)
+                            }.buttonStyle(.plain)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                LazyHStack(alignment: .top, spacing: ParkGap.s) {
+                                    ForEach(recent, id: \.libraryID) { work in
+                                        resumeCard(work)
+                                    }
                                 }
                             }
                         }
+                        if let session = model.session, let library = InstalledSources.library, let privacy = access.privacy {
+                            HomeSiteGroups(classic: index == 0, translation: index == 0 ? homeTranslation : exploreTranslation,
+                                revealBlocked: false, genre: index == 0 ? $homeGenre : $exploreGenre,
+                                showingFilters: index == 0 ? $homeFilters : $exploreFilters,
+                                subscriptions: { destination = .subscriptions }, allSites: { destination = .sites },
+                                manage: { destination = $0 ? .arrangeFavorites : .manageSites },
+                                searchSite: { destination = .siteSearch($0) }, rankings: { destination = .scopedRankings($0, $1) },
+                                scopeChanged: { _ in }, recent: { EmptyView() },
+                                session: session, library: library, interests: access.privacy?.homeCategories ?? [],
+                                locale: access.locale, incognito: privacy.incognito == true, revision: homeRefresh, tr: access.tr,
+                                selectedDomain: $selectedDomain, returnDomain: $returnDomain, domainSite: $domainSite,
+                                history: { presentedHistory = .domain($0) }, search: { destination = .search($0, LibrarySearchDraft()) },
+                                references: { destination = .references($0, $1) },
+                                capabilities: { interactionSources = Set($0.filter(\.interaction).map(\.key)) }) { destination = .site($0, LibraryDetailPath()) }
+                        }
                     }
-                    if let session = model.session, let library = InstalledSources.library {
-                        HomeSiteGroups(classic: index == 0, translation: index == 0 ? homeTranslation : exploreTranslation,
-                            revealBlocked: false, genre: index == 0 ? $homeGenre : $exploreGenre,
-                            showingFilters: index == 0 ? $homeFilters : $exploreFilters,
-                            subscriptions: { destination = .subscriptions }, allSites: { destination = .sites },
-                            manage: { destination = $0 ? .arrangeFavorites : .manageSites },
-                            searchSite: { destination = .siteSearch($0) }, rankings: { destination = .scopedRankings($0, $1) },
-                            scopeChanged: { _ in }, recent: { EmptyView() },
-                            session: session, library: library, interests: access.privacy?.homeCategories ?? [],
-                            locale: access.locale, incognito: access.privacy?.incognito == true, revision: homeRefresh, tr: access.tr,
-                            selectedDomain: $selectedDomain, returnDomain: $returnDomain, domainSite: $domainSite,
-                            history: { presentedHistory = .domain($0) }, search: { destination = .search($0, LibrarySearchDraft()) },
-                            references: { destination = .references($0, $1) },
-                            capabilities: { interactionSources = Set($0.filter(\.interaction).map(\.key)) }) { destination = .site($0, LibraryDetailPath()) }
-                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 24)
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 24)
+                .environment(\.homeScreenActive, index == group && destination == nil)
+                .environment(\.homeScrollTo, { scroll.scrollTo($0, anchor: .top) })
+                .modifier(RestoreLibraryPosition(area: .discovery, positions: scrollPositions,
+                    enabled: index == 0 && index == group && access.privacy?.incognito == false))
+                .modifier(HomeShelfViewport())
+                .modifier(HomeRefresh(enabled: true, refresh: { homeRefresh += 1 }))
             }
-            .modifier(RestoreLibraryPosition(area: .discovery, positions: scrollPositions,
-                enabled: access.privacy?.incognito == false))
-            .modifier(HomeShelfViewport())
-            .modifier(HomeRefresh(enabled: true, refresh: { homeRefresh += 1 }))
             .parkPageSurface()
         } else if let rows = model.works {
             let filtered = index == 1 ? shelf.rows(rows) : downloadSelection.rows(rows)
@@ -3224,9 +3266,32 @@ private struct HomeScrollHeight: EnvironmentKey {
     static let defaultValue: CGFloat = 0
 }
 
+private enum HomeScrollAnchor: Hashable {
+    case top, filters, recent, section(String), card(HomeVideoQueue.Card.Key)
+}
+
+private struct HomeScrollTo: EnvironmentKey {
+    static let defaultValue: @MainActor (HomeScrollAnchor) -> Void = { _ in }
+}
+
+private struct HomeScreenActive: EnvironmentKey {
+    static let defaultValue = true
+}
+
+extension EnvironmentValues {
+    var homeScreenActive: Bool {
+        get { self[HomeScreenActive.self] }
+        set { self[HomeScreenActive.self] = newValue }
+    }
+}
+
 private enum HomeScrollSpace: Hashable { case viewport }
 
 private extension EnvironmentValues {
+    var homeScrollTo: @MainActor (HomeScrollAnchor) -> Void {
+        get { self[HomeScrollTo.self] }
+        set { self[HomeScrollTo.self] = newValue }
+    }
     var homeShelfSize: CGSize {
         get { self[HomeShelfSize.self] }
         set { self[HomeShelfSize.self] = newValue }
@@ -3322,6 +3387,7 @@ struct HomeGenre: Identifiable {
 }
 
 @MainActor private struct HomeSiteGroups<Recent: View>: View {
+    @Environment(\.homeScrollTo) private var scrollTo
     @Environment(\.colorScheme) private var scheme
     @Environment(\.sizeCategory) private var textSize
     let classic: Bool
@@ -3367,6 +3433,14 @@ struct HomeGenre: Identifiable {
     @Environment(\.dataSavingMode) private var savingMode
     private var dataSaver: Bool { !savingMode.showsHomeFeeds }
     @State private var feedRevision = 0
+    @SceneStorage("explore.video.popular") private var popular = false
+    @SceneStorage("explore.video.favorites") private var favoritesOnly = false
+    @SceneStorage("explore.video.hideWatched") private var hideWatched = false
+    @State private var personalOrder = HomeVideoQueue.Order.latest
+    @State private var preferredTags = Set<String>()
+    @AppStorage("explore.video.preferredTags") private var storedPreferredTags = ""
+    @State private var editingTags = false
+    @State private var editingExclusions = false
     @State private var optionsSite: InstalledSite?
     @State private var album: AlbumRequest?
     @State private var random: RandomRequest?
@@ -3585,7 +3659,11 @@ struct HomeGenre: Identifiable {
                 }
                 if loaded || failed {
                     if !classic { shortcuts(sections, active: active.id) }
-                } else { ProgressView() }
+                } else if dataSaver {
+                    ProgressView().accessibilityLabel(tr("加载中…"))
+                } else {
+                    ParkShelfSkeleton(aspect: ParkAspect.landscape, cardWidth: 200, count: 3)
+                }
                 if dataSaver {
                     Text(tr(savingMode.searchOnlySources
                         ? "主页和域页仅显示站点入口；站点页不自动加载作品，只响应搜索"
@@ -3615,6 +3693,11 @@ struct HomeGenre: Identifiable {
                 }
             }
         }.onAppear { scopeChanged(Set(categories.map(\.id))) }
+        .onChange(of: DiscoveryScrollScope(genre: active.id, dimension: dimension, media: media,
+                                          locale: locale, incognito: incognito, dataSaver: dataSaver,
+                                          sources: inScope.map { [$0.key, $0.entryFeed?.key ?? "", hidden.contains($0.key) ? "hidden" : "visible"] })) { _ in
+            scrollTo(.top)
+        }
         .onChange(of: categories.map(\.id)) { scopeChanged(Set($0)) }
         .onChange(of: loaded && active.id != genre) { invalid in
             if invalid { genre = "all" }
@@ -3632,6 +3715,18 @@ struct HomeGenre: Identifiable {
             attempt += 1
         }.onReceive(NotificationCenter.default.publisher(for: .parkHomeSiteVisibilityChanged)) { _ in
             attempt += 1
+            if !classic { feedRevision += 1 }
+        }.onChange(of: incognito) { enabled in
+            if enabled {
+                personalOrder = .latest
+                preferredTags.removeAll()
+                editingTags = false
+                editingExclusions = false
+            } else {
+                preferredTags = HomeVideoQueue.normalized(storedPreferredTags.components(separatedBy: .newlines))
+            }
+        }.onAppear {
+            if !incognito { preferredTags = HomeVideoQueue.normalized(storedPreferredTags.components(separatedBy: .newlines)) }
         }.task(id: attempt) {
             do {
                 let signposter = OSSignposter(subsystem: "com.hentaipark", category: "Discovery")
@@ -3845,7 +3940,11 @@ struct HomeGenre: Identifiable {
     @ViewBuilder private func timeline(sections: DirectoryPolicy.Sections, groups: [String: [InstalledSite]],
                                       domains: [AppleCategoryOption], visible: [InstalledSite], active: String) -> some View {
         let videos = classic ? [] : HomeVideoQueue.sources(sections, dataSaver: dataSaver, hidden: hidden)
-        let keys = Set(videos.map(\.key))
+        let supportsPopular = videos.contains { $0.popularVideoFeed != nil }
+        let usePopular = popular && supportsPopular
+        let feed = HomeVideoQueue.partition(videos, popular: usePopular, favorites: favoritesOnly ? sections.starred : nil)
+        let keys = feed.keys
+        let order = HomeVideoQueue.Order.active(personalOrder, popular: usePopular, incognito: incognito)
         let other = domains.filter { option in
             guard let rows = groups[option.id], !rows.isEmpty else { return true }
             return rows.contains { !keys.contains($0.key) }
@@ -3868,9 +3967,55 @@ struct HomeGenre: Identifiable {
                     domainControls(option, rows: groups[option.id] ?? [], visible: visible)
                 }
             }
-            HomeVideoFeed(session: session, library: library, sites: videos,
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: ParkGap.s) {
+                    ParkFilterPill(label: tr("最新"), selected: order == .latest) {
+                        popular = false
+                        personalOrder = .latest
+                        scrollTo(.filters)
+                    }
+                    if supportsPopular {
+                        ParkFilterPill(label: tr("热门"), selected: order == .popular) { popular = true; scrollTo(.filters) }
+                    }
+                    if !incognito {
+                        ParkFilterPill(label: tr("常看站点"), selected: order == .frequent) {
+                            popular = false
+                            personalOrder = .frequent
+                            scrollTo(.filters)
+                        }
+                        ParkFilterPill(label: tr("推荐"), selected: order == .recommended) {
+                            popular = false
+                            personalOrder = .recommended
+                            scrollTo(.filters)
+                        }
+                        if order == .recommended {
+                            Button(tr("偏好标签")) { editingTags = true }.frame(minHeight: 44)
+                            Button(tr("屏蔽标签")) { editingExclusions = true }.frame(minHeight: 44)
+                        }
+                    }
+                    ParkFilterPill(label: tr("常用站点"), selected: favoritesOnly, icon: "star") { favoritesOnly.toggle(); scrollTo(.filters) }
+                    if !incognito {
+                        ParkFilterPill(label: tr("隐藏已看完的视频"), selected: hideWatched, icon: "checkmark.circle") {
+                            hideWatched.toggle()
+                            scrollTo(.filters)
+                        }
+                    }
+                }.frame(minHeight: 44).padding(.horizontal, ParkGap.s)
+            }
+            .modifier(ParkGlassSurface(shape: RoundedRectangle(cornerRadius: ParkRadii.medium)))
+            .id(HomeScrollAnchor.filters)
+            .parkSheet(isPresented: $editingTags) {
+                HomeTagEditor(tags: $preferredTags, tr: tr) { tags in
+                    if !incognito { storedPreferredTags = tags.sorted().joined(separator: "\n") }
+                }
+            }
+            .parkSheet(isPresented: $editingExclusions) {
+                AppleContentRulePage(session: session, tr: tr, back: { editingExclusions = false })
+            }
+            HomeVideoFeed(session: session, library: library, sites: feed.sites,
+                          order: order, preferredTags: incognito ? [] : preferredTags, hideWatched: !incognito && hideWatched,
                           locale: locale, incognito: incognito, tr: tr, translation: translation,
-                          open: open, sectionCount: other.count, actions: { site in
+                          open: open, sectionIDs: other.map(\.id), actions: { site in
                 let starred = sections.starred.contains(site.key)
                 Button { open(site) } label: {
                     Label(site.directoryName(tr), systemImage: "arrow.up.forward.square")
@@ -3882,16 +4027,17 @@ struct HomeGenre: Identifiable {
                 visibilityButton(site)
             }, recent: {
                 if active == "all" { recent() }
-            }, section: { index in
-                let option = other[index]
-                let rows = (groups[option.id] ?? []).filter { !keys.contains($0.key) }
-                if !showingFilters { domainControls(option, rows: groups[option.id] ?? [], visible: visible) }
-                ForEach(rows.prefix(active != "all" || expanded.contains(option.id) ? rows.count : 1)) { site in
-                    homeSite(site, starred: sections.starred.contains(site.key), siblings: rows)
+            }, section: { id in
+                if let option = other.first(where: { $0.id == id }) {
+                    let rows = (groups[option.id] ?? []).filter { !keys.contains($0.key) }
+                    if !showingFilters { domainControls(option, rows: groups[option.id] ?? [], visible: visible) }
+                    ForEach(rows.prefix(active != "all" || expanded.contains(option.id) ? rows.count : 1)) { site in
+                        homeSite(site, starred: sections.starred.contains(site.key), siblings: rows)
+                    }
                 }
             })
             .id(HomeVideoFeedID(genre: active, locale: locale, incognito: incognito, revision: feedRevision,
-                                sources: videos.map { $0.key + "|" + ($0.latestVideoFeed?.key ?? "") }))
+                                popular: usePopular, favoritesOnly: favoritesOnly))
         }
     }
 
@@ -3955,26 +4101,70 @@ struct HomeGenre: Identifiable {
     }
 }
 
+@MainActor private struct HomeTagEditor: View {
+    @Binding var tags: Set<String>
+    let tr: (String) -> String
+    let save: (Set<String>) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: ParkGap.m) {
+            ParkSubpageHeader(title: tr("偏好标签"), backLabel: tr("取消"), back: { dismiss() }) {
+                Button(tr("保存")) {
+                    tags = HomeVideoQueue.normalized(draft.components(separatedBy: .newlines))
+                    save(tags)
+                    dismiss()
+                }
+            }
+            Text(tr("每行一个标签")).foregroundStyle(.secondary)
+            TextEditor(text: $draft).accessibilityLabel(tr("偏好标签"))
+        }
+        .padding()
+        .onAppear { draft = tags.sorted().joined(separator: "\n") }
+    }
+}
+
+private struct DiscoveryScrollScope: Equatable {
+    let genre, dimension, media, locale: String
+    let incognito, dataSaver: Bool
+    let sources: [[String]]
+}
+
 private struct HomeVideoFeedID: Hashable {
     let genre: String
     let locale: String
     let incognito: Bool
     let revision: Int
-    let sources: [String]
+    let popular: Bool
+    let favoritesOnly: Bool
 }
 
-// Load a small set of sites at a time. Keep each site's cursor and published
-// order independent. A late response cannot reshuffle cards already on screen.
+// Keep a separate cursor per site. The order is local to the feed and never
+// changes the directory's saved order.
 private struct HomeVideoQueue {
     struct Card: Identifiable {
         struct Key: Hashable { let source: String; let work: String }
         let site: InstalledSite
         let work: SiteWork
+        let published: Date?
+        let rank: Int
+
+        init(site: InstalledSite, work: SiteWork, rank: Int = 0) {
+            self.site = site
+            self.work = work
+            self.rank = rank
+            published = HomeVideoQueue.publication(work, source: site.key)
+        }
+
         var id: Key { Key(source: site.key, work: work.id) }
     }
 
     struct Source: Sendable {
         let site: InstalledSite
+        var popular = false
+        var feedKey: String? { (popular ? site.popularVideoFeed : site.latestVideoFeed)?.key }
+        var message: String?
         var page = 1
         var cursor: String?
         var more = true
@@ -3999,7 +4189,7 @@ private struct HomeVideoQueue {
     static func sources(_ sections: DirectoryPolicy.Sections, dataSaver: Bool, hidden: Set<String>) -> [InstalledSite] {
         guard !dataSaver else { return [] }
         let eligible = (sections.favorites + sections.others).filter { site in
-            site.latestVideoFeed != nil && site.detail &&
+            (site.latestVideoFeed != nil || site.popularVideoFeed != nil) && site.detail &&
                 ParkAspect.defaultAspect(mediaType: site.mediaType, category: site.category) == ParkAspect.landscape &&
                 DirectoryPolicy.previews(site, dataSaver: dataSaver, hidden: hidden)
         }
@@ -4007,23 +4197,257 @@ private struct HomeVideoQueue {
                eligible.filter { $0.category == "recording" }
     }
 
+    static func select(_ sites: [InstalledSite], popular: Bool, favorites: Set<String>?) -> [InstalledSite] {
+        sites.filter { site in
+            (favorites?.contains(site.key) ?? true) &&
+                (popular ? site.popularVideoFeed : site.latestVideoFeed) != nil
+        }
+    }
+
+    // Only sites supporting this mode leave the ordinary directory rows.
+    static func partition(_ sites: [InstalledSite], popular: Bool, favorites: Set<String>?)
+        -> (keys: Set<String>, sites: [InstalledSite]) {
+        let supported = select(sites, popular: popular, favorites: nil)
+        let selected = favorites.map { keys in supported.filter { keys.contains($0.key) } } ?? supported
+        return (Set(supported.map(\.key)), selected)
+    }
+
+    // A bare time is interpreted as UTC, independent of the device's time zone.
+    static func publication(_ work: SiteWork, source: String) -> Date? {
+        let fallback = source == "ydc" ? work.subtitle?.components(separatedBy: " · ").last : nil
+        guard var text = (work.publicationLabel ?? fallback)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        else { return nil }
+        if [10,13].contains(text.count), let stamp = Int64(text), stamp > 0 {
+            return Date(timeIntervalSince1970: Double(stamp) / (text.count == 13 ? 1000 : 1))
+        }
+        guard text.range(of: #"^\d{4}-\d\d-\d\d([ T]\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\d)?)?$"#,
+                         options: .regularExpression) != nil else { return nil }
+        text = text.replacingOccurrences(of: " ", with: "T")
+        if text.count == 10 { text += "T00:00:00" }
+        if text.dropFirst(16).first != ":" { text.insert(contentsOf: ":00", at: text.index(text.startIndex, offsetBy: 16)) }
+        if !text.hasSuffix("Z") && !text.dropFirst(19).contains(where: { $0 == "+" || $0 == "-" }) { text += "Z" }
+        let format = ISO8601DateFormatter()
+        if text.contains(".") { format.formatOptions.insert(.withFractionalSeconds) }
+        return format.date(from: text)
+    }
+
+    static func reason(_ error: Error) -> String {
+        if case SiteReadError.confirmation = error { return "站点需要在浏览器中确认后访问" }
+        return siteMessage(error)
+    }
+
+    enum Order {
+        case latest, popular, frequent, recommended
+        var personalized: Bool { self == .frequent || self == .recommended }
+        static func active(_ selected: Self, popular: Bool, incognito: Bool) -> Self {
+            if popular { return .popular }
+            return incognito ? .latest : selected
+        }
+    }
+
+    static func normalized(_ tags: [String]) -> Set<String> {
+        Set(tags.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }.filter { !$0.isEmpty })
+    }
+
+    struct Profile {
+        private var visits = [String: Int]()
+        private var interests = [String: Int]()
+
+        init(_ history: [LibraryWorkID: [String]] = [:]) {
+            for (key, tags) in history {
+                visits[key.source, default: 0] += 1
+                for tag in normalized(tags) { interests[tag, default: 0] += 1 }
+            }
+        }
+
+        func ranked(_ cards: [Card], order: Order, sites: [InstalledSite], preferred: Set<String>) -> [Card] {
+            guard order.personalized else { return cards }
+            let priority = Dictionary(uniqueKeysWithValues: sites.enumerated().map { ($0.element.key, $0.offset) })
+            if order == .frequent {
+                guard !visits.isEmpty else { return cards }
+                return cards.sorted {
+                    let left = visits[$0.site.key, default: 0], right = visits[$1.site.key, default: 0]
+                    if left != right { return left > right }
+                    return priority[$0.site.key, default: 0] < priority[$1.site.key, default: 0]
+                }
+            }
+            // A deliberately selected tag outweighs repeated matches of the same history tag.
+            let scored = cards.map { card in
+                let tags = normalized(card.work.exploreTags(source: card.site.key))
+                var score = 0
+                for tag in tags {
+                    let name = tag.split(separator: ":", maxSplits: 1).last.map(String.init) ?? tag
+                    if preferred.contains(tag) || preferred.contains(name) { score += 4 }
+                    score += min(3, interests[tag, default: 0])
+                }
+                return (card, score)
+            }
+            return scored.sorted { $0.1 > $1.1 }.map { $0.0 }
+        }
+    }
+
+    // Equate only display inputs but deliver the actual new sites to onChange.
+    struct Selection: Equatable {
+        let sites: [InstalledSite]
+        let popular: Bool
+
+        func apply(to queue: inout HomeVideoQueue, loading: Bool, deferred: inout Selection?) -> Bool {
+            if loading {
+                deferred = self
+                return false
+            }
+            return queue.synchronize(sites, popular: popular)
+        }
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.popular == rhs.popular && lhs.sites.elementsEqual(rhs.sites) { left, right in
+                left.key == right.key &&
+                    (lhs.popular ? left.popularVideoFeed?.key == right.popularVideoFeed?.key
+                                 : left.latestVideoFeed?.key == right.latestVideoFeed?.key)
+            }
+        }
+    }
+
+    struct Completion {
+        private var incomplete = Set<Card.Key>()
+        private var finished = [Card.Key: Set<String>]()
+        init(_ chapters: [ChapterProgress] = []) {
+            for chapter in chapters {
+                let duration = chapter.durationSeconds
+                let key = Card.Key(source: chapter.key.source, work: chapter.key.workId)
+                if chapter.read || (duration > 0 && chapter.positionSeconds >= duration - duration / 20) {
+                    finished[key, default: []].insert(chapter.key.chapterId)
+                } else {
+                    incomplete.insert(key)
+                }
+            }
+        }
+
+        private var stored = [LibraryWorkID: Set<String>]()
+
+        var candidates: Set<LibraryWorkID> {
+            Set(finished.keys.filter { !incomplete.contains($0) }.map { LibraryWorkID(source: $0.source, work: $0.work) })
+        }
+
+        mutating func useStoredChapters(_ values: [LibraryWorkID: Set<String>]) {
+            stored = values
+        }
+
+        func contains(_ card: Card) -> Bool {
+            guard !incomplete.contains(card.id), let ids = finished[card.id] else { return false }
+            let local = LibraryWorkID(source: card.id.source, work: card.id.work)
+            return card.work.videoChaptersCompleted(ids, stored: stored[local])
+        }
+    }
+
+    // One flat list keeps section identity independent of the card occupying
+    // the slot before it, including transitions from the tail to the middle.
+    static func rows(_ cards: [Card], sections: [String], settled: Bool) -> [HomeScrollAnchor] {
+        var rows = [HomeScrollAnchor]()
+        for (index, card) in cards.enumerated() {
+            rows.append(.card(card.id))
+            if index == 1 { rows.append(.recent) }
+            if index % 3 == 2, sections.indices.contains(index / 3) {
+                rows.append(.section(sections[index / 3]))
+            }
+        }
+        if settled {
+            if cards.count < 2 { rows.append(.recent) }
+            rows += sections.dropFirst(cards.count / 3).map(HomeScrollAnchor.section)
+        }
+        return rows
+    }
+
+    static func movedAnchor(_ anchor: HomeScrollAnchor?, from old: [HomeScrollAnchor],
+                            to new: [HomeScrollAnchor]) -> HomeScrollAnchor? {
+        guard let anchor, let before = old.firstIndex(of: anchor), let after = new.firstIndex(of: anchor),
+              !old.prefix(before).elementsEqual(new.prefix(after)) else { return nil }
+        return anchor
+    }
+
+    static func visible(_ cards: [Card], sites: Set<String>, watched: Completion) -> [Card] {
+        cards.filter { sites.contains($0.site.key) && !watched.contains($0) }
+    }
+
+    mutating func limitAutomaticLoading(previous: [Card], watched: Completion, loaded: Bool = true) {
+        guard loaded else { return }
+        let before = previous.lazy.filter { !watched.contains($0) }.count
+        let after = cards.lazy.filter { !watched.contains($0) }.count
+        pagesWithoutGrowth = after > before ? 0 : pagesWithoutGrowth + 1
+        paused = pagesWithoutGrowth >= 2
+    }
+
+    struct Cover: Hashable {
+        let source: String
+        let address: String
+    }
+
+    static func upcoming(_ cards: [Card], after index: Int?, incognito: Bool) -> [Cover] {
+        guard !incognito, let index, cards.indices.contains(index) else { return [] }
+        var covers: [Cover] = []
+        for card in cards.dropFirst(index + 1).prefix(2) {
+            guard let address = card.work.cover, !address.isEmpty else { continue }
+            let cover = Cover(source: card.site.key, address: address)
+            if !covers.contains(cover) { covers.append(cover) }
+        }
+        return covers
+    }
+
+    static func preload(_ covers: [Cover], load: (Cover) async -> Void) async {
+        for cover in covers {
+            guard !Task.isCancelled else { return }
+            await load(cover)
+        }
+    }
+
     var pending: [Source] = []
     var cards: [Card] = []
     var failed: [Source] = []
     var paused = false
+    private var pagesWithoutGrowth = 0
+    var popular = false
+    private var order: [String: Int] = [:]
+    private var feeds: [String: String] = [:]
+
+    // The directory's restriction notification can arrive while another site is
+    // loading. Drop only the affected feed and start it at page one on recovery.
+    @discardableResult mutating func synchronize(_ sites: [InstalledSite], popular: Bool) -> Bool {
+        self.popular = popular
+        let sources = sites.map { Source(site: $0, popular: popular) }
+        let current = Dictionary(uniqueKeysWithValues: sources.map { ($0.site.key, $0.feedKey ?? "") })
+        let retained = Set(current.keys.filter { current[$0] == feeds[$0] })
+        cards.removeAll { !retained.contains($0.site.key) }
+        pending.removeAll { !retained.contains($0.site.key) }
+        failed.removeAll { !retained.contains($0.site.key) }
+        pending.insert(contentsOf: sources.filter { !retained.contains($0.site.key) }, at: 0)
+        feeds = current
+        order = Dictionary(uniqueKeysWithValues: sites.enumerated().map { ($0.element.key, $0.offset) })
+        sortCards()
+        return retained.count < current.count
+    }
+
+    mutating func sortCards() {
+        let latest = !popular, priority = order
+        cards.sort { lhs, rhs in
+            if latest && lhs.published != rhs.published {
+                guard let date = lhs.published else { return false }
+                return rhs.published.map { date > $0 } ?? true
+            }
+            if lhs.rank != rhs.rank { return lhs.rank < rhs.rank }
+            return priority[lhs.site.key, default: 0] < priority[rhs.site.key, default: 0]
+        }
+    }
 
     mutating func append(_ batch: [Source]) {
-        var sources = batch
-        let previous = cards.count
-        for _ in 0..<2 {
-            for index in sources.indices {
-                if let work = sources[index].buffer.popFirst() {
-                    cards.append(Card(site: sources[index].site, work: work))
-                }
+        for var source in batch {
+            let offset = source.seen.count - source.buffer.count
+            for (index, work) in source.buffer.enumerated() {
+                cards.append(Card(site: source.site, work: work, rank: offset + index))
             }
+            source.buffer = []
+            if source.more { pending.append(source) }
         }
-        pending += sources.filter { !$0.buffer.isEmpty || $0.more }
-        paused = cards.count == previous
+        sortCards()
     }
 }
 
@@ -4031,16 +4455,23 @@ private struct HomeVideoQueue {
     let session: ProgressSession
     let library: SourceLibrary
     let sites: [InstalledSite]
+    let order: HomeVideoQueue.Order
+    let preferredTags: Set<String>
+    private var popular: Bool { order == .popular }
+    let hideWatched: Bool
     let locale: String
     let incognito: Bool
     let tr: (String) -> String
     @ObservedObject var translation: TranslationPage
     let open: (InstalledSite) -> Void
-    let sectionCount: Int
+    let sectionIDs: [String]
     @ViewBuilder let actions: (InstalledSite) -> Actions
     @ViewBuilder let recent: () -> Recent
-    @ViewBuilder let section: (Int) -> Section
+    @ViewBuilder let section: (String) -> Section
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.homeScrollTo) private var scrollTo
+    @Environment(\.homeScreenActive) private var active
+    @Environment(\.scenePhase) private var phase
     @Environment(\.homeScrollHeight) private var viewportHeight
     @StateObject private var prompt = SitePrompt()
     @State private var selected: HomeVideoQueue.Card?
@@ -4050,34 +4481,86 @@ private struct HomeVideoQueue {
     @State private var completed = -1
     @State private var retry: String?
 
-    private var cards: [HomeVideoQueue.Card] { completed < 0 ? initial : queue.cards }
+    @State private var updatedSites: HomeVideoQueue.Selection?
+    @State private var watched = HomeVideoQueue.Completion()
+    @State private var profile = HomeVideoQueue.Profile()
+    @State private var loadingCompletion = false
+    private struct HistoryRequest: Equatable {
+        let sources: Set<String>
+        let hideWatched: Bool
+        let personalized: Bool
+        let revision: Int
+    }
+    @State private var historyRevision = 0
+    @State private var historyError: String?
+    @State private var firstVisible: HomeScrollAnchor?
+    @State private var lastVisible: HomeVideoQueue.Card.Key?
+    @State private var preloadPaused = false
+    @State private var restoreAnchor: HomeScrollAnchor?
+
+    private struct VisibleRows: PreferenceKey {
+        static var defaultValue: [HomeScrollAnchor: CGFloat] { [:] }
+        static func reduce(value: inout [HomeScrollAnchor: CGFloat], nextValue: () -> [HomeScrollAnchor: CGFloat]) {
+            value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+        }
+    }
+
+    private func rankedCards(_ queueCards: [HomeVideoQueue.Card]) -> [HomeVideoQueue.Card] {
+        let visible = HomeVideoQueue.visible(queueCards, sites: Set(sites.map(\.key)),
+                                             watched: hideWatched ? watched : .init())
+        return profile.ranked(visible, order: order, sites: sites, preferred: preferredTags)
+    }
 
     var body: some View {
+        let allowed = Set(sites.map(\.key))
+        let cards = rankedCards(completed < 0 ? initial : queue.cards)
+        let byID = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, $0) })
+        let rows = HomeVideoQueue.rows(cards, sections: sectionIDs, settled: completed >= 0)
+        let history = HistoryRequest(sources: allowed, hideWatched: hideWatched, personalized: order.personalized,
+                                     revision: historyRevision)
+        let covers = active && phase == .active && selected == nil && !preloadPaused
+            ? HomeVideoQueue.upcoming(cards, after: cards.firstIndex { $0.id == lastVisible }, incognito: incognito) : []
         LazyVStack(alignment: .leading, spacing: ParkGap.l) {
-            Text(tr("最近更新")).font(.headline).accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("explore-latest-videos")
+            Text(tr(heading)).font(.headline).accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier(popular ? "explore-popular-videos" : "explore-latest-videos")
                 .accessibilityValue(tr("{value0} 部作品").replacingOccurrences(of: "{value0}", with: String(cards.count)))
-            ForEach(Array(cards.enumerated()), id: \.element.id) { index, item in
-                card(item)
-                if index == 1 { recent() }
-                if index % 3 == 2 && index / 3 < sectionCount { section(index / 3) }
+            if hideWatched || order.personalized, let historyError {
+                Button(tr(historyError) + " · " + tr("重试")) { historyRevision += 1 }
+            }
+            if active, completed < 0, !sites.isEmpty, cards.isEmpty {
+                ParkCoverSkeleton(aspect: ParkAspect.landscape).modifier(ParkSkeletonPulse())
+                    .accessibilityHidden(false).accessibilityLabel(tr("加载中…"))
+            }
+            ForEach(rows, id: \.self) { row in
+                Group {
+                    switch row {
+                    case .card(let id):
+                        if let item = byID[id] { card(item) }
+                    case .recent: recent()
+                    case .section(let id):
+                        VStack(alignment: .leading, spacing: ParkGap.l) { section(id) }
+                    default: EmptyView()
+                    }
+                }
+                .id(row)
+                .background(GeometryReader { geometry in
+                    let frame = geometry.frame(in: .named(HomeScrollSpace.viewport))
+                    let visible = active && frame.height > 0 && viewportHeight > 0 && frame.minY < viewportHeight && frame.maxY > 0
+                    Color.clear.preference(key: VisibleRows.self, value: visible ? [row: frame.minY] : [:])
+                })
             }
             if completed >= 0 {
-                if cards.count < 2 { recent() }
-                ForEach(min(cards.count / 3, sectionCount)..<sectionCount, id: \.self) { index in
-                    section(index)
-                }
                 ForEach(queue.failed, id: \.site.key) { source in
                     HStack {
                         Button(source.site.directoryName(tr)) { open(source.site) }
-                        Text(tr("加载失败")).font(.caption).foregroundStyle(.secondary)
+                        Text(tr(source.message ?? "加载失败")).font(.caption).foregroundStyle(.secondary)
                         Spacer()
                         Button(tr("重试")) { retry = source.site.key; request += 1 }
                             .disabled(completed != request)
                     }.frame(minHeight: 44)
                 }
             }
-            if completed != request || !queue.pending.isEmpty {
+            if completed >= 0 && (completed != request || !queue.pending.isEmpty) {
                 ParkAutoLoadFooter(hasNext: !queue.pending.isEmpty, loading: completed != request,
                                    paused: queue.paused, error: nil, totalLoaded: cards.count, tr: tr,
                                    autoLoad: false) {
@@ -4086,16 +4569,59 @@ private struct HomeVideoQueue {
                 .background(GeometryReader { geometry in
                     let frame = geometry.frame(in: .named(HomeScrollSpace.viewport))
                     let visible = viewportHeight > 0 && frame.minY < viewportHeight && frame.maxY > 0
-                    let ready = visible && completed == request && !queue.paused && !queue.pending.isEmpty
+                    let ready = active && visible && completed == request && !queue.paused && !queue.pending.isEmpty && !loadingCompletion
                     Color.clear
                         .onAppear { if ready { loadNext() } }
                         .onChange(of: ready) { if $0 { loadNext() } }
                 })
-            } else if cards.isEmpty && queue.failed.isEmpty {
+            } else if completed >= 0 && cards.isEmpty && queue.failed.isEmpty {
                 Text(tr("暂无内容")).foregroundStyle(.secondary)
             }
         }
-        .task(id: request) { await load(request) }
+        .onPreferenceChange(VisibleRows.self) { frames in
+            firstVisible = frames.min { $0.value < $1.value }?.key
+            let last = cards.last { frames[.card($0.id)] != nil }?.id
+            if last != lastVisible {
+                lastVisible = last
+                preloadPaused = false
+            }
+        }
+        .onChange(of: rows) { updated in
+            guard let restoreAnchor else { return }
+            self.restoreAnchor = nil
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            if active, updated.contains(restoreAnchor) {
+                withTransaction(transaction) { scrollTo(restoreAnchor) }
+            }
+        }
+        #if os(iOS)
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+            preloadPaused = true
+        }
+        #endif
+        .task(id: covers, priority: .utility) {
+            await HomeVideoQueue.preload(covers) { cover in
+                await ParkCoverImage.preloadVideo(session: session, source: cover.source, address: cover.address)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .parkHistoryChanged)) { _ in
+            profile = .init()
+            // The history event can also be a content rule change. The next
+            // snapshot will update completion without showing old hidden cards.
+            historyRevision += 1
+        }
+        .onChange(of: selected?.id) { if $0 == nil { historyRevision += 1 } }
+        .task(id: history) { await updateHistory(history) }
+        .onChange(of: HomeVideoQueue.Selection(sites: sites, popular: popular)) { newSelection in
+            restoreAnchor = nil
+            if newSelection.apply(to: &queue, loading: completed != request, deferred: &updatedSites) {
+                request += 1
+            }
+        }
+        .task(id: active ? request : -1) {
+            if active { await load(request) }
+        }
         .siteConfirmation(prompt, tr: tr)
         .parkSheet(item: $selected) { item in
             SiteDetails(session: session, library: library, site: item.site, workId: item.work.id,
@@ -4104,6 +4630,43 @@ private struct HomeVideoQueue {
             #if os(macOS)
             .frame(minWidth: 440, minHeight: 360)
             #endif
+        }
+    }
+
+    private var heading: String {
+        switch order {
+        case .latest: return "最近更新"
+        case .popular: return "热门"
+        case .frequent: return "常看站点"
+        case .recommended: return "推荐"
+        }
+    }
+
+    private func updateHistory(_ input: HistoryRequest) async {
+        historyError = nil
+        loadingCompletion = input.hideWatched
+        defer { if !Task.isCancelled { loadingCompletion = false } }
+        guard !incognito else { return }
+        if input.hideWatched {
+            do {
+                let snapshot = try await session.snapshot()
+                var completion = HomeVideoQueue.Completion(snapshot.chapters)
+                let candidates = completion.candidates.filter { input.sources.contains($0.source) }
+                completion.useStoredChapters(try await session.storedVideoChapters(for: candidates))
+                try Task.checkCancellation()
+                watched = completion
+            } catch {
+                if !Task.isCancelled { historyError = "无法读取文件，请重试" }
+            }
+        }
+        if input.personalized && !Task.isCancelled {
+            do {
+                let items = try await session.exploreHistory(sources: input.sources)
+                try Task.checkCancellation()
+                profile = HomeVideoQueue.Profile(items)
+            } catch {
+                if !Task.isCancelled { historyError = "无法读取文件，请重试" }
+            }
         }
     }
 
@@ -4117,10 +4680,6 @@ private struct HomeVideoQueue {
         }
     }
 
-    private func identity(_ site: InstalledSite) -> String {
-        "\(site.key)|latest:\(site.latestVideoFeed?.key ?? "")|\(locale)"
-    }
-
     private func loadNext() {
         if completed == request { request += 1 }
     }
@@ -4129,18 +4688,16 @@ private struct HomeVideoQueue {
         guard completed != token else { return }
         var next = queue
         if completed < 0 {
-            next.pending = sites.map { HomeVideoQueue.Source(site: $0) }
+            next.synchronize(sites, popular: popular)
             if incognito {
                 for site in sites { await HomePreviewCache.shared.clear(site: site.key, latest: true) }
             }
         }
         var batch: [HomeVideoQueue.Source]
         if let retry, let index = next.failed.firstIndex(where: { $0.site.key == retry }) {
-            var source = next.failed.remove(at: index)
-            // A failed first page may have displayed a snapshot. Preserve the cards
-            // already read and replace any unseen cached tail with fresh results.
-            next.pending.removeAll { $0.site.key == retry }
-            source.seen.formUnion(next.cards.lazy.filter { $0.site.key == retry }.map { $0.work.id })
+            let source = next.failed.remove(at: index)
+            // Replace a first-page snapshot instead of mixing stale and fresh entries.
+            if source.page == 1 { next.cards.removeAll { $0.site.key == retry } }
             batch = [source]
         } else {
             batch = Array(next.pending.prefix(3))
@@ -4155,40 +4712,49 @@ private struct HomeVideoQueue {
                     await HomePreviewCache.shared.clear(site: key, latest: true)
                     continue
                 }
-                let scope = identity(source.site) + "|" + partition
+                let mode = popular ? "popular" : "latest"
+                let scope = "\(key)|\(mode):\(source.feedKey ?? "")|\(locale)|\(partition)"
                 identities[key] = scope
                 cache[key] = await HomePreviewCache.shared.load(site: key, identity: scope, latest: true)
             }
         }
         if completed < 0 {
-            initial = batch.compactMap { source in
+            var preview = next
+            preview.cards = batch.compactMap { source in
                 cache[source.site.key]?.first.map { HomeVideoQueue.Card(site: source.site, work: $0) }
             }
+            preview.sortCards()
+            if !Task.isCancelled { initial = preview.cards }
         }
-        var pages: [String: SiteWorkPage] = [:]
-        let reads = batch.filter { $0.buffer.isEmpty && $0.more }
-        if retry != nil, let source = reads.first {
-            pages[source.site.key] = try? await prompt.perform { ticket in
-                try await session.sitePage(library, site: source.site, keyword: "", page: source.page,
-                                           cursor: source.cursor, feedKey: source.site.latestVideoFeed?.key,
-                                           confirmation: ticket)
-            }
+        typealias Response = Result<SiteWorkPage, Error>
+        var pages = [String: Response]()
+        if retry != nil, let source = batch.first {
+            do {
+                let page = try await prompt.perform { ticket in
+                    try await session.sitePage(library, site: source.site, keyword: "", page: source.page,
+                                               cursor: source.cursor, feedKey: source.feedKey, confirmation: ticket)
+                }
+                pages[source.site.key] = .success(page)
+            } catch { pages[source.site.key] = .failure(error) }
         } else {
-            await withTaskGroup(of: (String, SiteWorkPage?).self) { group in
-                for source in reads {
+            await withTaskGroup(of: (String, Response).self) { group in
+                for source in batch {
                     group.addTask { [session, library] in
-                        guard !Task.isCancelled else { return (source.site.key, nil) }
-                        let page = try? await session.sitePage(library, site: source.site, keyword: "",
-                                                              page: source.page, cursor: source.cursor,
-                                                              feedKey: source.site.latestVideoFeed?.key)
-                        return (source.site.key, page)
+                        do {
+                            try Task.checkCancellation()
+                            let page = try await session.sitePage(library, site: source.site, keyword: "",
+                                                                  page: source.page, cursor: source.cursor,
+                                                                  feedKey: source.feedKey)
+                            return (source.site.key, .success(page))
+                        } catch { return (source.site.key, .failure(error)) }
                     }
                 }
-                for await (key, page) in group {
+                for await (key, response) in group {
                     guard !Task.isCancelled else { group.cancelAll(); return }
-                    pages[key] = page
+                    pages[key] = response
                     if completed < 0, initial.isEmpty, let first = batch.first, first.site.key == key,
-                       let work = page?.items.first(where: { $0.mediaKind == nil || $0.mediaKind == "video" }) {
+                       case .success(let page) = response,
+                       let work = page.items.first(where: { !$0.id.isEmpty && ($0.mediaKind == nil || $0.mediaKind == "video") }) {
                         initial = [HomeVideoQueue.Card(site: first.site, work: work)]
                     }
                 }
@@ -4198,31 +4764,46 @@ private struct HomeVideoQueue {
         var ready: [HomeVideoQueue.Source] = []
         for var source in batch {
             let site = source.site
-            if !source.buffer.isEmpty {
-                ready.append(source)
-            } else if let page = pages[site.key] {
+            switch pages[site.key] {
+            case .success(let page):
                 source.receive(page)
-                if let scope = identities[site.key], source.page == 2, !source.buffer.isEmpty {
+                if let scope = identities[site.key], source.page == 2 {
                     await HomePreviewCache.shared.save(works: Array(source.buffer.prefix(40)), site: site.key,
                                                        identity: scope, latest: true)
                 }
                 ready.append(source)
-            } else {
+            case .failure(let error):
+                let restricted = try? await session.siteRestricted(library, key: site.key)
+                if restricted == true {
+                    // DirectorySiteRow owns the 451 notice and manual access retry.
+                    next.cards.removeAll { $0.site.key == site.key }
+                    continue
+                }
+                source.message = HomeVideoQueue.reason(error)
                 next.failed.append(source)
-                if let cached = cache[site.key], !cached.isEmpty {
-                    source.buffer = cached.filter { !source.seen.contains($0.id) }[...]
-                    source.more = false
+                if restricted == false, let cached = cache[site.key], !cached.isEmpty {
+                    source.receive(SiteWorkPage(items: cached, hasNext: false, cursor: nil, receivedCount: cached.count))
                     ready.append(source)
                 }
+            case nil: return
             }
         }
         guard !Task.isCancelled, token == request else { return }
         next.append(ready)
-        if ready.isEmpty && !next.pending.isEmpty { next.paused = false }
+        next.limitAutomaticLoading(previous: queue.cards, watched: hideWatched ? watched : .init(),
+                                   loaded: !ready.isEmpty)
+        let reload = updatedSites.map { next.synchronize($0.sites, popular: $0.popular) } ?? false
+        updatedSites = nil
+        if completed >= 0, active {
+            let before = HomeVideoQueue.rows(rankedCards(queue.cards), sections: sectionIDs, settled: true)
+            let after = HomeVideoQueue.rows(rankedCards(next.cards), sections: sectionIDs, settled: true)
+            restoreAnchor = HomeVideoQueue.movedAnchor(firstVisible, from: before, to: after)
+        }
         queue = next
         initial = []
         retry = nil
         completed = token
+        if reload { request += 1 }
     }
 }
 
@@ -4260,6 +4841,7 @@ private struct HomeVideoQueue {
     @State private var paused = false
     @State private var cursorHistory = Set<String>()
     @Environment(\.sizeCategory) private var textSize
+    @Environment(\.homeScreenActive) private var active
     @Environment(\.homeShelfSize) private var viewport
     @Environment(\.scenePhase) private var phase
     @Environment(\.blurCovers) private var blurCovers
@@ -4304,7 +4886,7 @@ private struct HomeVideoQueue {
                     let bounds = CGRect(origin: .zero, size: viewport)
                     let nearEnd = bounds.insetBy(dx: -viewport.width / 2, dy: 0)
                         .intersects(tail.frame(in: .named("homeShelfViewport")))
-                    let ready = nearEnd && phase == .active && selected == nil &&
+                    let ready = active && nearEnd && phase == .active && selected == nil &&
                         !loadingMore && completedAppend == appendRevision
                     Color.clear.task(id: ready ? pageNumber : nil) {
                         guard ready, !Task.isCancelled, completedAppend == appendRevision else { return }
@@ -4323,7 +4905,10 @@ private struct HomeVideoQueue {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if loading { ProgressView() }
+            if loading && works.isEmpty && !failed {
+                ParkShelfSkeleton(aspect: ParkAspect.defaultAspect(mediaType: site.mediaType, category: site.category),
+                                  cardWidth: 180, count: 3, liveMode: site.category == "live")
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 12) {
                     ForEach(works) { work in
@@ -4347,7 +4932,8 @@ private struct HomeVideoQueue {
                 }
             }
         }
-        .task(id: "\(revision)/\(retry)/\(retryPreviews)/\(appendRevision)/\(incognito)/\(locale)/\(site.entryFeed?.key ?? "")") {
+        .task(id: "\(active)/\(revision)/\(retry)/\(retryPreviews)/\(appendRevision)/\(incognito)/\(locale)/\(site.entryFeed?.key ?? "")") {
+            guard active else { return }
             let partition: String? = incognito || revealBlocked ? nil : (try? await session.previewPartition(library, source: site.key))
             guard !Task.isCancelled else { return }
             let identity = "\(site.key)|\(site.entryFeed?.key ?? "")|\(locale)|\(partition ?? "")"
@@ -4952,7 +5538,7 @@ private struct AppleSettingsForm<Content: View>: View {
     var body: some View {
         #if os(macOS)
         if #available(macOS 13.0, *) {
-            Form(content: content)
+            ParkForm(content: content)
                 .formStyle(.grouped)
         } else {
             ScrollView {
@@ -4960,7 +5546,7 @@ private struct AppleSettingsForm<Content: View>: View {
             }
         }
         #else
-        Form(content: content)
+        ParkForm(content: content)
             .parkPageSurface()
         #endif
     }
@@ -5023,7 +5609,7 @@ private struct AppleSettingsForm<Content: View>: View {
     #endif
 
     private let accents: [(UInt32,String)] = [
-        (0xFFC96442,"陶土"),(0xFFB8862F,"琥珀"),(0xFF5F8A62,"青苔"),(0xFF4F6FB8,"靛蓝"),(0xFF8A5C9E,"梅紫"),(0xFFC25878,"樱粉")
+        (ParkPalette.defaultSeed,"陶土"),(0xFFB8862F,"琥珀"),(0xFF5F8A62,"青苔"),(0xFF4F6FB8,"靛蓝"),(0xFF8A5C9E,"梅紫"),(0xFFC25878,"樱粉")
     ]
 
 
@@ -5034,7 +5620,7 @@ private struct AppleSettingsForm<Content: View>: View {
             })) {
                 Text(access.tr("跟随系统")).tag(0); Text(access.tr("浅色")).tag(1); Text(access.tr("深色")).tag(2)
             }.pickerStyle(.menu).accessibilityIdentifier("settings-theme")
-            Picker(access.tr("强调色"), selection: Binding(get: { access.privacy?.seedColor ?? 0 }, set: { selected in
+            Picker(access.tr("强调色"), selection: Binding(get: { access.privacy?.seedColor ?? ParkPalette.defaultSeed }, set: { selected in
                 Task { await access.updatePreference("seedColor", json: String(selected)) }
             })) {
                 Text(access.tr("跟随系统")).tag(UInt32(0))

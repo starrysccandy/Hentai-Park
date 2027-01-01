@@ -14,6 +14,16 @@ private struct HomePreviewCacheEntry: Encodable, Sendable {
     let badge: String?
     let badgeColor: String?
     let uploaded: String?
+    let subtitle: String?
+    let tags: [String]?
+    let singleChapterId: String?
+    let chaptersComplete: Bool?
+    let chapters: [CachedChapter]?
+}
+
+private struct CachedChapter: Encodable, Sendable {
+    let id: String
+    let title: String?
 }
 
 private struct HomePreviewRecord<Item: Sendable>: Sendable {
@@ -100,7 +110,10 @@ actor HomePreviewCache {
             HomePreviewCacheEntry(id: $0.id, title: $0.title, cover: $0.cover,
                 coverBlurred: $0.coverBlurred == true, coverAspect: $0.coverAspect, duration: $0.duration, authors: $0.authors,
                 mediaKind: $0.mediaKind, badge: $0.badge,
-                badgeColor: $0.badgeColor, uploaded: $0.uploaded)
+                badgeColor: $0.badgeColor, uploaded: latest ? ($0.publicationLabel ?? (site == "ydc" ? $0.subtitle?.components(separatedBy: " · ").last : nil)) : $0.uploaded,
+                subtitle: $0.subtitle, tags: $0.tags, singleChapterId: $0.singleChapterId,
+                chaptersComplete: $0.chaptersComplete,
+                chapters: $0.chapters?.map { CachedChapter(id: $0.id, title: $0.title) })
         }
         guard let data = try? JSONEncoder().encode(HomePreviewRecord(savedAt: Date(), identity: identity, items: items)),
               data.count <= perSite else { clear(site: site, latest: latest); return }

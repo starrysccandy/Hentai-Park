@@ -111,6 +111,8 @@ enum ParkPalette {
         #endif
     }
 
+    static let defaultSeed: UInt32 = 0xFFC96442
+
     static func defaultAccent(_ scheme: ColorScheme) -> Color {
         Color.accentColor
     }
@@ -703,6 +705,15 @@ private struct CoverRequest: Hashable {
     let size: Int
     let allowRemote: Bool
 
+    static let videoSize = 1080
+
+    init(source: String, address: String, size: Int, allowRemote: Bool) {
+        self.source = source
+        self.address = address
+        self.size = min(Self.videoSize, max(1, size))
+        self.allowRemote = allowRemote
+    }
+
     func key(_ pixels: Int) -> String { "\(pixels)|\(source)|\(address)" }
 }
 
@@ -714,9 +725,16 @@ private struct CoverRequest: Hashable {
     }
     private struct Flight {
         let task: Task<CGImage, Error>
+        let generation: Int
         var readers = Set<UUID>()
     }
     private var flights = [String: Flight]()
+    private var generation = 0
+
+    func discardDecodedImages() {
+        generation += 1
+        cache.removeAllObjects()
+    }
     private let cache: NSCache<NSString, Box> = {
         let store = NSCache<NSString, Box>()
         store.countLimit = 180
@@ -735,22 +753,22 @@ private struct CoverRequest: Hashable {
         // initiate a request, including after switching back from another tab.
         guard request.allowRemote else { return nil }
         let token = UUID()
-        let task: Task<CGImage, Error>
+        let flight: Flight
         if let inFlight = flights[key] {
-            task = inFlight.task
+            flight = inFlight
         } else {
-            task = Task { try await load() }
-            flights[key] = Flight(task: task)
+            flight = Flight(task: Task { try await load() }, generation: generation)
+            flights[key] = flight
         }
         flights[key]?.readers.insert(token)
         defer { release(key, token) }
         let image = try await withTaskCancellationHandler {
-            try await task.value
+            try await flight.task.value
         } onCancel: {
             Task { @MainActor in self.release(key, token) }
         }
         try Task.checkCancellation()
-        if cache.object(forKey: key as NSString) == nil {
+        if generation == flight.generation, cache.object(forKey: key as NSString) == nil {
             cache.setObject(Box(image), forKey: key as NSString, cost: image.bytesPerRow * image.height)
         }
         return image
@@ -790,6 +808,7 @@ private struct CoverRequest: Hashable {
     var cornerRadius: CGFloat = ParkRadii.small
 
     @Environment(\.blurCovers) private var globalBlur
+    @Environment(\.homeScreenActive) private var active
     @Environment(\.colorScheme) private var scheme
     var libraryArtwork = false
     @Environment(\.dataSavingMode) private var savingMode
@@ -800,9 +819,25 @@ private struct CoverRequest: Hashable {
                      allowRemote: !libraryArtwork || savingMode.loadsLibraryCovers)
     }
 
+    private static func load(_ key: CoverRequest, session: ProgressSession) async throws -> CGImage? {
+        try await ParkCoverCache.shared.image(key) {
+            guard let library = InstalledSources.library else { throw CancellationError() }
+            let asset = try await session.siteImage(library, site: key.source, address: key.address)
+            try Task.checkCancellation()
+            return try await decodedPage(asset, maxSize: key.size)
+        }
+    }
+
+    static func discardDecodedImages() { ParkCoverCache.shared.discardDecodedImages() }
+
+    static func preloadVideo(session: ProgressSession, source: String, address: String) async {
+        let key = CoverRequest(source: source, address: address, size: CoverRequest.videoSize, allowRemote: true)
+        _ = try? await load(key, session: session)
+    }
+
     private var pixels: CGImage? {
         guard let frame, frame.0.source == source, frame.0.address == address,
-              frame.0.size >= maxDecodeSize else { return nil }
+              frame.0.size >= request.size else { return nil }
         return frame.1
     }
 
@@ -908,20 +943,16 @@ private struct CoverRequest: Hashable {
                     .stroke(ParkPalette.outlineVariant(scheme), lineWidth: 0.5)
             )
             .accessibilityHidden(true)
-            .task(id: request) {
+            .onDisappear { frame = nil }
+            .task(id: active ? request : nil) {
                 let key = request
-                guard !key.address.isEmpty else { frame = nil; return }
+                guard active, !key.address.isEmpty else { frame = nil; return }
                 if pixels == nil { frame = nil }
                 let signposter = OSSignposter(subsystem: "com.hentaipark", category: "Discovery")
                 let interval = signposter.beginInterval("Cover image", id: signposter.makeSignpostID())
                 defer { signposter.endInterval("Cover image", interval) }
                 do {
-                    if let image = try await ParkCoverCache.shared.image(key, load: {
-                        guard let library = InstalledSources.library else { throw CancellationError() }
-                        let asset = try await session.siteImage(library, site: key.source, address: key.address)
-                        try Task.checkCancellation()
-                        return try await decodedPage(asset, maxSize: key.size)
-                    }) {
+                    if let image = try await Self.load(key, session: session) {
                         try Task.checkCancellation()
                         frame = (key, image)
                     }
@@ -946,6 +977,25 @@ private struct CoverRequest: Hashable {
     }
 }
 
+@MainActor struct ParkCoverSkeleton: View {
+    let aspect: CGFloat
+    var liveMode = false
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Color.clear.aspectRatio(aspect, contentMode: .fit)
+                .background(ParkPalette.surfaceHigh(scheme))
+                .clipShape(RoundedRectangle(cornerRadius: ParkRadii.small, style: .continuous))
+            if !liveMode {
+                RoundedRectangle(cornerRadius: 4).fill(ParkPalette.surfaceHigh(scheme)).frame(height: 12)
+                RoundedRectangle(cornerRadius: 4).fill(ParkPalette.surfaceHigh(scheme)).frame(width: 72, height: 10)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 @MainActor struct ParkShelfSkeleton: View {
     let aspect: CGFloat
     let cardWidth: CGFloat
@@ -957,21 +1007,8 @@ private struct CoverRequest: Hashable {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: ParkGap.m) {
                 ForEach(0..<count, id: \.self) { _ in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Color.clear
-                            .aspectRatio(aspect, contentMode: .fit)
-                            .background(ParkPalette.surfaceHigh(scheme))
-                            .clipShape(RoundedRectangle(cornerRadius: ParkRadii.small, style: .continuous))
-                        if !liveMode {
-                            RoundedRectangle(cornerRadius: 4)
-                                .fill(ParkPalette.surfaceHigh(scheme))
-                                .frame(height: 12)
-                            RoundedRectangle(cornerRadius: 4)
-                                .fill(ParkPalette.surfaceHigh(scheme))
-                                .frame(width: cardWidth * 0.65, height: 10)
-                        }
-                    }
-                    .frame(width: cardWidth)
+                    ParkCoverSkeleton(aspect: aspect, liveMode: liveMode)
+                        .frame(width: cardWidth)
                 }
             }
             .padding(.horizontal, ParkGap.page)
@@ -1187,17 +1224,20 @@ private struct ParkCollectionSurface: ViewModifier {
     }
 }
 
-private struct ParkGlassSurface: ViewModifier {
+struct ParkGlassSurface<Surface: InsettableShape>: ViewModifier {
+    let shape: Surface
+    var interactive = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     @ViewBuilder func body(content: Content) -> some View {
-        if reduceTransparency {
-            content.background(ParkPalette.surfaceHigh(scheme), in: Circle())
+        if reduceTransparency || contrast == .increased {
+            content.background(ParkPalette.surfaceHigh(scheme), in: shape)
         } else {
             #if compiler(>=6.2)
             if #available(iOS 26.0, macOS 26.0, *) {
-                content.glassEffect(.regular.interactive(), in: Circle())
+                content.glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
             } else {
                 material(content)
             }
@@ -1208,8 +1248,8 @@ private struct ParkGlassSurface: ViewModifier {
     }
 
     private func material(_ content: Content) -> some View {
-        content.background(.regularMaterial, in: Circle())
-            .overlay(Circle().strokeBorder(ParkPalette.outlineVariant(scheme).opacity(0.75), lineWidth: 0.5))
+        content.background(.regularMaterial, in: shape)
+            .overlay(shape.strokeBorder(ParkPalette.outlineVariant(scheme).opacity(0.75), lineWidth: 0.5))
             .shadow(color: Color.black.opacity(0.08), radius: 3, y: 1)
     }
 }
@@ -1226,7 +1266,7 @@ private struct ParkGlassSurface: ViewModifier {
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundColor(ParkPalette.onSurface(scheme))
                 .frame(width: 36, height: 36)
-                .modifier(ParkGlassSurface())
+                .modifier(ParkGlassSurface(shape: Circle(), interactive: true))
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel(title).help(title)
     }
@@ -1377,7 +1417,7 @@ extension ParkPageHeader where Trailing == EmptyView {
                 ParkCoverImage(session: session, source: site.key, address: work.cover ?? "",
                                aspect: ParkAspect.landscape, placeholder: "play.rectangle.fill",
                                coverBlurred: work.coverBlurred == true, duration: work.duration, isFavorite: favorite, progress: progress,
-                               liveMode: live, maxDecodeSize: 1080, fillsFrame: true, cornerRadius: 0)
+                               liveMode: live, maxDecodeSize: CoverRequest.videoSize, fillsFrame: true, cornerRadius: 0)
                     .overlay(alignment: .bottomTrailing) {
                         if live {
                             Text(tr("直播")).font(.caption.bold()).foregroundColor(.white)

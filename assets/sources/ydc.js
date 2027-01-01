@@ -3,7 +3,7 @@ const defaultPlayerHost = 'ydplay3.b-cdn.net';
 Park.register({
   key: 'ydc',
   name: 'YDC',
-  version: '0.1.10',
+  version: '0.1.11',
   minAppVersion: '0.10.0',
   type: 'video',
   category: 'jav',
@@ -105,10 +105,30 @@ Park.register({
     return `${cleanBase}${cleanPath}?${qs}`;
   },
 
+  async readCatalog(address, headers) {
+    const requested = new URL(address);
+    let target = requested;
+    const matches = (url) => url.origin === requested.origin && !url.username &&
+      !url.password && !url.hash && url.search === requested.search &&
+      url.pathname.replace(/\/$/, '') === requested.pathname.replace(/\/$/, '');
+    const seen = new Set();
+    for (let hop = 0; hop < 4; hop++) {
+      if (!matches(target) || seen.has(target.href)) break;
+      seen.add(target.href);
+      const response = await this.http.get(target.href, { headers, followRedirects: false });
+      try {
+        if (!matches(new URL(response.url || target.href))) break;
+      } catch (_) { break; }
+      if (![301, 302, 303, 307, 308].includes(response.status)) return response;
+      const location = response.headers?.location || response.headers?.Location;
+      if (!location) break;
+      try { target = new URL(location, target); } catch (_) { break; }
+    }
+    throw Park.error('BLOCKED', '访问受限');
+  },
+
   async fetchApi(path, params = {}, refererPath = '/update') {
-    const res = await this.http.get(this.buildUrl(this.BASE, path, params), {
-      headers: { Accept: 'application/json', Referer: this.BASE + refererPath }
-    });
+    const res = await this.readCatalog(this.buildUrl(this.BASE, path, params), { Accept: 'application/json', Referer: this.BASE + refererPath });
     if (res.status === 404) throw Park.error('NOT_FOUND', '콘텐츠가 없습니다');
     if (!res.ok) throw Park.error('HTTP', '站点加载失败，请重试', { status: res.status });
 
@@ -122,7 +142,7 @@ Park.register({
   mapItems(rawItems = []) {
     return rawItems.map(item => {
       let cover = item.image || item.bannerImage || '';
-      if (cover.startsWith('/')) cover = this.BASE + cover;
+      if (cover.startsWith('/')) cover = new URL(cover, this.BASE).href;
       const genreText = Array.isArray(item.genres) ? item.genres.join(', ') : '';
       return {
         id: String(item.id),
@@ -185,13 +205,15 @@ Park.register({
   },
 
   async detail(id) {
+    if (!/^\d+$/.test(String(id))) throw Park.error('NOT_FOUND', '콘텐츠가 없습니다');
     const base = this.BASE;
     try {
       const data = await this.fetchApi(`/api/anime/${id}`, { v: 'catalog-media-3' }, `/content/${id}/1`);
-      const item = data.item || data;
-      if (item && item.title) {
+      const item = data?.item || data;
+      if (typeof item?.title === 'string' && item.title.trim() &&
+          (item.id == null || String(item.id) === String(id))) {
         let cover = item.image || item.bannerImage || '';
-        if (cover.startsWith('/')) cover = base + cover;
+        if (cover.startsWith('/')) cover = new URL(cover, base).href;
         const tags = Array.isArray(item.genres)
           ? [{ namespace: 'genre', label: '장르', tags: item.genres.map(g => ({ name: g, keyword: g })) }]
           : [];
@@ -209,19 +231,26 @@ Park.register({
           imageHeaders: { Referer: base + '/' }
         };
       }
-    } catch (error) { if (error.status === 451) throw error; }
+    } catch (error) {
+      if (error.code !== 'PARSE' && error.code !== 'NOT_FOUND' &&
+          ![500, 502, 503, 504].includes(error.status)) throw error;
+    }
 
     const contentPath = `/content/${id}/1`;
-    const res = await this.http.get(base + contentPath);
+    const res = await this.readCatalog(base + contentPath);
     if (!res.ok) throw Park.error('HTTP', '站点加载失败，请重试', {status: res.status});
     const doc = Park.html.parse(res.body || '');
     const ogTitle = doc.querySelector('meta[property="og:title"]');
     const ogImage = doc.querySelector('meta[property="og:image"]');
 
+    const title = ogTitle?.getAttribute('content')?.trim();
+    if (!title) throw Park.error('PARSE', '站点返回了无效结果');
+    const cover = ogImage?.getAttribute('content') || '';
+
     return {
       id: String(id),
-      title: (ogTitle && ogTitle.getAttribute('content')) || `영상 #${id}`,
-      cover: (ogImage && ogImage.getAttribute('content')) || '',
+      title,
+      cover: cover.startsWith('/') ? new URL(cover, base).href : cover,
       coverAspect: 16 / 9,
       url: base + contentPath,
       qualities: [1080, 720],

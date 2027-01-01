@@ -379,6 +379,7 @@ extension InstalledSite {
       }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader).padding(.top, ParkGap.l)
       ForEach(rows, id: \.directoryRowID) { site in
         VStack(alignment: .leading, spacing: 0) { row(site, starred: starred.contains(site.key)) }
+          .id("\(site.directoryRowID):\(starred.contains(site.key))")
           .padding(.leading, ParkGap.m).padding(.trailing, 4).padding(.vertical, 5)
           .background(ParkPalette.card(scheme), in: RoundedRectangle(cornerRadius: ParkRadii.medium))
       }

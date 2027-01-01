@@ -160,10 +160,12 @@ public struct InstalledSite: Identifiable, Sendable {
       defaults = try JSONSerialization.data(withJSONObject: values)
     }
 
-    fileprivate static func latestVideo(source: String, manifest: String) throws -> Feed? {
+    fileprivate static func video(source: String, manifest: String, popular: Bool) throws -> Feed? {
       let object = try JSONSerialization.jsonObject(with: Data(manifest.utf8)) as? [String: Any]
       let feeds = object?["feeds"] as? [[String: Any]] ?? []
-      let keys = (source == "yas" ? ["index"] : []) + ["latest", "recent", "newest", "update", "new"]
+      let keys = popular
+        ? (source == "yas" ? ["best"] : ["popular", "hot", "trending"])
+        : (source == "yas" ? ["index"] : ["latest", "recent", "newest", "update", "new"])
       for key in keys {
         if let row = feeds.first(where: { $0["key"] as? String == key }) {
           return try Feed(row)
@@ -189,6 +191,7 @@ public struct InstalledSite: Identifiable, Sendable {
   public let vpnHint: Bool
   public let entryFeed: Feed?
   public let latestVideoFeed: Feed?
+  public let popularVideoFeed: Feed?
   public let search: Bool?
   public let searchSuggestions: Bool
   public let searchAuthors: Bool
@@ -228,7 +231,7 @@ public struct InstalledSite: Identifiable, Sendable {
   let reverseOnly: Bool?
   public var id: String { key }
 
-  fileprivate init(_ site: [String: Any], latestVideoFeed: Feed? = nil) throws {
+  fileprivate init(_ site: [String: Any], latestVideoFeed: Feed? = nil, popularVideoFeed: Feed? = nil) throws {
     guard let id = site["key"] as? String, !id.isEmpty else { throw SiteReadError.malformed }
     key = id
     name = site["name"] as? String
@@ -278,6 +281,7 @@ public struct InstalledSite: Identifiable, Sendable {
     reverseOnly = site["reverseOnly"] as? Bool
     entryFeed = try Feed(site["entryFeed"] as? [String: Any])
     self.latestVideoFeed = latestVideoFeed
+    self.popularVideoFeed = popularVideoFeed
   }
 }
 
@@ -528,6 +532,7 @@ public struct SiteWork: Decodable, Identifiable, Sendable {
   public let description: String?
   private let uploadLabel:VoiceUploadLabel?
   private let dateLabel:VoiceUploadLabel?
+  public var publicationLabel: String? { dateLabel?.text ?? uploadLabel?.text }
   public var uploaded:String? { uploadLabel?.text ?? dateLabel?.text }
   private let rawCoverAspect: FlexibleDoubleValue?
   public var coverAspect: Double? { rawCoverAspect?.value.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } }
@@ -561,6 +566,36 @@ public struct SiteWork: Decodable, Identifiable, Sendable {
   public var tags: [String]? {
     tagGroups?.flatMap { group in group.entries.map { group.namespace.isEmpty ? $0.name : group.namespace + ":" + $0.name } }
   }
+  // YDC list entries carry genre names in the subtitle, before the upload time.
+  public func exploreTags(source: String) -> [String] {
+    if let tags, !tags.isEmpty { return tags }
+    guard source == "ydc", let subtitle else { return [] }
+    let genres = subtitle.components(separatedBy: " · ")[0]
+    guard genres.range(of: #"^\d{4}-\d{2}-\d{2}"#, options: .regularExpression) == nil else { return [] }
+    return genres.split(separator: ",").compactMap {
+      let name = $0.trimmingCharacters(in: .whitespacesAndNewlines)
+      return name.isEmpty ? nil : "genre:" + name
+    }
+  }
+
+  /// Only explicit listing or detail metadata can establish a complete set.
+  public var knownVideoChapters: Set<String>? {
+    guard chaptersComplete != false else { return nil }
+    if let chapters, !chapters.isEmpty {
+      guard chaptersComplete == true, chapters.allSatisfy({ !$0.id.isEmpty }) else { return nil }
+      return Set(chapters.map(\.id))
+    }
+    guard let singleChapterId, !singleChapterId.isEmpty else { return nil }
+    return [singleChapterId]
+  }
+
+  public func videoChaptersCompleted(_ finished: Set<String>, stored: Set<String>? = nil) -> Bool {
+    guard chaptersComplete != false else { return false }
+    if let knownVideoChapters { return knownVideoChapters.isSubset(of: finished) }
+    guard let stored, !stored.isEmpty, (chapters ?? []).allSatisfy({ stored.contains($0.id) }) else { return false }
+    return stored.isSubset(of: finished)
+  }
+
   public var searchTags: [DetailSearchTag] {
     tagGroups?.flatMap { group in group.entries.map { entry in
       var tag = entry
@@ -1197,6 +1232,7 @@ extension ProgressSession {
         let preferred = row["latestFeed"] as? [String: Any]
         if preferLatest, let preferred { site["entryFeed"] = preferred }
         var latest: InstalledSite.Feed?
+        var popular: InstalledSite.Feed?
         if includeLatestVideoFeeds, row["type"] as? String == "video",
            row["category"] as? String != "live", row["enabled"] as? Bool != false,
            row["restricted"] as? Bool != true, let key = row["key"] as? String {
@@ -1204,11 +1240,15 @@ extension ProgressSession {
             latest = try InstalledSite.Feed(row["entryFeed"] as? [String: Any])
           } else if let preferred {
             latest = try InstalledSite.Feed(preferred)
-          } else if let manifest = try? service.sourceManifest(source: key, request: request) {
-            latest = try? InstalledSite.Feed.latestVideo(source: key, manifest: manifest)
+          }
+          if let manifest = try? service.sourceManifest(source: key, request: request) {
+            popular = try? InstalledSite.Feed.video(source: key, manifest: manifest, popular: true)
+            if latest == nil {
+              latest = try? InstalledSite.Feed.video(source: key, manifest: manifest, popular: false)
+            }
           }
         }
-        return try InstalledSite(site, latestVideoFeed: latest)
+        return try InstalledSite(site, latestVideoFeed: latest, popularVideoFeed: popular)
       }
     }
   }
@@ -1389,6 +1429,48 @@ extension ProgressSession {
     return try JSONSerialization.data(withJSONObject: ["feed": feed.key, "options": options])
   }
 
+  // Read only the current history. Never derive interest from favorites or
+  // chapter progress, which can survive removal from history.
+  public func exploreHistory(sources: Set<String>) async throws -> [LibraryWorkID: [String]] {
+    let file = directory.appendingPathComponent("park/settings.json")
+    return try await run { store, _ in
+      let settings: String
+      do { settings = try String(contentsOf: file, encoding: .utf8) }
+      catch let error as CocoaError where error.code == .fileReadNoSuchFile { settings = "{}" }
+      let filter = try ContentFilter(settingsJson: settings)
+      let decoder = JSONDecoder()
+      var history = [LibraryWorkID: [String]]()
+      for entry in try store.historyPositions() where sources.contains(entry.source) {
+        try Task.checkCancellation()
+        guard let raw = try store.storedWork(source: entry.source, work: entry.work),
+              let work = try? decoder.decode(SiteWork.self, from: Data(raw.utf8)),
+              work.id == entry.work, work.mediaKind == nil || work.mediaKind == "video" else { continue }
+        let tags = work.exploreTags(source: entry.source)
+        guard filter.workMatch(source: entry.source, id: entry.work, title: work.title,
+                               tags: tags, authors: work.authors ?? []) == nil else { continue }
+        history[LibraryWorkID(source: entry.source, work: entry.work)] = tags
+      }
+      return history
+    }
+  }
+
+  public func storedVideoChapters(for ids: Set<LibraryWorkID>) async throws -> [LibraryWorkID: Set<String>] {
+    guard !ids.isEmpty else { return [:] }
+    return try await run { store, _ in
+      let decoder = JSONDecoder()
+      var chapters = [LibraryWorkID: Set<String>]()
+      for id in ids {
+        try Task.checkCancellation()
+        guard let raw = try store.storedWork(source: id.source, work: id.work),
+              let work = try? decoder.decode(SiteWork.self, from: Data(raw.utf8)),
+              work.id == id.work, work.mediaKind == nil || work.mediaKind == "video",
+              let complete = work.knownVideoChapters else { continue }
+        chapters[id] = complete
+      }
+      return chapters
+    }
+  }
+
   public func previewPartition(_ library: SourceLibrary, source: String) async throws -> String? {
     let root = directory
     return try await run { store, request in
@@ -1450,7 +1532,7 @@ extension ProgressSession {
       method = .search
     } else if let key = feedKey ?? site.entryFeed?.key {
       if let options { request["options"] = options }
-      else if let feed = [site.entryFeed, site.latestVideoFeed].compactMap({ $0 }).first(where: { $0.key == key }) {
+      else if let feed = [site.entryFeed, site.latestVideoFeed, site.popularVideoFeed].compactMap({ $0 }).first(where: { $0.key == key }) {
         request["options"] = try JSONSerialization.jsonObject(with: feed.defaults)
       }
       args = [key, request]
@@ -1524,7 +1606,7 @@ extension ProgressSession {
       { settings = "{}" }
       let filter = try ContentFilter(settingsJson: settings)
       func visible(_ work: SiteWork) -> Bool {
-        filter.workMatch(source: sourceKey, id: work.id, title: work.title, tags: work.tags ?? [], authors: work.authors ?? []) == nil
+        filter.workMatch(source: sourceKey, id: work.id, title: work.title, tags: work.exploreTags(source: sourceKey), authors: work.authors ?? []) == nil
       }
       let filteredItems = source.filter(visible)
       let filteredSections = decodedSections.compactMap { section -> SiteWorkPage.Section? in
@@ -1570,7 +1652,10 @@ extension ProgressSession {
       "subtitle", "mediaKind", "contentDomain", "singleChapterId", "voiceNodeType", "workCode",
       "editions", "tavernKind",
     ]
+    let detailMedia = fields["mediaKind"] as? String ?? prior["mediaKind"] as? String
     for key in keys where fields[key] == nil || fields[key] is NSNull || fields[key] as? String == "" {
+      if key == "singleChapterId", (detailMedia == nil || detailMedia == "video"),
+        fields["chapters"] != nil || fields["chaptersComplete"] != nil { continue }
       fields[key] = prior[key]
     }
     return try await decodeSiteDetail(fields, site: site, summaryKeys: keys)
@@ -1617,8 +1702,19 @@ extension ProgressSession {
     if let blocks = fields["blocks"] as? [Any] {
       work.bodyData = try JSONSerialization.data(withJSONObject: blocks)
     }
-    work.summary = try JSONSerialization.data(
-      withJSONObject: fields.filter { summaryKeys.contains($0.key) && !($0.value is NSNull) })
+    // The existing library summary persists an explicit single chapter ID.
+    // Do not infer a whole series from a history position or a partial list.
+    var summary = fields.filter { summaryKeys.contains($0.key) && !($0.value is NSNull) }
+    let explicitSingle = work.singleChapterId.flatMap { $0.isEmpty ? nil : $0 }
+    let chapters = work.chapters ?? []
+    if (work.mediaKind == nil || work.mediaKind == "video") &&
+      (work.chaptersComplete == false || chapters.count > 1 ||
+      (explicitSingle != nil && !chapters.isEmpty && chapters.contains { $0.id != explicitSingle }) ||
+      (explicitSingle == nil && !chapters.isEmpty)) {
+      // Supersede a previously recorded one-shot classification.
+      summary["singleChapterId"] = ""
+    }
+    work.summary = try JSONSerialization.data(withJSONObject: summary)
     return work
   }
 
