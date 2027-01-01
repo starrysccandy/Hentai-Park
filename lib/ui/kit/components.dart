@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -378,6 +379,61 @@ class ListRow extends StatelessWidget {
   }
 }
 
+/// A bounded surface for groups of controls. Keep the Material inside the
+/// clip so that focus, ink and switch feedback remain visible.
+class ParkPanel extends StatelessWidget {
+  const ParkPanel({
+    super.key,
+    required this.child,
+    this.glass = false,
+    this.radius = Radii.medium,
+    this.color,
+    this.outlined = false,
+  });
+
+  final Widget child;
+  final bool glass, outlined;
+  final BorderRadius radius;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final base = color ?? Theme.of(context).cardColor;
+    final translucent =
+        glass &&
+        !MediaQuery.highContrastOf(context) &&
+        !MediaQuery.accessibleNavigationOf(context) &&
+        !MediaQuery.disableAnimationsOf(context);
+    final panel = Material(
+      color: translucent ? base.withValues(alpha: .86) : base,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: outlined || translucent
+            ? BorderSide(
+                color: translucent
+                    ? Color.alphaBlend(
+                        colors.primary.withValues(alpha: .16),
+                        colors.outlineVariant,
+                      )
+                    : colors.outlineVariant,
+              )
+            : BorderSide.none,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+    if (!translucent) return panel;
+    return ClipRRect(
+      borderRadius: radius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: panel,
+      ),
+    );
+  }
+}
+
 //// Rows grouped on one rounded surface, with an optional small heading above it. Hairlines
 /// separate the rows inside the group; the group itself floats on the page background.
 class RowGroup extends StatelessWidget {
@@ -387,7 +443,9 @@ class RowGroup extends StatelessWidget {
     required this.children,
     this.margin = const EdgeInsets.symmetric(horizontal: Gap.page),
     this.footer,
+    this.glass = false,
   });
+  final bool glass;
   final String? title;
   final List<Widget> children;
 
@@ -428,14 +486,9 @@ class RowGroup extends StatelessWidget {
           else
             const SizedBox(height: Gap.m),
           if (children.isNotEmpty)
-            Material(
-              color: Theme.of(context).cardColor,
-              shape: RoundedRectangleBorder(
-                borderRadius: PlatformCapabilities.desktop
-                    ? Radii.small
-                    : Radii.medium,
-              ),
-              clipBehavior: Clip.antiAlias,
+            ParkPanel(
+              glass: glass,
+              radius: PlatformCapabilities.desktop ? Radii.small : Radii.medium,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,

@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Android_7.0%2B-333333" alt="Android 7.0+">
 </p>
 
-<p align="center"><a href="#download">수정판 다운로드</a> · <a href="#choose-version">버전 선택</a> · <a href="#swift-test-v0181">Swift v0.18.1 시험판</a> · <a href="#install-source">소스에서 설치</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">원본 다운로드</a> · <a href="#screenshots">제품 소개</a> · <a href="#features">기능</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/starrysccandy/Hentai-Park/issues">문제 제보</a></p>
+<p align="center"><a href="#download">수정판 다운로드</a> · <a href="#choose-version">버전 선택</a> · <a href="#swift-test-v0200">Swift v0.20.0 시험판</a> · <a href="#install-source">소스에서 설치</a> · <a href="https://github.com/twobirdsfly/Hentai-Park/releases/latest">원본 다운로드</a> · <a href="#screenshots">제품 소개</a> · <a href="#features">기능</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/starrysccandy/Hentai-Park/issues">문제 제보</a></p>
 
 > **18+** 현지 법률이 허용하는 성인만 이용할 수 있습니다. 콘텐츠는 외부 사이트에서 제공하며 HentaiPark는 원본 콘텐츠를 호스팅하지 않습니다.
 
@@ -24,7 +24,8 @@ iPhone·iPad에서는 **Swift 시험판**, **기존 Swift**, **Flutter** 중 원
 
 | 버전 | 소스 브랜치 | 이런 분께 권합니다 | 설치 안내 |
 | --- | --- | --- | --- |
-| **Park Swift 시험판** · v0.18.1 기반 | [`test/ko-native-v0.18.1`](https://github.com/starrysccandy/Hentai-Park/tree/test/ko-native-v0.18.1) | 최신 Swift 기반과 야x콘(ydc) 플레이어 주소 자동 확인을 써보고 싶다면 | [iPhone·iPad·Mac 시험판 빌드](https://github.com/starrysccandy/Hentai-Park/blob/test/ko-native-v0.18.1/README.md#install-swift) |
+| **Park Swift 최신 소스** · v0.20.0 기반 | [`test/ko-native-v0.20.0`](https://github.com/starrysccandy/Hentai-Park/tree/test/ko-native-v0.20.0) | 설정 검색과 여러 사이트의 상태 확인을 사용하려면 | [iPhone·iPad·Mac 소스 빌드](https://github.com/starrysccandy/Hentai-Park/blob/test/ko-native-v0.20.0/README.md#install-swift) |
+| **Park Swift 기존 시험판** · v0.18.1 기반 | [`test/ko-native-v0.18.1`](https://github.com/starrysccandy/Hentai-Park/tree/test/ko-native-v0.18.1) | 배포된 IPA 또는 Mac ZIP과 같은 버전을 사용하려면 | [iPhone·iPad·Mac 시험판 빌드](https://github.com/starrysccandy/Hentai-Park/blob/test/ko-native-v0.18.1/README.md#install-swift) |
 | **Park Swift** · 0.17.1 기반 | [`preview/ko-native`](https://github.com/starrysccandy/Hentai-Park/tree/preview/ko-native) | 홈에서 사이트 순서를 직접 바꾸고, 탐색에서 여러 사이트의 영상을 카드로 넘겨 보고 싶다면 | [iPhone·iPad와 Mac에 Swift 설치](https://github.com/starrysccandy/Hentai-Park/blob/preview/ko-native/README.md#install-swift) |
 | **기존 HentaiPark** · Flutter 0.15.6 기반 | [`main`](https://github.com/starrysccandy/Hentai-Park/tree/main) | 기존 화면과 사용 방식을 유지하거나 Android에서 이용하려면 | [다운로드](#download) · [Flutter 소스 받기](#install-source) |
 
@@ -40,6 +41,8 @@ iPhone·iPad에서는 **Swift 시험판**, **기존 Swift**, **Flutter** 중 원
 
 ## 수정판 다운로드
 
+**아래 Swift 설치 파일은 v0.18.1입니다.** [Swift v0.20.0 시험판](#swift-test-v0200)과 이번 Flutter 플러그인 변경을 사용하려면 각 브랜치의 소스를 빌드하세요.
+
 | 플랫폼 | 파일 | 설치 방법 |
 | --- | --- | --- |
 | **Android** | [ARM64 APK](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/HentaiPark-0.15.6-93-android-arm64-v8a.apk) · [32비트 ARM APK](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/HentaiPark-0.15.6-93-android-armeabi-v7a.apk) · [x86-64 APK](https://github.com/starrysccandy/Hentai-Park/releases/download/ko-0.15.6-93/HentaiPark-0.15.6-93-android-x86_64.apk) | 대부분의 Android 폰에서는 **ARM64** 파일을 받아 엽니다. |
@@ -52,6 +55,17 @@ iPhone·iPad에서는 **Swift 시험판**, **기존 Swift**, **Flutter** 중 원
 **Flutter iOS 빌드 94**에는 야x콘(ydc) 0.1.10이 포함되어 최신 목록을 불러올 때 발생하던 HTTP 500을 줄였습니다. 기존 Flutter 앱에 덮어 설치했다면 **YDC → 사이트 설정 → 관리 → 기본 제공 버전으로 되돌리기**에서 새 내장 플러그인을 적용하세요.
 
 Android 앱의 기존 서명 키가 다르면 덮어쓰기가 제한됩니다. 설치본을 바꾸기 전에 앱 안에서 데이터를 백업하세요. Windows 파일은 미서명이며 Mac 앱은 임시 서명된 시험판입니다. 해시 파일은 [Flutter iOS 빌드 94 릴리스](https://github.com/starrysccandy/Hentai-Park/releases/tag/ko-0.15.6-94)와 [기존 배포판 릴리스](https://github.com/starrysccandy/Hentai-Park/releases/tag/ko-0.15.6-93)에서 확인할 수 있습니다.
+
+<a id="swift-test-v0200"></a>
+
+### Park Swift v0.20.0 한국어 시험판
+
+[Swift 소스와 설치 방법](https://github.com/starrysccandy/Hentai-Park/blob/test/ko-native-v0.20.0/README.md#install-swift) · [원작 v0.20.0 변경 내역](https://github.com/twobirdsfly/Hentai-Park/releases/tag/v0.20.0)
+
+- **더보기 → 설정 검색**에서 기능 이름을 입력해 해당 설정으로 이동할 수 있습니다.
+- **사이트 관리**에서 여러 사이트의 접속 상태를 함께 확인하고, 통합 검색에서는 실패한 사이트만 다시 시도할 수 있습니다.
+- **탐색**에서 최신순·인기순과 즐겨찾는 사이트를 선택하거나, 다 본 영상을 숨길 수 있습니다.
+- **Flutter**는 `main`에 유지합니다. MissAV 0.0.22를 포함한 플러그인 18개를 갱신했습니다.
 
 <a id="swift-test-v0181"></a>
 

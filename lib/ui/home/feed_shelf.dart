@@ -16,7 +16,7 @@ import '../widgets/common.dart';
 import '../widgets/cover_tile.dart';
 import '../widgets/error_view.dart';
 import '../widgets/on_visible.dart';
-import '../widgets/source_network_hint.dart';
+import '../widgets/shelf_skeleton.dart';
 import 'favorite_sites.dart';
 import 'feed_sessions.dart';
 
@@ -234,7 +234,7 @@ class _FeedShelfState extends State<FeedShelf>
     } else if (!ready) {
       body = TickerMode(
         enabled: session?.loading == true,
-        child: _ShelfSkeleton(
+        child: ShelfSkeleton(
           aspect: manifest?.isPlayable == true || manifest?.isArticle == true
               ? 16 / 9
               : .7,
@@ -368,44 +368,6 @@ class _FeedShelfState extends State<FeedShelf>
     _session?.removeListener(_changed);
     _scroll.dispose();
     super.dispose();
-  }
-}
-
-class _ShelfSkeleton extends StatelessWidget {
-  const _ShelfSkeleton({
-    required this.aspect,
-    required this.source,
-    this.imageOnly = false,
-  });
-  final double aspect;
-  final bool imageOnly;
-  final String source;
-
-  @override
-  Widget build(BuildContext context) {
-    final width = aspect > 1 ? 200.0 : 112.0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(
-          height: width / aspect + (imageOnly ? 0 : cardTextExtent(context)),
-          child: PageGutter(
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: EdgeInsets.zero,
-              itemCount: 6,
-              separatorBuilder: (_, _) => const SizedBox(width: Gap.m),
-              itemBuilder: (_, _) => SizedBox(
-                width: width,
-                child: CoverTileSkeleton(aspect: aspect, imageOnly: imageOnly),
-              ),
-            ),
-          ),
-        ),
-        SourceNetworkHint(source: source),
-      ],
-    );
   }
 }
 

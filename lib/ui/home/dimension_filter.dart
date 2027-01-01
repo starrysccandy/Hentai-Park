@@ -51,70 +51,71 @@ class DimensionFilter extends StatelessWidget {
       child: Semantics(
         button: true,
         label: '$title：${label(selected)}',
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(
-            horizontal: Gap.m,
-            vertical: Gap.s,
-          ),
-          decoration: BoxDecoration(
-            color: colors.surfaceContainerLow,
-            border: Border.all(color: colors.outlineVariant),
-            borderRadius: Radii.small,
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final titleStyle = context.text.labelMedium?.copyWith(
-                color: colors.onSurfaceVariant,
-                fontWeight: FontWeight.w400,
-              );
-              final valueStyle = context.text.labelLarge?.copyWith(
-                color: colors.onSurface,
-                fontWeight: FontWeight.w600,
-              );
-              final heading = Text(
-                title,
-                style: titleStyle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              );
-              final value = Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      label(selected),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: valueStyle,
+        child: ParkPanel(
+          glass: true,
+          outlined: true,
+          radius: Radii.small,
+          color: colors.surfaceContainerLow,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(
+              horizontal: Gap.m,
+              vertical: Gap.s,
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final titleStyle = context.text.labelMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  fontWeight: FontWeight.w400,
+                );
+                final valueStyle = context.text.labelLarge?.copyWith(
+                  color: colors.onSurface,
+                  fontWeight: FontWeight.w600,
+                );
+                final heading = Text(
+                  title,
+                  style: titleStyle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                );
+                final value = Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        label(selected),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: valueStyle,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: Gap.xs),
-                  Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    size: 20,
-                    color: colors.onSurfaceVariant,
-                  ),
-                ],
-              );
-              return stacked
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        heading,
-                        const SizedBox(height: Gap.xs),
-                        value,
-                      ],
-                    )
-                  : Row(
-                      children: [
-                        heading,
-                        const SizedBox(width: Gap.s),
-                        Flexible(child: value),
-                      ],
-                    );
-            },
+                    const SizedBox(width: Gap.xs),
+                    Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 20,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ],
+                );
+                return stacked
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          heading,
+                          const SizedBox(height: Gap.xs),
+                          value,
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          heading,
+                          const SizedBox(width: Gap.s),
+                          Flexible(child: value),
+                        ],
+                      );
+              },
+            ),
           ),
         ),
       ),

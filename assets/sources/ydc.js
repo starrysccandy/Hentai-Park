@@ -1,16 +1,17 @@
 const defaultPlayerHost = 'ydplay3.b-cdn.net';
+const catalogHosts = ['yadongcon18.com', 'yadongcon19.com'];
 
 Park.register({
   key: 'ydc',
   name: 'YDC',
-  version: '0.1.10',
+  version: '0.1.13',
   minAppVersion: '0.10.0',
   type: 'video',
   category: 'jav',
   color: '#EF4444',
   description: '韩国成人视频，支持最新地址自动追踪、多维度排序与 HLS 播放',
   homepage: 'https://yadongcon18.com',
-  domains: ['yadongcon18.com', 'xn--2q1bw0w9oa39jcnfbployh.com', 'yd-r2.com', defaultPlayerHost],
+  domains: [...catalogHosts, 'xn--2q1bw0w9oa39jcnfbployh.com', 'yd-r2.com', defaultPlayerHost],
   language: 'ko',
   linkPatterns: ['yadongcon\\d*\\.com/content/(\\d+)'],
   idPattern: '^\\d+$',
@@ -93,11 +94,10 @@ Park.register({
   },
 
   PORTAL_URL: 'https://xn--2q1bw0w9oa39jcnfbployh.com/',
-  BASE: 'https://yadongcon18.com',
-  _resolved: false,
+  BUNDLED_HOME: 'https://yadongcon18.com',
 
   buildUrl(base, path, params = {}) {
-    const cleanBase = String(base || 'https://yadongcon18.com').replace(/\/+$/, '');
+    const cleanBase = String(base).replace(/\/+$/, '');
     const cleanPath = path.startsWith('/') ? path : '/' + path;
     const entries = Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '');
     if (!entries.length) return cleanBase + cleanPath;
@@ -107,61 +107,179 @@ Park.register({
     return `${cleanBase}${cleanPath}?${qs}`;
   },
 
-  async resolveBaseUrl(force = false) {
-    if (this._resolved && !force && /^https?:\/\//.test(this.BASE)) return this.BASE;
+  catalogOrigin(value) {
+    const host = /^https:\/\/([a-z0-9.-]+)\/?$/i.exec(value)?.[1].toLowerCase();
+    return catalogHosts.includes(host) ? 'https://' + host : '';
+  },
+
+  resolveBaseUrl() {
+    if (this.homepage !== this.BUNDLED_HOME) return this.homepage;
+    return this._announcedBase || this.catalogOrigin(this.store?.get('lastCatalogOrigin')) || this.homepage;
+  },
+
+  async siteBase() {
+    if (this.homepage !== this.BUNDLED_HOME) return this.homepage;
+    if (this._announcedBase) return this.resolveBaseUrl();
+    if (this._announcementChecked && this._catalogSucceeded) return this.resolveBaseUrl();
+    if (!this._announcementPromise) {
+      const owner = this.http;
+      const promise = this.announcedOrigin().then(origin => {
+        if (origin) this._announcedBase = origin;
+        return origin;
+      });
+      this._announcementPromise = { owner, promise };
+    }
+    const pending = this._announcementPromise;
     try {
-      const res = await this.http.get(this.PORTAL_URL);
-      if (res.ok && res.body) {
-        const linkMatch = /href=["'](https?:\/\/[^"'/]+)[^"']*["'][^>]*>[^<]*현재\s*주소로\s*바로가기/.exec(res.body);
-        const textMatch = /현재\s*주소[\s\S]{0,120}?(yadongcon\d*\.[a-zA-Z]{2,})/.exec(res.body);
-        const candidate = linkMatch ? linkMatch[1] : (textMatch ? 'https://' + textMatch[1] : '');
-        if (/^https?:\/\/[a-zA-Z0-9.-]+$/.test(candidate)) {
-          this.BASE = candidate;
+      const origin = await pending.promise;
+      this._announcementChecked = true;
+      if (this._announcementPromise === pending) this._announcementPromise = null;
+    } catch (error) {
+      if (this._announcementPromise === pending) this._announcementPromise = null;
+      if (error.code === 'CANCELLED' && pending.owner !== this.http) return this.siteBase();
+      throw error;
+    }
+    return this.resolveBaseUrl();
+  },
+  async readCatalog(address, headers, timeout) {
+    const requested = new URL(address);
+    let target = requested;
+    const matches = (url) => url.origin === requested.origin && !url.username &&
+      !url.password && !url.hash && url.search === requested.search &&
+      url.pathname.replace(/\/$/, '') === requested.pathname.replace(/\/$/, '');
+    const seen = new Set();
+    for (let hop = 0; hop < 4; hop++) {
+      if (!matches(target) || seen.has(target.href)) break;
+      seen.add(target.href);
+      const response = await this.http.get(target.href, { headers, followRedirects: false, ...(timeout ? { timeout } : {}) });
+      try {
+        if (!matches(new URL(response.url || target.href))) break;
+      } catch (_) { break; }
+      if (![301, 302, 303, 307, 308].includes(response.status)) return response;
+      const location = response.headers?.location || response.headers?.Location;
+      if (!location) break;
+      try { target = new URL(location, target); } catch (_) { break; }
+    }
+    throw Park.error('BLOCKED', '访问受限');
+  },
+
+  async announcedOrigin() {
+    // A locally configured primary takes precedence over the announcement.
+    if (this.homepage !== this.BUNDLED_HOME) return '';
+    try {
+      const response = await this.readCatalog(this.PORTAL_URL, undefined, 5000);
+      if (!response.ok) return '';
+      const body = String(response.body || '')
+        .replace(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ');
+      const addresses = [];
+      const noticeSeparator = /^(?:[가-힣]+)?[:：→]/;
+      const relatedHost = /(?:^|[^a-z0-9-])yadongcon\d*\./i;
+      const plain = body.replace(/<a\b[^>]*\shref\s*=\s*(["'])([^"']*)\1[^>]*>([\s\S]*?)<\/a>/gi,
+        (_match, _quote, href, label) => {
+          const linkText = label.replace(/<[^>]*>/g, ' ');
+          if (/현재\s*주소로\s*바로가기/.test(linkText)) {
+            addresses.push(href);
+            return '\0';
+          }
+          if (/텔레그램|telegram|(?:다른|문의|연락|소통)\s*채널/i.test(linkText) &&
+              !/(?:현재|이전|기존|과거)\s*주소/.test(linkText)) return ' ';
+          // Keep a separator inside an href from being stripped as prose.
+          const linkAddress = href.replace(noticeSeparator, encodeURIComponent)
+            .replace(/[\s<>]/g, encodeURIComponent).replace(/[()]/g, char => char === '(' ? '%28' : '%29');
+          return ' ' + label + ' ' + linkAddress + ' ';
+        }).replace(/<\/(?:h[1-6]|title|p|div|li|section|article|nav|td)\s*>/gi, '\x01')
+        .replace(/<[^>]*>|&nbsp;/gi, ' ');
+      const labels = [...plain.matchAll(/(현재|이전|기존|과거)\s*주소|\0/g)];
+      for (let i = 0; i < labels.length; i++) {
+        if (labels[i][1] !== '현재') continue;
+        const start = labels[i].index + labels[i][0].length;
+        const segment = plain.slice(start, labels[i + 1]?.index)
+          .replace(/(^|[\s\x01])([^\s\x01()]+)(\(\d{4}\.\d{1,2}\.\d{1,2}(?:\s+기준)?\))([.,!]?)(?=[\s\x01]|$)/g,
+            (match, space, address, date, punctuation) =>
+              /^(?:https?:\/\/)?[a-z0-9.-]+$/i.test(address.replace(noticeSeparator, ''))
+                ? space + address + punctuation + ' '.repeat(date.length) : match);
+        const blockEnd = segment.indexOf('\x01');
+        let foundAddress = false;
+        for (const match of segment.matchAll(/[^\s\x01<>"']+/g)) {
+          if (match.index + match[0].length > 120) break;
+          const token = match[0]
+            .replace(noticeSeparator, '')
+            .replace(/^\((.+)\)[.,!]?$/, '$1')
+            .replace(/^\[(.+)\][.,!]?$/, '$1')
+            .replace(/\([가-힣]+\)[.,!]?$/, '');
+          if (!/^(?:[a-z][a-z0-9+.-]*:)?\/\/|\.[a-z]{2,}/i.test(token)) continue;
+          // Unrelated hosts only count as the first address in the label's block.
+          if ((foundAddress || (blockEnd !== -1 && match.index > blockEnd)) && !relatedHost.test(token)) continue;
+          foundAddress = true;
+          const address = token
+            .replace(/^((?:https?:\/\/)?[a-z0-9.-]+\/)입니다[.!]?$/i, '$1')
+            .replace(/^((?:https?:\/\/)?[a-z0-9.-]+?)[가-힣]*[.,!]*$/i, '$1');
+          addresses.push(/^[a-z0-9.-]+\/?$/i.test(address) ? 'https://' + address : address);
         }
       }
-    } catch (_) {}
-    if (!/^https?:\/\//.test(this.BASE)) {
-      this.BASE = 'https://yadongcon18.com';
+      const candidates = [...new Set(addresses.map(address => this.catalogOrigin(address)))];
+      return candidates.length === 1 ? candidates[0] : '';
+    } catch (error) {
+      if (error.code === 'CANCELLED') throw error;
+      return '';
     }
-    this._resolved = true;
-    return this.BASE;
   },
 
-  async fetchApi(path, params = {}, refererPath = '/update') {
-    let base = await this.resolveBaseUrl(false);
-    let targetUrl = this.buildUrl(base, path, params);
-
-    const makeHeaders = (b) => ({
-      Accept: 'application/json',
-      Referer: b + refererPath
+  async fetchApi(path, params, refererPath) {
+    const startup = !this._announcementChecked || (!this._announcedBase && !this._catalogSucceeded) || !!this._announcementPromise;
+    const previous = this.catalogOrigin(this.store?.get('lastCatalogOrigin')) || this.homepage;
+    let base = await this.siteBase();
+    const request = (origin) => this.readCatalog(this.buildUrl(origin, path, params), {
+      Accept: 'application/json', Referer: origin + refererPath
     });
-
-    let res = await this.http.get(targetUrl, {
-      headers: makeHeaders(base)
-    });
-
-    if (!res.ok && res.status !== 404) {
-      base = await this.resolveBaseUrl(true);
-      targetUrl = this.buildUrl(base, path, params);
-      res = await this.http.get(targetUrl, {
-        headers: makeHeaders(base)
-      });
-    }
-
-    if (res.status === 404) throw Park.error('NOT_FOUND', '콘텐츠가 없습니다');
-    if (!res.ok) throw Park.error('HTTP', `API 오류(${res.status}) [${targetUrl}]`, { status: res.status });
-
+    let response;
     try {
-      return JSON.parse(res.body);
+      response = await request(base);
+    } catch (error) {
+      const reason = error.diagnostics?.reason;
+      const recoverable = !String(reason || '').startsWith('TLS_') &&
+        (error.code === 'TIMEOUT' || (error.code === 'NETWORK' &&
+        ['DNS', 'CONNECTION', 'CONNECT_TIMEOUT', 'RECEIVE_TIMEOUT', 'SEND_TIMEOUT', 'NETWORK'].includes(reason)));
+      if (startup || !recoverable) throw error;
+      const candidate = await this.announcedOrigin();
+      if (!candidate || candidate === base) throw error;
+      this._announcedBase = candidate;
+      return { response: await request(candidate), base: candidate, previous };
+    }
+    // The startup lookup already supplied the hint for this request.
+    if (!startup && response.status >= 500 && response.status <= 599) {
+      const candidate = await this.announcedOrigin();
+      if (candidate && candidate !== base) {
+        this._announcedBase = candidate;
+        base = candidate;
+        response = await request(base);
+      }
+    }
+    return { response, base, previous };
+  },
+
+  apiData(response) {
+    if (response.status === 404) throw Park.error('NOT_FOUND', '콘텐츠가 없습니다');
+    if (!response.ok) throw Park.error('HTTP', '站点加载失败，请重试', { status: response.status });
+    try {
+      return JSON.parse(response.body);
     } catch (_) {
-      throw Park.error('PARSE', `JSON 아님 [${targetUrl}]: ${String(res.body || '').slice(0, 80)}`);
+      throw Park.error('PARSE', '站点返回了无效结果');
     }
   },
 
-  mapItems(rawItems = []) {
-    return rawItems.map(item => {
-      let cover = item.image || item.bannerImage || '';
-      if (cover.startsWith('/')) cover = this.BASE + cover;
+  rememberCatalog(base, previous) {
+    this._catalogSucceeded = true;
+    if (this.store && (this.catalogOrigin(this.store.get('lastCatalogOrigin')) || this.homepage) === previous && base !== this.store.get('lastCatalogOrigin')) {
+      this.store.set('lastCatalogOrigin', base);
+    }
+  },
+
+  mapItems(rawItems, base) {
+    return rawItems.filter(item => item && /^\d+$/.test(String(item.id)) &&
+      typeof item.title === 'string' && item.title.trim()).map(item => {
+      let cover = String(item.image || item.bannerImage || '');
+      if (cover.startsWith('/')) cover = new URL(cover, base).href;
       const genreText = Array.isArray(item.genres) ? item.genres.join(', ') : '';
       return {
         id: String(item.id),
@@ -170,7 +288,7 @@ Park.register({
         cover,
         coverAspect: 16 / 9,
         duration: String(item.durationText || ''),
-        imageHeaders: { Referer: this.BASE + '/' }
+        imageHeaders: { Referer: base + '/' }
       };
     }).filter(x => x.id && x.title);
   },
@@ -184,9 +302,12 @@ Park.register({
       ...extraParams
     };
 
-    const data = await this.fetchApi('/api/anime', params, refererPath);
-    const rawItems = Array.isArray(data.items) ? data.items : [];
-    const items = this.mapItems(rawItems);
+    const { response, base, previous } = await this.fetchApi('/api/anime', params, refererPath);
+    const data = this.apiData(response);
+    if (!Array.isArray(data?.items)) throw Park.error('PARSE', '站点返回了无效结果');
+    const rawItems = data.items;
+    const items = this.mapItems(rawItems, base);
+    if (!rawItems.length || items.length) this.rememberCatalog(base, previous);
 
     const totalPages = Number(data.pagination?.pages || data.totalPages || data.pages)
       || (rawItems.length >= limit ? page + 1 : page);
@@ -224,42 +345,54 @@ Park.register({
   },
 
   async detail(id) {
-    const base = await this.resolveBaseUrl(false);
-    try {
-      const data = await this.fetchApi(`/api/anime/${id}`, { v: 'catalog-media-3' }, `/content/${id}/1`);
-      const item = data.item || data;
-      if (item && item.title) {
-        let cover = item.image || item.bannerImage || '';
-        if (cover.startsWith('/')) cover = base + cover;
-        const tags = Array.isArray(item.genres)
-          ? [{ namespace: 'genre', label: '장르', tags: item.genres.map(g => ({ name: g, keyword: g })) }]
-          : [];
-        return {
-          id: String(id),
-          title: String(item.title).trim(),
-          cover,
-          coverAspect: 16 / 9,
-          url: `${base}/content/${id}/1`,
-          uploaded: item.publishedAt || '',
-          duration: item.durationText || '',
-          description: item.description || '',
-          tags,
-          qualities: [1080, 720],
-          imageHeaders: { Referer: base + '/' }
-        };
-      }
-    } catch (_) {}
-
+    if (!/^\d+$/.test(String(id))) throw Park.error('NOT_FOUND', '콘텐츠가 없습니다');
     const contentPath = `/content/${id}/1`;
-    const res = await this.http.get(base + contentPath);
+    const { response, base, previous } = await this.fetchApi(`/api/anime/${id}`, { v: 'catalog-media-3' }, contentPath);
+    let item;
+    try {
+      const data = this.apiData(response);
+      item = data?.item || data;
+    } catch (error) {
+      if (error.code !== 'PARSE' && error.code !== 'NOT_FOUND' &&
+          !(error.status >= 500 && error.status <= 599)) throw error;
+    }
+    if (typeof item?.title === 'string' && item.title.trim() &&
+        (item.id == null || String(item.id) === String(id))) {
+      let cover = String(item.image || item.bannerImage || '');
+      if (cover.startsWith('/')) cover = new URL(cover, base).href;
+      this.rememberCatalog(base, previous);
+      const tags = Array.isArray(item.genres)
+        ? [{ namespace: 'genre', label: '장르', tags: item.genres.map(g => ({ name: g, keyword: g })) }]
+        : [];
+      return {
+        id: String(id),
+        title: String(item.title).trim(),
+        cover,
+        coverAspect: 16 / 9,
+        url: `${base}/content/${id}/1`,
+        uploaded: item.publishedAt || '',
+        duration: item.durationText || '',
+        description: item.description || '',
+        tags,
+        qualities: [1080, 720],
+        imageHeaders: { Referer: base + '/' }
+      };
+    }
+
+    const res = await this.readCatalog(base + contentPath);
+    if (!res.ok) throw Park.error('HTTP', '站点加载失败，请重试', { status: res.status });
     const doc = Park.html.parse(res.body || '');
     const ogTitle = doc.querySelector('meta[property="og:title"]');
     const ogImage = doc.querySelector('meta[property="og:image"]');
 
+    const title = ogTitle?.getAttribute('content')?.trim();
+    if (!title) throw Park.error('PARSE', '站点返回了无效结果');
+    const cover = ogImage?.getAttribute('content') || '';
+
     return {
       id: String(id),
-      title: (ogTitle && ogTitle.getAttribute('content')) || `영상 #${id}`,
-      cover: (ogImage && ogImage.getAttribute('content')) || '',
+      title,
+      cover: cover.startsWith('/') ? new URL(cover, base).href : cover,
       coverAspect: 16 / 9,
       url: base + contentPath,
       qualities: [1080, 720],
@@ -270,7 +403,7 @@ Park.register({
   async videos(id) {
     if (!/^\d+$/.test(String(id))) throw Park.error('CONFIG', '영상 ID가 올바르지 않습니다');
 
-    const base = await this.resolveBaseUrl(false);
+    const base = await this.siteBase();
     const watchUrl = new URL(`/content/${id}/1`, base);
     const page = await this.http.get(watchUrl.href, { headers: { Accept: 'text/html' } });
     if (!page.ok) throw Park.error('HTTP', '영상 상세 페이지를 불러오지 못했습니다', { status: page.status });

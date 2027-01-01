@@ -99,6 +99,15 @@ class _AggregateSearchPageState extends State<AggregateSearchPage> {
   });
 
   void _textChanged() {
+    if (_submitted.isNotEmpty && _text.text.trim().isEmpty) {
+      _results.reset();
+      _multiSearches.clear();
+      _awaitingSources = false;
+      _submitted = '';
+      _submittedSources = [];
+      _multi = null;
+      _generation++;
+    }
     _changed();
     if (_focus.hasFocus && _text.value.composing.isCollapsed) {
       _suggestions.update(_text.text);
@@ -251,7 +260,7 @@ class _AggregateSearchPageState extends State<AggregateSearchPage> {
     final sources = _targets;
     final manifests = {for (final s in sources) s.key: s.manifest!};
     setState(() => _submittedSources = sources);
-    _results.start(manifests.keys, (source, token) {
+    _results.start(manifests.keys, (source, token, page, cursor) {
       final filters = manifests[source]!.defaultFilters();
       if (multi != null && multi.all.length > 1) {
         final search = _multiSearches[source] = MultiKeywordSearch(
@@ -266,6 +275,8 @@ class _AggregateSearchPageState extends State<AggregateSearchPage> {
       return _sources.search(
         source,
         keyword: k,
+        page: page,
+        cursor: cursor,
         filters: filters,
         cancelToken: token,
       );
@@ -575,15 +586,9 @@ class _AggregateSearchPageState extends State<AggregateSearchPage> {
                                   manifest: s.manifest!,
                                   result: _results.results[s.key]!,
                                   onRetry: () => _results.retry(s.key),
-                                  loadMore: _multi != null
-                                      ? null
-                                      : (page, cursor) => _sources.search(
-                                          s.key,
-                                          keyword: _submitted,
-                                          page: page,
-                                          cursor: cursor,
-                                          filters: s.manifest!.defaultFilters(),
-                                        ),
+                                  loadMore: _multi == null
+                                      ? _results.pageLoader(s.key)
+                                      : null,
                                 ),
                           ],
                         ),

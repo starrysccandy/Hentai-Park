@@ -19,6 +19,7 @@ import '../subscriptions/subscriptions_page.dart';
 import '../tavern/tavern_domain_notice.dart';
 import '../theme.dart';
 import '../widgets/content_translation.dart';
+import '../widgets/shelf_skeleton.dart';
 import 'dimension_filter.dart';
 import 'favorite_sites.dart';
 import 'feed_sessions.dart';
@@ -43,7 +44,7 @@ class _HomePageState extends State<HomePage> {
   final _latestVideos = GlobalKey<LatestVideosSliverState>();
   final _localDestination = ValueNotifier(const DiscoveryDestination.all());
   final _destinations = <String, DiscoveryDestination>{};
-  final _scrolls = <String, ScrollController>{};
+  final _scrolls = <String, HomeScrollController>{};
   late final Listenable _domainOrder = AppSettings.instance.watch(const {
     'domainOrder',
     'homeCategories',
@@ -368,6 +369,7 @@ class _HomePageState extends State<HomePage> {
             for (final category in SourceCategory.values)
               if (settings.homeIncludes(category)) category,
           });
+    final scroll = _scrolls.putIfAbsent(selected.key, HomeScrollController.new);
     return ParkRefresh(
       onRefresh: () async {
         if (dataSaver) return;
@@ -378,7 +380,7 @@ class _HomePageState extends State<HomePage> {
       },
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        controller: _scrolls.putIfAbsent(selected.key, ScrollController.new),
+        controller: scroll,
         slivers: [
           if (selected.category == SourceCategory.tavern)
             const SliverToBoxAdapter(child: TavernDomainNotice()),
@@ -503,11 +505,14 @@ class _HomePageState extends State<HomePage> {
             ),
           ListenableBuilder(
             listenable: Listenable.merge([sm, _domainOrder]),
-            builder: (context, _) => _shelves(context, selected),
+            builder: (context, _) => _shelves(context, selected, scroll),
           ),
           if (selected.category == null && !dataSaver)
             ListenableBuilder(
-              listenable: sm,
+              listenable: Listenable.merge([
+                sm,
+                settings.watch(const {'favoriteSites', 'incognito'}),
+              ]),
               builder: (context, _) => LatestVideosSliver(
                 key: _latestVideos,
                 sourceManager: sm,
@@ -518,6 +523,18 @@ class _HomePageState extends State<HomePage> {
                       settings.homeSourceVisible(source.key),
                 ),
                 showBlocked: _showBlocked,
+                favorites: settings.favoriteSites,
+                historyChanges: settings.incognito
+                    ? null
+                    : Library.instance.collection(LibraryCollection.history),
+                readHistory: settings.incognito
+                    ? null
+                    : () => Library.instance
+                          .history(scope: scope)
+                          .map((entry) => entry.item),
+                watchCompleted: settings.incognito
+                    ? null
+                    : Library.instance.watchCompletedVideos,
               ),
             ),
           const SliverToBoxAdapter(child: SizedBox(height: Gap.xl)),
@@ -597,7 +614,11 @@ class _HomePageState extends State<HomePage> {
     return chosen.isEmpty || chosen.contains(category);
   }
 
-  Widget _shelves(BuildContext context, DiscoveryDestination selected) {
+  Widget _shelves(
+    BuildContext context,
+    DiscoveryDestination selected,
+    HomeScrollController scroll,
+  ) {
     final sm = SourceManager.instance;
     if (sm.initializationError != null) {
       return SliverToBoxAdapter(
@@ -617,16 +638,18 @@ class _HomePageState extends State<HomePage> {
         ),
       );
     }
+    final dataSaver = AppSettings.instance.dataSaver;
     if (!sm.loaded) {
-      return const SliverToBoxAdapter(
-        child: Padding(
-          padding: EdgeInsets.all(Gap.xl),
-          child: Center(child: CircularProgressIndicator()),
-        ),
+      return SliverToBoxAdapter(
+        child: dataSaver
+            ? const Padding(
+                padding: EdgeInsets.all(Gap.xl),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            : const ShelfSkeleton(aspect: 16 / 9),
       );
     }
     final category = selected.category;
-    final dataSaver = AppSettings.instance.dataSaver;
     final enabled = sm.displayEnabled
         .where(
           (source) =>
@@ -646,6 +669,13 @@ class _HomePageState extends State<HomePage> {
                   source.manifest!.can('subscription')),
         )
         .toList();
+    final settings = AppSettings.instance;
+    scroll.updateScope((
+      dimension: settings.homeDimension,
+      media: settings.homeMedia,
+      dataSavingMode: settings.dataSavingMode,
+      showBlocked: _showBlocked,
+    ));
     if (sources.isEmpty) {
       if (enabled.isNotEmpty) {
         return SliverToBoxAdapter(

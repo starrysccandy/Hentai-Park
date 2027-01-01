@@ -1,6 +1,39 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../core/models.dart';
+
+typedef HomeScrollScope = ({
+  ContentDimension dimension,
+  ContentMedia media,
+  String dataSavingMode,
+  bool showBlocked,
+});
+
+/// The tab stack retains one controller per destination. Filters and display
+/// modes can reset that destination's position as its shelves change.
+class HomeScrollController extends ScrollController {
+  HomeScrollController() : super(keepScrollOffset: false);
+
+  HomeScrollScope? _scope;
+
+  void updateScope(HomeScrollScope scope) {
+    final old = _scope;
+    if (old == scope) return;
+    _scope = scope;
+    if (old == null || !hasClients) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (scope == _scope && hasClients && offset > 0) jumpTo(0);
+    });
+  }
+
+  @override
+  void dispose() {
+    _scope = null;
+    super.dispose();
+  }
+}
+
 /// 浏览下方推荐时，“继续看”首次出现或卡片变高，不应挪动正在看的位置。
 class HomeHistorySliver extends SliverToBoxAdapter {
   const HomeHistorySliver({super.key, required super.child});
@@ -40,8 +73,13 @@ class HomeShelfList extends SliverList {
 class _RenderHomeShelves extends RenderSliverList {
   _RenderHomeShelves({required super.childManager});
 
+  bool _frameworkCorrected = false;
+
   @override
   void performLayout() {
+    // A framework correction may leave following children with stale offsets
+    // until the viewport retries layout at the corrected position.
+    final followsFrameworkCorrection = _frameworkCorrected;
     RenderBox? anchor;
     double? previous;
     for (var row = firstChild; row != null; row = childAfter(row)) {
@@ -55,9 +93,11 @@ class _RenderHomeShelves extends RenderSliverList {
     }
 
     super.performLayout();
+    _frameworkCorrected = geometry!.scrollOffsetCorrection != null;
     if (anchor == null ||
         anchor.parent != this ||
-        geometry!.scrollOffsetCorrection != null) {
+        _frameworkCorrected ||
+        followsFrameworkCorrection) {
       return;
     }
     final data = anchor.parentData! as SliverMultiBoxAdaptorParentData;

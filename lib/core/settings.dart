@@ -49,6 +49,7 @@ enum SettingsDomain {
     'homeSources',
     'homeExpandedDomains',
     'homeHiddenSources',
+    'explorePreferredTags',
     'favoriteSites',
   }),
   reader({
@@ -738,6 +739,14 @@ class AppSettings extends ChangeNotifier {
   set deleteAfterRead(bool v) => _set('deleteAfterRead', v);
 
   // ── Content filter ──
+  Set<String> get explorePreferredTags =>
+      ((_v['explorePreferredTags'] as List?) ?? const [])
+          .whereType<String>()
+          .toSet();
+
+  set explorePreferredTags(Set<String> tags) =>
+      _set('explorePreferredTags', tags.toList());
+
   /// Tag blocklist entries (see core/tag_blocklist.dart for the syntax).
   List<String> get blockedTags =>
       ((_v['blockedTags'] as List?) ?? []).map((e) => e.toString()).toList();

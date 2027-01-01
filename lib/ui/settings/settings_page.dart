@@ -82,15 +82,19 @@ class _SettingsPageState extends State<SettingsPage> {
                       listenable: AppSettings.instance.watch(const {
                         'incognito',
                       }),
-                      builder: (context, _) => SwitchListTile.adaptive(
-                        dense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: Gap.s,
+                      builder: (context, _) => ParkPanel(
+                        glass: true,
+                        radius: Radii.small,
+                        child: SwitchListTile.adaptive(
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: Gap.s,
+                          ),
+                          title: Text(tr('无痕模式')),
+                          value: AppSettings.instance.incognito,
+                          onChanged: (value) =>
+                              AppSettings.instance.incognito = value,
                         ),
-                        title: Text(tr('无痕模式')),
-                        value: AppSettings.instance.incognito,
-                        onChanged: (value) =>
-                            AppSettings.instance.incognito = value,
                       ),
                     ),
                   ],
@@ -128,6 +132,7 @@ class _SettingsPageState extends State<SettingsPage> {
             padding: const EdgeInsets.only(bottom: Gap.xxl),
             children: [
               RowGroup(
+                glass: true,
                 children: [
                   SwitchListTile.adaptive(
                     secondary: const Icon(Icons.visibility_off_outlined),

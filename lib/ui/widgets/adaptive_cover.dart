@@ -43,28 +43,39 @@ class _AdaptiveCoverState extends State<AdaptiveCover> {
   void _resolve() {
     _detach();
     if (widget.url.isEmpty) return;
-    final stream = ResizeImage.resizeIfNeeded(
-      1024,
-      null,
+    final stream = ResizeImage(
       ParkImage.url(widget.source, widget.url),
+      width: 1024,
+      height: 1024,
+      policy: ResizeImagePolicy.fit,
     ).resolve(createLocalImageConfiguration(context));
     _stream = stream;
-    _listener = ImageStreamListener((info, synchronous) {
-      final aspect = info.image.width / info.image.height;
-      info.dispose();
-      if (!mounted || _aspect == aspect) return;
-      if (synchronous) {
-        _aspect = aspect;
-      } else {
-        setState(() => _aspect = aspect);
-      }
-    }, onError: (Object _, StackTrace? _) {});
+    _listener = ImageStreamListener(
+      (info, synchronous) {
+        final aspect = info.image.width / info.image.height;
+        info.dispose();
+        if (!mounted || !identical(_stream, stream)) return;
+        // Only the first frame is needed to measure the aspect ratio.
+        _detach();
+        if (_aspect == aspect) return;
+        if (synchronous) {
+          _aspect = aspect;
+        } else {
+          setState(() => _aspect = aspect);
+        }
+      },
+      onError: (Object _, StackTrace? _) {
+        if (identical(_stream, stream)) _detach();
+      },
+    );
     stream.addListener(_listener!);
   }
 
   void _detach() {
     if (_stream != null && _listener != null) {
       _stream!.removeListener(_listener!);
+      _stream = null;
+      _listener = null;
     }
   }
 

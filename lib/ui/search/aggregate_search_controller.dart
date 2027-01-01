@@ -9,6 +9,8 @@ import '../../core/models.dart';
 typedef AggregateLoader = Future<WorkPage> Function(
   String source,
   CancelToken token,
+  int page,
+  String? cursor,
 );
 
 class AggregateResult {
@@ -50,6 +52,17 @@ class AggregateSearchController extends ChangeNotifier {
     _pump(run);
   }
 
+  Future<WorkPage> Function(int, String?)? pageLoader(String source) {
+    final run = _run;
+    if (run == null || !results.containsKey(source)) return null;
+    return (page, cursor) async {
+      if (run.token.cancelError case final error?) throw error;
+      final result = await run.loader(source, run.token, page, cursor);
+      if (run.token.cancelError case final error?) throw error;
+      return result;
+    };
+  }
+
   bool _current(_SearchRun run) => !_disposed && identical(run, _run);
   void _pump(_SearchRun run) {
     while (_current(run) && run.active < 4 && run.queue.isNotEmpty) {
@@ -61,7 +74,7 @@ class AggregateSearchController extends ChangeNotifier {
 
   Future<void> _load(_SearchRun run, String source) async {
     try {
-      final page = await run.loader(source, run.token);
+      final page = await run.loader(source, run.token, 1, null);
       if (_current(run)) results[source]!.page = page;
     } catch (e) {
       if (_current(run)) results[source]!.error = e;

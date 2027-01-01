@@ -859,6 +859,26 @@ class Library extends ChangeNotifier {
 
   HistoryEntry? historyOf(String uid) => _history[uid];
 
+  /// A work is complete when every locally known episode is marked read or
+  /// has reached 95% of its recorded duration.
+  Stream<Set<String>> watchCompletedVideos() => _db
+      .customSelect(
+        '''
+    SELECT source, work_id FROM chapters
+    GROUP BY source, work_id
+    HAVING MIN(CASE WHEN read = 1 OR
+      (duration > 0 AND position * 100 >= duration * 95) THEN 1 ELSE 0 END) = 1
+  ''',
+        readsFrom: {_db.chapters},
+      )
+      .watch()
+      .map(
+        (rows) => {
+          for (final row in rows)
+            '${row.read<String>('source')}:${row.read<String>('work_id')}',
+        },
+      );
+
   /// Copies matched chapter progress without making the move a new reading event.
   Future<void> copyProgress(
     WorkItem from,

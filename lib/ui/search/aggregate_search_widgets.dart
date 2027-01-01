@@ -14,7 +14,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_tile.dart';
 import '../widgets/error_view.dart';
-import '../widgets/source_network_hint.dart';
+import '../widgets/shelf_skeleton.dart';
 import 'aggregate_search_controller.dart';
 import 'multi_language.dart';
 import 'source_search_page.dart';
@@ -243,27 +243,11 @@ class SourceResultsRow extends StatelessWidget {
     final cardWidth = aspect > 1 ? 200.0 : 118.0;
     Widget body;
     if (result.loading) {
-      body = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: cardWidth / aspect + cardTextExtent(context),
-            child: PageGutter(
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.zero,
-                itemCount: 5,
-                physics: const NeverScrollableScrollPhysics(),
-                separatorBuilder: (_, _) => const SizedBox(width: Gap.m),
-                itemBuilder: (_, _) => SizedBox(
-                  width: cardWidth,
-                  child: CoverTileSkeleton(aspect: aspect),
-                ),
-              ),
-            ),
-          ),
-          SourceNetworkHint(source: source),
-        ],
+      body = ShelfSkeleton(
+        source: source,
+        aspect: aspect,
+        width: cardWidth,
+        count: 5,
       );
     } else if (result.error != null) {
       // A failing site reports in its own group; the other results stay put.

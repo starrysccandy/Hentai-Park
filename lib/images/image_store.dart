@@ -108,6 +108,9 @@ class ImageStore {
         await f.delete();
         _forget(f.path);
       } catch (_) {}
+    } else {
+      // The OS may reclaim a cache file after the in-memory index was built.
+      _forget(f.path);
     }
     return null;
   });

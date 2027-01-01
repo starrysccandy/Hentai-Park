@@ -4,9 +4,15 @@ import 'package:flutter/rendering.dart';
 /// Reports visibility after layout, clipped by every enclosing scroll viewport.
 /// A built item in a shrink-wrapped or cached list is not necessarily visible.
 class OnVisible extends StatefulWidget {
-  const OnVisible({super.key, required this.child, required this.onVisible});
+  const OnVisible({
+    super.key,
+    required this.child,
+    required this.onVisible,
+    this.notifyOnDispose = false,
+  });
   final Widget child;
   final ValueChanged<bool> onVisible;
+  final bool notifyOnDispose;
 
   @override
   State<OnVisible> createState() => _OnVisibleState();
@@ -123,6 +129,7 @@ class _OnVisibleState extends State<OnVisible> {
 
   @override
   void dispose() {
+    if (_visible == true && widget.notifyOnDispose) widget.onVisible(false);
     _routeAnimation?.removeListener(_schedule);
     _coverAnimation?.removeListener(_schedule);
     for (final position in _positions) {

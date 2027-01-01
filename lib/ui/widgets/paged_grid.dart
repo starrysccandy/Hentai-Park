@@ -28,6 +28,7 @@ class PagedController extends ChangeNotifier {
     this.loader, {
     required this.source,
     bool initiallyLoading = false,
+    this.compareItems,
   }) : loading = initiallyLoading {
     _filters.addListener(_rulesChanged);
   }
@@ -36,10 +37,13 @@ class PagedController extends ChangeNotifier {
 
   PageLoader loader;
   final String source;
+  final Comparator<WorkItem>? compareItems;
+  bool Function(WorkItem)? _itemFilter;
   final List<WorkItem> items = [];
   final Set<String> _seen = {};
   final Set<String> _cursors = {};
   final _loaded = <WorkItem>[];
+  List<WorkItem> get loadedItems => List.unmodifiable(_loaded);
   bool showBlocked = false;
   bool hidePreviews = false;
   DateTimeRange? dateRange;
@@ -72,19 +76,39 @@ class PagedController extends ChangeNotifier {
     _rulesChanged();
   }
 
+  void setItemFilter(bool Function(WorkItem)? filter) {
+    _itemFilter = filter;
+    _emptyPages = 0;
+    _rulesChanged();
+  }
+
   bool _visible(WorkItem item, TagBlocklist blocklist) =>
+      (_itemFilter?.call(item) ?? true) &&
       _matchesDate(item) &&
       (showBlocked || blocklist.matchItem(item) == null) &&
       (!hidePreviews || !item.previewOnly) &&
       (voiceLanguage == null || item.voiceLanguageStatus == voiceLanguage) &&
       (voiceForm == null || item.voiceMediaForm == voiceForm);
   List<WorkSection>? _rawSections;
+  void _sortItems() {
+    final compare = compareItems;
+    if (compare == null) return;
+    final positions = {for (var i = 0; i < items.length; i++) items[i].uid: i};
+    items.sort((a, b) {
+      final order = compare(a, b);
+      return order != 0
+          ? order
+          : positions[a.uid]!.compareTo(positions[b.uid]!);
+    });
+  }
+
   void _rulesChanged() {
     if (_disposed) return;
     final blocklist = TagBlocklist.current();
     items
       ..clear()
       ..addAll(_loaded.where((i) => _visible(i, blocklist)));
+    _sortItems();
     hidden = _loaded.length - items.length;
     if (_rawSections != null) {
       sections = [
@@ -252,6 +276,7 @@ class PagedController extends ChangeNotifier {
           shown++;
         }
       }
+      _sortItems();
       // 重叠页、筛选后的空页不代表源站已经结束。可见视图已有连续空页
       // 的自动加载上限；保留下一页，避免收藏置顶或源站分页漂移截断内容。
       hasNext = result.hasNext;
@@ -310,6 +335,7 @@ class PagedSliverGrid extends StatelessWidget {
     required this.kind,
     this.showSource = false,
     this.listMode,
+    this.onCardVisibility,
     this.padding = const EdgeInsets.fromLTRB(Gap.page, Gap.s, Gap.page, Gap.xl),
   });
   final PagedController controller;
@@ -317,6 +343,7 @@ class PagedSliverGrid extends StatelessWidget {
   final bool showSource;
   final EdgeInsets padding;
   final bool? listMode;
+  final void Function(WorkItem, bool)? onCardVisibility;
 
   @override
   Widget build(BuildContext context) {
@@ -466,15 +493,36 @@ class PagedSliverGrid extends StatelessWidget {
                       mainAxisSpacing: Gap.l,
                       mainAxisExtent: cardWidth / aspect + extraText,
                     ),
-                    delegate: SliverChildBuilderDelegate((context, i) {
-                      return CoverTile(
-                        item: c.items[i],
-                        aspect: aspect,
-                        imageOnly: imageOnly,
-                        showSource: showSource,
-                        sequence: c.sequence,
-                      );
-                    }, childCount: c.items.length),
+                    delegate: SliverChildBuilderDelegate(
+                      (context, i) {
+                        final item = c.items[i];
+                        final tile = CoverTile(
+                          key: ValueKey(item.uid),
+                          item: item,
+                          aspect: aspect,
+                          imageOnly: imageOnly,
+                          showSource: showSource,
+                          sequence: c.sequence,
+                        );
+                        final onVisibility = onCardVisibility;
+                        return onVisibility == null
+                            ? tile
+                            : OnVisible(
+                                key: ValueKey(item.uid),
+                                notifyOnDispose: true,
+                                onVisible: (visible) =>
+                                    onVisibility(item, visible),
+                                child: tile,
+                              );
+                      },
+                      childCount: c.items.length,
+                      findChildIndexCallback: (key) {
+                        final index = c.items.indexWhere(
+                          (item) => ValueKey(item.uid) == key,
+                        );
+                        return index < 0 ? null : index;
+                      },
+                    ),
                   ),
                 ),
                 SliverToBoxAdapter(

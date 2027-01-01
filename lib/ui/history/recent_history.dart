@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/content_scope.dart';
 import '../../core/localization.dart';
 import '../../core/models.dart';
+import '../../core/settings.dart';
 import '../../core/tag_blocklist.dart';
 import '../../engine/source_manager.dart';
 import '../../library/library.dart';
@@ -29,8 +30,13 @@ class RecentHistory extends StatelessWidget {
   final bool showBlocked;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: TagBlocklist.changes,
-    builder: (context, _) => _build(context),
+    listenable: Listenable.merge([
+      TagBlocklist.changes,
+      AppSettings.instance.watch(const {'incognito'}),
+    ]),
+    builder: (context, _) => AppSettings.instance.incognito
+        ? const SizedBox.shrink()
+        : _build(context),
   );
   Widget _build(BuildContext context) {
     final rules = TagBlocklist.current();

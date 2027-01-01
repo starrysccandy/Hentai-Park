@@ -1,7 +1,7 @@
 Park.register({
   key: 'yas',
   name: 'YAS',
-  version: '0.1.8',
+  version: '0.1.9',
   minAppVersion: '0.10.0',
   type: 'video',
   category: 'jav',
@@ -143,12 +143,24 @@ Park.register({
 
   searchHint: '검색어를 입력하세요',
 
-  BASE: 'https://yasyadong05.tv',
-  _vfy: '',
-  _vfyExpire: 0,
+  _verification: null,
+
+  catalogOrigin(value) {
+    try {
+      const url = new URL(value);
+      if (url.protocol === 'https:' && !url.username && !url.password && !url.port &&
+          this.domains.includes(url.hostname)) return url.origin;
+    } catch (_) {}
+    return '';
+  },
+
+  currentOrigin() {
+    const saved = this.store?.get('lastCatalogOrigin');
+    return this.catalogOrigin(saved) === saved && saved ? saved : this.homepage;
+  },
 
   buildUrl(base, params = {}) {
-    const cleanBase = String(base || this.BASE).replace(/\/+$/, '');
+    const cleanBase = String(base || this.homepage).replace(/\/+$/, '');
     const entries = Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '');
     if (!entries.length) return cleanBase + '/';
     const qs = entries
@@ -157,69 +169,120 @@ Park.register({
     return `${cleanBase}/?${qs}`;
   },
 
-  async ensureVfy(force = false) {
+  async ensureVfy(base, force = false) {
     const now = Date.now();
-    if (!force && this._vfy && now < this._vfyExpire) {
-      return this._vfy;
-    }
+    const active = this._verification;
+    if (!force && active?.base === base && now < active.until) return active.token;
 
     try {
-      const res = await this.http.get(`${this.BASE}/drm-key?issue=1`, {
+      const res = await this.http.get(`${base}/drm-key?issue=1`, {
         headers: {
           'X-Requested-With': 'XMLHttpRequest',
-          Referer: `${this.BASE}/`
-        }
+          Referer: `${base}/`
+        },
+        followRedirects: false
       });
-      if (res.ok && res.body) {
+      if ([401, 403, 451].includes(res.status)) {
+        throw Park.error('HTTP', `요청 오류(${res.status})`, { status: res.status });
+      }
+      if (res.ok && this.catalogOrigin(res.url || base) === base && res.body) {
         const token = String(res.body).trim();
         if (token && token.length < 128 && !token.includes('<')) {
-          this._vfy = token;
-          this._vfyExpire = now + 10 * 60 * 1000;
+          this._verification = { base, token, until: now + 10 * 60 * 1000 };
+          return token;
         }
       }
-    } catch (_) {}
+    } catch (error) {
+      if (error.code === 'CANCELLED' || [401, 403, 451].includes(error.status) ||
+          String(error.diagnostics?.reason || '').startsWith('TLS_')) throw error;
+    }
 
-    return this._vfy;
+    return active?.base === base ? active.token : '';
   },
 
-  async fetchHtml(params = {}, refererQuery = '') {
-    let vfy = await this.ensureVfy(false);
-    let targetUrl = this.buildUrl(this.BASE, params);
-    const referer = refererQuery ? `${this.BASE}/${refererQuery}` : `${this.BASE}/`;
-
-    const makeHeaders = (cookieVal) => {
-      const h = { Referer: referer };
-      if (cookieVal) h.Cookie = `vfy=${cookieVal}`;
-      return h;
-    };
-
-    let res = await this.http.get(targetUrl, { headers: makeHeaders(vfy) });
-
-    if (!res.ok || !res.body || !String(res.body).includes('product-item')) {
-      if (res.ok && params._Action === 'items' && String(res.body).includes('flowplayer')) {
-        // 상세 페이지 정상 통과
-      } else {
-        vfy = await this.ensureVfy(true);
-        res = await this.http.get(targetUrl, { headers: makeHeaders(vfy) });
+  async fetchHtml(params = {}, refererQuery = '', fallback = false) {
+    const previous = this.currentOrigin();
+    const base = fallback ? this.homepage : previous;
+    let vfy = await this.ensureVfy(base);
+    const targetUrl = this.buildUrl(base, params);
+    const referer = refererQuery ? `${base}/${refererQuery}` : `${base}/`;
+    const read = async (headers, address = targetUrl) => {
+      const expected = new URL(address);
+      let target = expected;
+      const matches = (url) => this.catalogOrigin(url.href) === expected.origin &&
+        url.pathname === expected.pathname && url.search === expected.search && !url.hash;
+      const seen = new Set();
+      for (let hop = 0; hop < 4; hop++) {
+        if (!matches(target) || seen.has(target.href)) break;
+        seen.add(target.href);
+        const response = await this.http.get(target.href, { headers, followRedirects: false });
+        try {
+          if (!matches(new URL(response.url || target.href))) break;
+        } catch (_) { break; }
+        if (![301, 302, 303, 307, 308].includes(response.status)) return response;
+        const location = response.headers?.location || response.headers?.Location;
+        if (!location) break;
+        try { target = new URL(location, target); } catch (_) { break; }
       }
+      throw Park.error('BLOCKED', '访问受限');
+    };
+    const withVerification = (token) => token ? { Referer: referer, Cookie: `vfy=${token}` } : { Referer: referer };
+    const usable = (html) => {
+      if (!html) return false;
+      const doc = Park.html.parse(html);
+      return params._Action === 'items'
+        ? Boolean(doc.querySelector('.content-top h1'))
+        : Boolean(doc.querySelector('.product-page-list'));
+    };
+    const restricted = (status) => [401, 403, 451].includes(status);
+    let res;
+    try {
+      res = await read(withVerification(vfy));
+    } catch (error) {
+      const reason = error.diagnostics?.reason;
+      if (!fallback && base !== this.homepage && !String(reason || '').startsWith('TLS_') && (error.code === 'TIMEOUT' ||
+          (error.code === 'NETWORK' && ['DNS', 'CONNECTION', 'CONNECT_TIMEOUT', 'RECEIVE_TIMEOUT', 'SEND_TIMEOUT', 'NETWORK'].includes(reason)))) {
+        return this.fetchHtml(params, refererQuery, true);
+      }
+      throw error;
     }
-
+    if (!fallback && base !== this.homepage && res.status >= 500 && res.status <= 599) {
+      return this.fetchHtml(params, refererQuery, true);
+    }
+    if (!restricted(res.status) && res.status !== 404 &&
+        (!res.ok || !usable(String(res.body || '')))) {
+      vfy = await this.ensureVfy(base, true);
+      res = await read(withVerification(vfy));
+    }
     if (res.status === 404) throw Park.error('NOT_FOUND', '콘텐츠가 없습니다');
-    if (!res.ok) throw Park.error('HTTP', `요청 오류(${res.status}) [${targetUrl}]`, { status: res.status });
-
+    if (!res.ok) throw Park.error('HTTP', `요청 오류(${res.status})`, { status: res.status });
     const html = String(res.body || '');
-
-    const canonMatch = /<link[^>]+rel=["']canonical["'][^>]+href=["'](https?:\/\/[^"'/]+)["']/i.exec(html);
-    if (canonMatch && canonMatch[1] !== this.BASE &&
-        this.domains.some(host => canonMatch[1] === 'https://' + host)) {
-      this.BASE = canonMatch[1];
-      this._vfy = '';
+    if (usable(html)) {
+      // Canonical is only a hint. Confirm the candidate with a public read
+      // that carries no credentials from the previous origin.
+      const link = /<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i.exec(html);
+      const candidate = this.catalogOrigin(link?.[1]);
+      const remember = (origin) => {
+        if (this.store && this.currentOrigin() === previous && this.store.get('lastCatalogOrigin') !== origin) {
+          this.store.set('lastCatalogOrigin', origin);
+        }
+      };
+      if (candidate && candidate !== base) {
+        const url = this.buildUrl(candidate, params);
+        try {
+          const probe = await read({ Cookie: '' }, url);
+          if (probe.ok && usable(String(probe.body || ''))) {
+            remember(candidate);
+            return { html: String(probe.body), base: candidate };
+          }
+        } catch (error) { if (error.code === 'CANCELLED') throw error; }
+      }
+      remember(base);
     }
-
-    return html;
+    return { html, base };
   },
 
-  parseCards(html) {
+  parseCards(html, base) {
     const doc = Park.html.parse(html || '');
     const cards = doc.querySelectorAll('.product-page-list .product-item');
     const items = [];
@@ -238,7 +301,7 @@ Park.register({
       if (!idMatch) return;
 
       let cover = imgEl ? (imgEl.getAttribute('data-src') || imgEl.getAttribute('src') || '') : '';
-      if (cover.startsWith('/')) cover = this.BASE + cover;
+      if (cover.startsWith('/')) cover = new URL(cover, base).href;
 
       const author = metaEls[0] ? String(metaEls[0].textContent || '').trim() : '';
       const stats = metaEls[1] ? String(metaEls[1].textContent || '').trim() : '';
@@ -251,7 +314,7 @@ Park.register({
         cover,
         coverAspect: 16 / 9,
         duration: timeEl ? String(timeEl.textContent || '').trim() : '',
-        imageHeaders: { Referer: this.BASE + '/' }
+        imageHeaders: { Referer: base + '/' }
       });
     });
 
@@ -273,8 +336,8 @@ Park.register({
 
   async listing(req, params = {}, refererQuery = '?_Action=index') {
     const page = Math.max(1, Number(req.page) || 1);
-    const html = await this.fetchHtml({ ...params, curpage: String(page) }, refererQuery);
-    const items = this.parseCards(html);
+    const { html, base } = await this.fetchHtml({ ...params, curpage: String(page) }, refererQuery);
+    const items = this.parseCards(html, base);
     const parsedMax = this.parsePagination(html, page);
     const totalPages = parsedMax > page ? parsedMax : (items.length >= 20 ? page + 1 : page);
 
@@ -351,13 +414,13 @@ Park.register({
 
   async detail(id) {
     const params = this.itemParams(id);
-    const html = await this.fetchHtml(params, '?_Action=index');
+    const { html, base } = await this.fetchHtml(params, '?_Action=index');
     const doc = Park.html.parse(html);
 
     const titleEl = doc.querySelector('.content-top h1');
     const videoEl = doc.querySelector('video.player_3');
     let cover = videoEl ? (videoEl.getAttribute('poster') || '') : '';
-    if (cover.startsWith('/')) cover = this.BASE + cover;
+    if (cover.startsWith('/')) cover = new URL(cover, base).href;
 
     const tagEls = doc.querySelectorAll('.content-top a[href*="stc="] span');
     const tagList = [];
@@ -384,15 +447,15 @@ Park.register({
       title: (titleEl && String(titleEl.textContent || '').trim()) || `영상 #${id}`,
       cover,
       coverAspect: 16 / 9,
-      url: this.buildUrl(this.BASE, params),
+      url: this.buildUrl(base, params),
       uploaded,
       tags,
-      imageHeaders: { Referer: this.BASE + '/' }
+      imageHeaders: { Referer: base + '/' }
     };
   },
 
   // Open the full player page so the site's own scripts run in the isolated WebView.
   async webVideo(id) {
-    return { url: this.buildUrl(this.BASE, this.itemParams(id)) };
+    return { url: this.buildUrl(this.currentOrigin(), this.itemParams(id)) };
   }
 });

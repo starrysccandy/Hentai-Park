@@ -140,6 +140,7 @@ void validateSettings(Map<String, dynamic> values) {
   const stringLists = {
     'tagDownloadIgnoredSources',
     'blockedTags',
+    'explorePreferredTags',
     'aggregateExcluded',
     'libraryFilterSources',
     'searchHistory',

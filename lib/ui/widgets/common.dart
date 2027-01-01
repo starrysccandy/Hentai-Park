@@ -9,6 +9,7 @@ import '../../core/models.dart';
 import '../../core/platform_capabilities.dart';
 import '../../core/settings.dart';
 import '../../engine/source_manager.dart';
+import '../../images/cover_decode.dart';
 import '../../images/park_image.dart';
 import '../kit/tokens.dart';
 import '../theme.dart';
@@ -158,12 +159,10 @@ class CoverImage extends StatelessWidget {
                     Size(width.toDouble(), height.toDouble()),
                     fit,
                   )
-                : width == null && height == null
-                ? provider
                 : ResizeImage(
                     provider,
-                    width: width,
-                    height: height,
+                    width: math.min(width ?? maxCoverEdge, maxCoverEdge),
+                    height: math.min(height ?? maxCoverEdge, maxCoverEdge),
                     policy: ResizeImagePolicy.fit,
                   ),
             fit: fit,
@@ -244,17 +243,15 @@ class _CoverImageProvider extends ImageProvider<_CoverImageProvider> {
             Size(width.toDouble(), height.toDouble()),
             size,
           );
-          final scale = math.min(
-            1.0,
+          final (w, h) = coverDecodeSize(
+            width,
+            height,
             math.max(
               fitted.destination.width / fitted.source.width,
               fitted.destination.height / fitted.source.height,
             ),
           );
-          return TargetImageSize(
-            width: (width * scale).round().clamp(1, width),
-            height: (height * scale).round().clamp(1, height),
-          );
+          return TargetImageSize(width: w, height: h);
         },
       ),
     );
